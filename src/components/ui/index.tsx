@@ -1,0 +1,263 @@
+"use client";
+import {
+  Fragment, createContext, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
+  type TextareaHTMLAttributes,
+} from "react";
+import { createPortal } from "react-dom";
+import { AnimatePresence, motion, useMotionValue, useSpring } from "motion/react";
+import { Check, X } from "lucide-react";
+
+export const cx = (...c: unknown[]) => c.filter((x) => typeof x === "string" && x).join(" ");
+export const flow = [0.22, 1, 0.36, 1] as const;
+export const springy = { type: "spring", stiffness: 380, damping: 30 } as const;
+
+/** Leans towards a mouse that comes near. Does nothing on touch or when motion is reduced. */
+export function Magnetic({ children, pull = 0.22, className }: { children: ReactNode; pull?: number; className?: string }) {
+  const x = useSpring(useMotionValue(0), { stiffness: 220, damping: 16 });
+  const y = useSpring(useMotionValue(0), { stiffness: 220, damping: 16 });
+  return (
+    <motion.span className={cx("inline-flex", className)} style={{ x, y }}
+      onPointerMove={(e) => {
+        if (e.pointerType !== "mouse" || document.documentElement.hasAttribute("data-calm") || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+        const r = e.currentTarget.getBoundingClientRect();
+        x.set((e.clientX - r.left - r.width / 2) * pull);
+        y.set((e.clientY - r.top - r.height / 2) * pull);
+      }}
+      onPointerLeave={() => { x.set(0); y.set(0); }}>
+      {children}
+    </motion.span>
+  );
+}
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { look?: "lit" | "quiet" | "bare" | "bad"; busy?: boolean; size?: "md" | "sm" };
+export function Button({ look = "lit", busy, size = "md", className, children, disabled, type = "button", ...rest }: ButtonProps) {
+  const button = (
+    <button type={type} disabled={disabled || busy} aria-busy={busy || undefined}
+      className={cx(
+        "relative inline-flex w-full select-none items-center justify-center gap-2 rounded-full font-medium transition-[background-color,box-shadow,opacity,scale] duration-300 ease-flow active:scale-[0.97] disabled:opacity-50",
+        size === "md" ? "min-h-12 px-6" : "min-h-11 px-4 text-sm",
+        look === "lit" && "lit glow hover:shadow-[0_8px_40px_-4px_rgb(var(--glow)/0.75)]",
+        look === "quiet" && "bg-press text-ink hover:shadow-[0_0_30px_-6px_rgb(var(--glow)/0.5)]",
+        look === "bare" && "text-soft hover:bg-press hover:text-ink",
+        look === "bad" && "bg-bad text-paper", className)}
+      {...rest}>
+      <span className={cx("inline-flex items-center gap-2", busy && "opacity-0")}>{children}</span>
+      {busy && <span className="absolute inset-0 grid place-items-center"><Dots /></span>}
+    </button>
+  );
+  return look === "lit" ? <Magnetic pull={0.12} className={className?.includes("w-full") ? "w-full" : undefined}>{button}</Magnetic> : button;
+}
+
+export function IconButton({ label, className, children, active, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }) {
+  return (
+    <button type="button" aria-label={label} title={label}
+      className={cx("grid size-11 shrink-0 place-items-center rounded-full transition-[background-color,color,scale] duration-300 ease-flow hover:bg-press hover:text-ink active:scale-90 disabled:opacity-40 [&_svg]:size-5",
+        active ? "bg-press text-accent" : "text-soft", className)} {...rest}>
+      {children}
+    </button>
+  );
+}
+
+/** Three breathing dots. Says "working" to screen readers unless `label` is empty. */
+export function Dots({ label = "Working" }: { label?: string }) {
+  return (
+    <span role={label ? "status" : undefined} aria-label={label || undefined} className="inline-flex items-center gap-1">
+      {[0, 1, 2].map((i) => (
+        <motion.i key={i} className="size-1.5 rounded-full bg-current" animate={{ opacity: [0.3, 1, 0.3], scale: [0.8, 1.15, 0.8] }}
+          transition={{ duration: 1.1, repeat: Infinity, delay: i * 0.16, ease: "easeInOut" }} />
+      ))}
+    </span>
+  );
+}
+
+const fieldLook = "w-full rounded-3xl bg-veil px-5 text-ink placeholder:text-faint outline-none transition-shadow duration-500 ease-flow focus:shadow-[0_0_0_2px_var(--accent),0_0_44px_-6px_rgb(var(--glow)/0.6)] aria-invalid:shadow-[0_0_0_2px_var(--bad)]";
+type Shared = { label: string; hint?: ReactNode; error?: string | null; end?: ReactNode; hideLabel?: boolean };
+function Frame({ id, label, hint, error, hideLabel, children }: Shared & { id: string; children: ReactNode }) {
+  return (
+    <div className="grid gap-1.5">
+      <label htmlFor={id} className={hideLabel ? "sr-only" : "px-5 text-sm text-soft"}>{label}</label>
+      {children}
+      {(error || hint) && <p id={id + "-note"} role={error ? "alert" : undefined} className={cx("px-5 text-sm", error ? "text-bad" : "text-faint")}>{error || hint}</p>}
+    </div>
+  );
+}
+export function Field({ label, hint, error, end, hideLabel, className, ...rest }: Shared & InputHTMLAttributes<HTMLInputElement>) {
+  const id = useId();
+  return (
+    <Frame {...{ id, label, hint, error, hideLabel }}>
+      <div className="relative">
+        <input id={id} aria-invalid={error ? true : undefined} aria-describedby={error || hint ? id + "-note" : undefined}
+          className={cx(fieldLook, "h-13", end && "pr-14", className)} {...rest} />
+        {end && <div className="absolute inset-y-0 right-1 flex items-center">{end}</div>}
+      </div>
+    </Frame>
+  );
+}
+export function TextArea({ label, hint, error, hideLabel, className, ...rest }: Shared & TextareaHTMLAttributes<HTMLTextAreaElement>) {
+  const id = useId();
+  return (
+    <Frame {...{ id, label, hint, error, hideLabel }}>
+      <textarea id={id} aria-invalid={error ? true : undefined} aria-describedby={error || hint ? id + "-note" : undefined}
+        className={cx(fieldLook, "resize-none py-3.5", className)} {...rest} />
+    </Frame>
+  );
+}
+
+export function Switch({ checked, onChange, label, hint, disabled }: { checked: boolean; onChange: (v: boolean) => void; label: string; hint?: string; disabled?: boolean }) {
+  const id = useId();
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-6">
+      <label htmlFor={id} className={cx("grid flex-1", disabled && "opacity-60")}><span>{label}</span>{hint && <span className="text-sm text-faint">{hint}</span>}</label>
+      <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
+        className={cx("flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-[background-color,box-shadow] duration-500 ease-flow disabled:opacity-50", checked ? "justify-end bg-fill glow" : "justify-start bg-line")}>
+        <motion.span layout transition={springy} className="size-6 rounded-full bg-white" />
+      </button>
+    </div>
+  );
+}
+
+/** A small set of exclusive choices; light slides to the chosen one. */
+export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; label: string }) {
+  const id = useId();
+  return (
+    <div role="radiogroup" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-veil p-1">
+      {options.map((o) => (
+        <label key={o.value} className={cx("relative grid min-h-11 flex-1 place-items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent", value === o.value ? "text-on-fill" : "text-soft hover:text-ink")}>
+          <input type="radio" name={id} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
+          {value === o.value && <motion.span layoutId={id} transition={springy} className="lit glow absolute inset-0 rounded-full" />}
+          <span className="relative flex items-center gap-2">{o.label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Centred on large screens, a sheet from below on phones. Traps focus, closes on Escape and outside click. */
+export function Dialog({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(true), []);
+  if (!ready) return null;
+  return createPortal(<AnimatePresence>{open && <Sheet {...{ onClose, title, wide }}>{children}</Sheet>}</AnimatePresence>, document.body);
+}
+function Sheet({ onClose, title, children, wide }: { onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const id = useId();
+  const box = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  // read while rendering, before any autoFocus inside moves it
+  const opener = useRef(typeof document === "undefined" ? null : (document.activeElement as HTMLElement | null));
+  useEffect(() => {
+    const el = box.current!;
+    const before = opener.current;
+    if (!el.contains(document.activeElement)) (el.querySelector<HTMLElement>("[autofocus], [data-autofocus]") ?? el).focus();
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopPropagation(); close.current(); }
+      if (e.key !== "Tab") return;
+      const all = [...el.querySelectorAll<HTMLElement>("button, a[href], input, textarea, select, [tabindex='0']")].filter((n) => !n.hasAttribute("disabled") && n.offsetParent);
+      const first = all[0], last = all.at(-1);
+      if (e.shiftKey && (document.activeElement === first || document.activeElement === el)) { e.preventDefault(); last?.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
+    };
+    el.addEventListener("keydown", key);
+    return () => { el.removeEventListener("keydown", key); before?.focus?.(); };
+  }, []);
+  return (
+    <motion.div className="fixed inset-0 z-50 flex items-end justify-center bg-[rgb(var(--shade)/0.35)] sm:items-center sm:p-6"
+      initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <motion.div ref={box} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
+        className={cx("lifted relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-raised pb-[env(safe-area-inset-bottom)] outline-none sm:rounded-[2rem]", wide ? "sm:max-w-2xl" : "sm:max-w-md")}
+        initial={{ y: 40, opacity: 0, scale: 0.97 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 30, opacity: 0, scale: 0.98 }} transition={{ duration: 0.45, ease: flow }}>
+        <header className="flex items-center justify-between gap-4 py-4 pl-7 pr-4">
+          <h2 id={id} className="text-xl font-medium">{title}</h2>
+          <IconButton label="Close" onClick={onClose}><X /></IconButton>
+        </header>
+        <div className="overflow-y-auto overscroll-contain px-7 pb-7">{children}</div>
+      </motion.div>
+    </motion.div>
+  );
+}
+
+/** Asks before something that can't be undone. `action` names what happens. */
+export function Confirm({ open, onClose, title, body, action, onConfirm }: { open: boolean; onClose: () => void; title: string; body: ReactNode; action: string; onConfirm: () => Promise<void> | void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <Dialog open={open} onClose={onClose} title={title}>
+      <p className="text-soft">{body}</p>
+      <div className="mt-6 flex gap-3">
+        <Button look="quiet" className="flex-1" onClick={onClose}>Cancel</Button>
+        <Button look="bad" className="flex-1" busy={busy} data-autofocus onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); } }}>{action}</Button>
+      </div>
+    </Dialog>
+  );
+}
+
+/** A menu anchored to its trigger. Arrow keys move, Escape closes. */
+const MenuClose = createContext<() => void>(() => {});
+export function Menu({ trigger, children, align = "end" }: { trigger: (p: { onClick: () => void; "aria-expanded": boolean; "aria-haspopup": "menu" }) => ReactNode; children: ReactNode; align?: "start" | "end" }) {
+  const [open, setOpen] = useState(false);
+  const [up, setUp] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    root.current!.querySelector<HTMLElement>("[role=menuitem]")?.focus({ preventScroll: true });
+    const away = (e: PointerEvent) => { if (!root.current?.contains(e.target as Node)) setOpen(false); };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
+  const shut = () => { setOpen(false); root.current?.querySelector<HTMLElement>("[aria-haspopup]")?.focus({ preventScroll: true }); };
+  return (
+    <div ref={root} className="relative" onKeyDown={(e) => {
+      if (!open) return;
+      if (e.key === "Escape" || e.key === "Tab") { e.stopPropagation(); shut(); }
+      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      e.preventDefault();
+      const items = [...root.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
+      const i = items.indexOf(document.activeElement as HTMLElement);
+      items.at((i + (e.key === "ArrowDown" ? 1 : -1)) % items.length)?.focus();
+    }}>
+      {trigger({ onClick: () => { setUp(root.current!.getBoundingClientRect().bottom > innerHeight - 260); setOpen((o) => !o); }, "aria-expanded": open, "aria-haspopup": "menu" })}
+      <AnimatePresence>
+        {open && (
+          <motion.div role="menu" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.22, ease: flow }}
+            style={{ transformOrigin: `${up ? "bottom" : "top"} ${align === "end" ? "right" : "left"}` }}
+            className={cx("lifted absolute z-40 min-w-48 rounded-3xl bg-raised p-1.5", up ? "bottom-full mb-1" : "top-full mt-1", align === "end" ? "right-0" : "left-0")}>
+            <MenuClose value={shut}>{children}</MenuClose>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+export function MenuItem({ children, onSelect, bad, icon }: { children: ReactNode; onSelect: () => void; bad?: boolean; icon?: ReactNode }) {
+  const close = useContext(MenuClose);
+  return (
+    <button type="button" role="menuitem" tabIndex={-1} onClick={() => { close(); onSelect(); }}
+      className={cx("flex min-h-11 w-full items-center gap-3 whitespace-nowrap rounded-[1.2rem] px-4 text-left hover:bg-press focus:bg-press focus:outline-none [&_svg]:size-4.5", bad ? "text-bad" : "text-ink")}>
+      {icon}{children}
+    </button>
+  );
+}
+
+/** Words condense out of light one after another. Screen readers get the plain sentence. */
+export function Words({ text, className, delay = 0, as: Tag = "p", onDone }: { text: string; className?: string; delay?: number; as?: "h1" | "h2" | "p" | "span"; onDone?: () => void }) {
+  const words = text.split(" ");
+  return (
+    <Tag className={className}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden key={text}>
+        {words.map((w, i) => (
+          // the space sits outside, so it never counts toward the line's width
+          <Fragment key={i}><motion.span className="inline-block" initial={{ opacity: 0, y: "0.35em", filter: "blur(14px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }}
+            transition={{ duration: 0.9, delay: delay + i * 0.075, ease: flow }} onAnimationComplete={i === words.length - 1 ? onDone : undefined}>
+            {w}
+          </motion.span>{" "}</Fragment>
+        ))}
+      </span>
+    </Tag>
+  );
+}
+
+export function Copied({ show }: { show: boolean }) {
+  return <AnimatePresence>{show && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} className="text-good"><Check className="size-5" /></motion.span>}</AnimatePresence>;
+}
