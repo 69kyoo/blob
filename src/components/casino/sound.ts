@@ -85,6 +85,13 @@ export const sound = {
   // ───── moving about
   step: () => play("step", "feet", 0.07, () => tone(0, 190 + Math.random() * 60, 95, 0.07, 0.05)),
   jump: () => play("jump", "feet", 0.18, () => tone(0, 220, 640, 0.18, 0.12)),
+  /** The second jump: the same leap, a fifth higher and with air in it. */
+  double: () => play("double", "feet", 0.24, () => { tone(0, 392, 988, 0.17, 0.11); tone(0.05, 784, 1568, 0.14, 0.05, "triangle"); wind(0, 0.18, 0.09, 1200, 4200, 1.2, 0.03); }, { rank: 1 }),
+  wall: () => play("wall", "feet", 0.3, () => { tone(0, 262, 392, 0.12, 0.1, "triangle"); wind(0, 0.26, 0.09, 900, 3000, 2, 0.05); bell(0.02, 1175, 0.03, 0.25); }, { gap: 90, rank: 1 }),
+  kick: () => play("kick", "feet", 0.24, () => { tone(0, 196, 784, 0.16, 0.13); wind(0, 0.12, 0.13, 2600, 900, 0.8); bell(0.02, 880, 0.04, 0.3); }, { gap: 60, rank: 1 }),
+  slide: () => play("slide", "feet", 0.6, () => { wind(0, 0.55, 0.12, 2200, 380, 1.4, 0.04); tone(0, 150, 70, 0.4, 0.07, "triangle"); }, { gap: 120, rank: 1 }),
+  /** Up on the highest disc. */
+  peak: () => play("peak", "end", 1, () => [523, 784, 1047, 1568, 2093].forEach((f, i) => bell(i * 0.06, f, 0.1, 0.8)), { gap: 1500, rank: 1 }),
   land: () => play("land", "feet", 0.16, () => { tone(0, 170, 60, 0.16, 0.2); wind(0, 0.09, 0.05, 700); }),
   // ───── the games
   tick: () => play("tick", "game", 0.04, () => tone(0, 1568, 1047, 0.03, 0.05, "triangle"), { gap: 28 }),

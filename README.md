@@ -63,7 +63,9 @@ Vercel's free Hobby plan is for non-commercial use only.
 - **What comes back over time:** slots 98.05 % plus the pot, roulette 97.30 %, blackjack about 99.5 % with good play, dice 100 %,
   star drop 97.7 % (gentle), 98.5 % (lively) or 97.8 % (wild), lucky wheel 97.96 %, crystal cave 98 %, comet 98 %. Parts of a coin are rounded down.
 - **Sound and camera:** the speaker button sets the volume (shared with the rest of Blob) and turns off the wild camera, with its shakes and warps. Reduced motion turns it off too.
-- **Play fights:** F or a right click strikes, R lets the great move go once the power is full, Shift dashes, Q takes the next weapon. No coins are at stake,
+- **Getting about:** Space jumps, higher the longer it is held, and once more in the air. Shift dashes, C slides out of a run (or walks), V switches between first and third person.
+  Jump against the wall of light at the back to run along it, and climb the discs behind the roulette table up to the crown. On a phone the same moves have buttons.
+- **Play fights:** F or a right click strikes, R lets the great move go once the power is full, Q takes the next weapon. No coins are at stake,
   whoever goes down is up again in seconds, and nobody at a game can be touched. "Play fights" off in the menu's settings leaves a member out of it.
 - **Music:** an original theme made in the browser, with its own switch in the menu's settings.
 - **Who may enter:** everyone whose role has `casino.play`. Take it away from a role in the control room to close the casino to it.

@@ -59,6 +59,11 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
 - **Great wins** shake the whole world, not only the casino: `world.boom` sends a shock wave through the valley and the sky. A loss, or less than the bet back, is never celebrated.
 - **The lens** (`components/world/lens.ts`) is one last pass over the finished picture: colour grading, warps, motion blur and tilt. It is skipped while the valley is
   quiet, so the chat pays nothing for it. `components/casino/mood.ts` holds the light of every game. A win warms the picture; a loss only cools it, and a test keeps it so.
+- **Movement** has rules of its own in `moves.ts`, without drawing or sound, so they can be tested: quick turns on the ground and slow ones in the air, a run that builds up,
+  a jump that still counts a moment too early or too late, one more jump and one dash per flight, and walls that carry a runner for about two seconds. Others are told when
+  somebody leaves the ground, turns over, catches a wall or slides (`h` in a step); between those messages every browser works out the flight itself.
+- **First person** hangs arms and weapon from the camera instead of the hips. Tables, great moves, great wins and being knocked down keep their own cameras. The mouse is held
+  while nothing else needs it. Sway, leaning and the wider view follow "Wild camera" and reduced motion.
 - **Shakes** are a tremble that grows with the square of the hit, plus a push that springs back. The controls never shake, so they stay readable. "Wild camera" off, or
   reduced motion, leaves the colours and removes warps, blur and shakes.
 - **The purse on screen waits** for the reels, the ball and the cards. The newest balance is kept as it arrives and shown when the animation ends.

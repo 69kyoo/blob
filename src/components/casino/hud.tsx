@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUp, ChevronsRight, Sparkles } from "lucide-react";
+import { ArrowUp, ChevronsDown, ChevronsRight, Eye, Sparkles } from "lucide-react";
 import { cx } from "@/components/ui";
 import { useMedia } from "@/lib/chat/media";
 import { WEAPONS, type WeaponKey } from "./arms";
@@ -48,16 +48,25 @@ export function Row() {
   );
 }
 
+/** Where one looks, through the own eyes. The arc round it fills up again after a dash. */
+export function Aim() {
+  const g = useGame(), arc = useRef<SVGCircleElement>(null);
+  useEffect(() => { let on = 0; const tick = () => { const r = g.scene.rest(), el = arc.current; if (el) { el.style.strokeDasharray = `${1 - r} 1`; el.style.opacity = r > 0 ? "0.9" : "0"; } on = requestAnimationFrame(tick); }; tick(); return () => cancelAnimationFrame(on); }, [g]);
+  return <svg aria-hidden viewBox="-20 -20 40 40" className="pointer-events-none absolute left-1/2 top-1/2 z-[9] size-10 -translate-1/2 fill-none stroke-white [filter:drop-shadow(0_0_2px_rgb(20_0_50/0.9))]"><circle r="1.7" className="fill-white stroke-none" /><circle ref={arc} r="11" pathLength="1" strokeWidth="2" strokeLinecap="round" className="-rotate-90 transition-opacity duration-150" /></svg>;
+}
+
 /** For thumbs. */
 export function Thumbs() {
-  const g = useGame(), f = useFloor((s) => s.fight), full = f.power >= 1;
-  const B = ({ label, act, className, children }: { label: string; act: () => void; className?: string; children: ReactNode }) => <button type="button" aria-label={label} onPointerDown={(e) => { e.preventDefault(); act(); }} onClick={(e) => { if (!e.detail) act(); }} className={cx("thumb absolute", className)}>{children}</button>;
+  const g = useGame(), f = useFloor((s) => s.fight), first = useFloor((s) => s.first), full = f.power >= 1;
+  const B = ({ label, act, end, on, className, children }: { label: string; act: () => void; end?: () => void; on?: boolean; className?: string; children: ReactNode }) => <button type="button" aria-label={label} aria-pressed={on} onPointerDown={(e) => { e.preventDefault(); act(); }} onPointerUp={end} onPointerCancel={end} onPointerLeave={end} onClick={(e) => { if (!e.detail) act(); }} className={cx("thumb absolute", className)}>{children}</button>;
   return (
     <div className="absolute bottom-[max(6.5rem,calc(env(safe-area-inset-bottom)+5.5rem))] right-4 z-10 size-44">
       {!f.peace && <><B label="Strike" act={() => g.strike()} className="thumb-hot bottom-0 right-0 size-21"><Arm of={f.arms} className="size-11" /></B>
-        <B label="Dash" act={() => g.scene.dodge()} className="bottom-1 left-2 size-15"><ChevronsRight aria-hidden className="size-7" /></B>
         <B label={full ? WEAPONS[f.arms].great : "Great move, not ready"} act={() => g.great()} className={cx("left-7 top-5 size-15", full ? "thumb-full" : "opacity-60")}><Sparkles aria-hidden className="size-7" /></B></>}
-      <B label="Jump" act={() => g.scene.jump()} className={cx("size-15", f.peace ? "bottom-0 right-0" : "right-1 top-1")}><ArrowUp aria-hidden className="size-7" /></B>
+      <B label="Dash" act={() => g.scene.dodge()} className="bottom-1 left-2 size-15"><ChevronsRight aria-hidden className="size-7" /></B>
+      <B label="Slide" act={() => g.scene.crouch(true)} end={() => g.scene.crouch(false)} className="-left-14 bottom-1 size-13"><ChevronsDown aria-hidden className="size-6" /></B>
+      <B label="First person" on={first} act={() => g.view(!first)} className={cx("-left-9 top-6 size-13", first && "thumb-full")}><Eye aria-hidden className="size-6" /></B>
+      <B label="Jump" act={() => g.scene.jump()} end={() => g.scene.jump(false)} className={cx("size-15", f.peace ? "bottom-0 right-0" : "right-1 top-1")}><ArrowUp aria-hidden className="size-7" /></B>
     </div>
   );
 }

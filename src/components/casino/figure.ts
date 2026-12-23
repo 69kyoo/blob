@@ -86,6 +86,15 @@ export function air(v: number, t: number): Pose {
 export const dive = (t: number): Pose => pose({ rx: 1.25, hx: -0.75, rs: -0.75 + Math.sin(t * 21) * 0.05, ls: -0.75 - Math.sin(t * 23) * 0.05, ro: 0.55, lo: 0.55, re: 0.1, le: 0.1, rg: -0.12 + Math.sin(t * 17) * 0.05, lg: -0.12 - Math.sin(t * 19) * 0.05, rk: 0.25, lk: 0.12, rgo: 0.14, lgo: 0.14 });
 /** Up and away, one fist first. */
 export const soar = (t: number): Pose => pose({ tx: 0.08, hx: -0.45, rs: 3.05, re: 0.05, ro: 0.05, ls: -0.35, le: 0.35, rg: -0.1, lg: 0.65, lk: 1.4, rk: 0.1 + Math.sin(t * 18) * 0.04 });
+/** Heels over head, rolled up tight: `k` from 0 to 1. */
+export const flip = (k: number): Pose => { const r = Math.sin(Math.PI * clamp(k * 1.1)); return pose({ rx: ease(k) * TAU, y: 0.05 * r, tx: 0.2 + 0.6 * r, hx: 0.35 * r, rs: 0.7 + r * 0.6, ls: 0.7 + r * 0.6, re: 0.5 + r * 1.2, le: 0.5 + r * 1.2, ro: 0.2, lo: 0.2, rg: 0.5 + 1.4 * r, lg: 0.5 + 1.4 * r, rk: 0.8 + 1.4 * r, lk: 0.8 + 1.4 * r }); };
+/** Feet on the wall, the body leaning out into the room, the near hand along the wall. `side`: 1 when the wall is on the left. */
+export function wallRun(ph: number, side: 1 | -1): Pose {
+  const p = run(ph); p.rz = side * 0.52; p.sx = -side * 0.05; p.tx *= 0.72; p.hx *= 0.7; p.hz = -side * 0.34; p.ty = -side * 0.22;
+  if (side > 0) { p.ls = 1.15; p.lo = 1.35; p.le = 0.35; } else { p.rs = 1.15; p.ro = 1.35; p.re = 0.35; } return p;
+}
+/** Down on one hip with a leg ahead, a hand brushing the floor. */
+export const slide = (t: number): Pose => pose({ y: -0.43, rx: -0.42, tx: -0.12, ty: 0.3, hx: 0.42, hy: -0.2, rg: 1.12, rk: 0.12, lg: 1.0, lk: 1.75, lgo: 0.3, rs: 1.0 + Math.sin(t * 17) * 0.05, ro: 0.5, re: 0.7, ls: -0.75, lo: 0.6, le: 0.15 });
 /** One knee, one fist on the ground. */
 export const LANDED: Pose = pose({ y: -0.33, tx: 0.78, ty: 0.25, hx: -0.15, rg: 0.2, rk: 1.65, lg: 1.35, lk: 1.55, lgo: 0.2, rs: 1.05, re: 0.1, ro: 0.05, ls: -0.85, lo: 0.75, le: 0.25 });
 

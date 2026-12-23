@@ -88,6 +88,10 @@ void main(){ vUv = aUv * 2. - 1.; gl_Position = uProj * uView * uModel * vec4(aP
 export const STAIN_FRAG = head + `
 in vec2 vUv; out vec4 o; uniform vec4 uColor; uniform vec4 uMade;
 void main(){
+  if (uMade.x > 2.5) { // a wall of light: arrows drift along it, brighter near the rails and wherever someone runs
+    float y = vUv.y, rail = pow(abs(y), 6.), u = (vUv.x * .5 + .5 + uMade.y) / 3. - uMade.z * .12, arrow = smoothstep(.05, .02, abs(fract(u + abs(y) * .16) - .5)) * smoothstep(.62, .5, abs(y)), k = (.2 + .55 * rail + .42 * arrow) * uColor.a;
+    o = vec4(uColor.rgb * k, uMade.w * uColor.a); return;
+  }
   float l = length(vUv); if (l > 1.) discard;
   float a = uMade.x < .5 ? pow(1. - l, 1.5) : uMade.x < 1.5 ? exp(-pow((l - uMade.y) / uMade.z, 2.)) * smoothstep(1., .92, l) : smoothstep(1., .55, l) * .35;
   a *= uColor.a; o = vec4(uColor.rgb * a, uMade.w * a);

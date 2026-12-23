@@ -86,13 +86,14 @@ function Weapons({ seated }: { seated: boolean }) {
     </div>
   );
 }
-const KEYS: [string, string][] = [["W A S D", "Run"], ["Hold C", "Walk"], ["Space", "Jump"], ["Mouse", "Look round, wheel for closer"], ["F or right click", "Strike, again and again for a row"], ["R", "Great move, once your power is full"], ["Shift", "Dash. Nothing can hit you meanwhile"], ["Q", "Next weapon"], ["E", "Sit down at a game"], ["Tab", "This menu"], ["Esc", "Stand up"], ["1 to 6", "Wave, laugh and the rest"], ["M", "Sound on or off"]];
+const KEYS: [string, string][] = [["W A S D", "Run"], ["Space", "Jump, longer for higher. Again in the air for a second jump"], ["Shift", "Dash, once in the air too. Nothing can hit you meanwhile"], ["C while running", "Slide. Standing, hold it to walk"], ["V", "First person and back"], ["Mouse", "Look round, wheel for closer"], ["F or right click", "Strike, again and again for a row. In first person a left click does it too"], ["R", "Great move, once your power is full"], ["Q", "Next weapon"], ["E", "Sit down at a game"], ["Tab", "This menu"], ["Esc", "Stand up"], ["1 to 6", "Wave, laugh and the rest"], ["M", "Sound on or off"]];
 function Help({ onWallet }: { onWallet: (t: Tab) => void }) {
   const touch = useMedia("(pointer: coarse)");
   return (
     <div className="grid max-w-lg gap-5 text-pretty p-1.5">
-      {touch ? <p>Drag on the left to run, on the right to look, or tap where you want to go. The big button strikes, the arrows dash, the stars let your great move loose.</p>
+      {touch ? <p>Drag on the left to run, on the right to look, or tap where you want to go. The big button strikes, the arrows dash, the stars let your great move loose. Jump again in the air, hold the lower arrows to slide, and the eye takes you into first person.</p>
         : <dl className="grid grid-cols-[auto_1fr] items-center gap-x-5 gap-y-1.5">{KEYS.map(([a, b]) => <div key={a} className="contents"><dt><kbd className="hint h-auto min-h-7 w-auto px-2 py-0.5">{a}</kbd></dt><dd className="text-soft">{b}</dd></div>)}</dl>}
+      <p>Jump against the wall of light at the back and keep running: you'll run along it. Jump again to kick off. The discs behind the roulette table lead up to the crown.</p>
       <p>Walk up to a game and sit down. Roulette, blackjack and the comet are shared: everyone here plays the same round. Dice are one against one.</p>
       <p>Every blow you land or take fills your power. When it's full, let the great move go.</p>
       <p>Every five minutes there's a small prize for you, each one bigger than the last. It waits until you take it, and starts small again each day.</p>

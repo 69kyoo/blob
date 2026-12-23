@@ -4,6 +4,7 @@ import { FULL, GREAT, heal, moveOf, RANGE, reached, strikePose, WEAPON_KEYS, WEA
 import { colours, DASH, lin, newBody, RISE, type Body, type RGB } from "./body";
 import { ease, point, skeleton } from "./figure";
 import { TRAIL_FRAG, TRAIL_VERT, VOID_FRAG, VOID_VERT } from "./fight-shaders";
+import { airborne, DASHES, mayDash, under } from "./moves";
 import { place } from "./shapes";
 
 // Play fights on the floor. Whoever strikes says so; whoever is struck decides whether it met them and says how they are.
@@ -16,7 +17,8 @@ type Context = {
   spark: (b: { x: number; y: number; z: number; vx?: number; vy?: number; vz?: number; for?: number; size?: number; c: RGB; kind?: number; spin?: number; fall?: number; floor?: boolean }) => void;
   some: (n: number) => number; wave: (x: number, y: number, z: number, r: number, long: number, c: RGB, tilt?: number) => void; ring: (x: number, z: number, c: RGB, n?: number, v?: number) => void;
   jolt: (hard: number, x?: number, y?: number) => void; stir: (x: number, y: number, z: number, power: number) => void; punch: (hard: number) => void; clear: (b: { x: number; z: number }) => void;
-  ready: () => boolean; send: (b: Blow) => void; sound: Sounds;
+  /** The own dash set off that way. */
+  dashed: (a: number) => void; ready: () => boolean; send: (b: Blow) => void; sound: Sounds;
   /** Someone was knocked out: by whom, with what. */
   out: (who: string, by: string, w: WeaponKey) => void;
   /** My blow met so many, one after the other. */
@@ -33,20 +35,20 @@ export const RING: [number, number, number] = [-5.4, 5.8, 2.75];
 
 export function createFight(x: Context) {
   const { self, people } = x, dolls = DOLLS.map(([px, pz, a], i) => { const b = newBody(`doll${i}`, { name: "", aura: "eclipse", hat: null, trail: null }, px, pz); b.a = a; b.doll = true; b.born = 1; return b; });
-  const trails: Trail[] = []; let finale: Finale | null = null, dark = 0, last = new Map<string, { at: number; great: number }>(), streak = 0, streakLeft = 0, power = 0, spent = -1, wait = 0, flash = 0;
+  const trails: Trail[] = []; let finale: Finale | null = null, dark = 0, last = new Map<string, { at: number; great: number }>(), streak = 0, streakLeft = 0, power = 0, spent = -1, wait = 0, rest = 0, way = 0, flash = 0;
   const everyone = () => [...people.values(), ...dolls], still = x.still;
-  const open = (b: Body) => !b.seat && !b.down && !b.held && b.safe <= 0 && b.dash <= 0 && !b.peace && !b.gone && b.born >= 1 && !b.hop && b.y < 2 && !(b === self && !x.ready());
-  const free = (b: Body) => !b.seat && !b.down && !b.held && !b.hop && !b.gone && b.dash <= 0 && !b.peace;
+  const open = (b: Body) => !b.seat && !b.down && !b.held && b.safe <= 0 && b.dash <= 0 && !b.peace && !b.gone && b.born >= 1 && !b.hop && !(b === self && !x.ready());
+  const loose = (b: Body) => !b.seat && !b.down && !b.held && !b.hop && !b.gone && b.dash <= 0, free = (b: Body) => loose(b) && !b.peace, level = (a: Body, b: Body) => Math.abs(a.y - b.y) < 1.5;
   const chest = (b: Body): V3 => (b.frame ? point(b.frame.chest, 0, 0.22, 0) : [b.x, b.y + 1, b.z]);
 
   // ───── striking
-  function begin(b: Body, w: WeaponKey, n: number, a: number) { b.arms = w; b.strike = { w, n, t: 0, a, hit: false, more: false, from: { x: b.x, z: b.z } }; b.a = a; b.ready = 5; b.mood = null; b.hurt = null; b.vx = b.vz = 0; if (b === self || near(b)) (n === GREAT ? x.sound.great(w) : x.sound.swing(w, !!moveOf(w, n)!.launch)); }
+  function begin(b: Body, w: WeaponKey, n: number, a: number) { b.go.wall = null; b.go.slide = b.go.flip = 0; b.vy = Math.max(b.vy * 0.3, -1); b.arms = w; b.strike = { w, n, t: 0, a, hit: false, more: false, from: { x: b.x, z: b.z } }; b.a = a; b.ready = 5; b.mood = null; b.hurt = null; b.vx = b.vz = 0; if (b === self || near(b)) (n === GREAT ? x.sound.great(w) : x.sound.swing(w, !!moveOf(w, n)!.launch)); }
   const near = (b: Body) => Math.hypot(b.x - self.x, b.z - self.z) < 14;
   /** The one a blow would go for: close, and roughly where one looks. */
-  function aim(far: number): Body | null { let best: Body | null = null, least = 9; for (const b of everyone()) if (b !== self && open(b)) { const dx = b.x - self.x, dz = b.z - self.z, d = Math.hypot(dx, dz); if (d > far) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - self.a), Math.cos(Math.atan2(dx, dz) - self.a))), s = d * 0.5 + off * (d < 1.6 ? 0.5 : 1.5); if (off < 2.2 && s < least) { least = s; best = b; } } return best; }
+  function aim(far: number): Body | null { let best: Body | null = null, least = 9; for (const b of everyone()) if (b !== self && open(b) && level(b, self)) { const dx = b.x - self.x, dz = b.z - self.z, d = Math.hypot(dx, dz); if (d > far) continue; const off = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - self.a), Math.cos(Math.atan2(dx, dz) - self.a))), s = d * 0.5 + off * (d < 1.6 ? 0.5 : 1.5); if (off < 2.2 && s < least) { least = s; best = b; } } return best; }
   function strike() {
     const s = self.strike; if (s) { const m = moveOf(s.w, s.n)!; if (s.n !== GREAT && s.t > m.hit * 0.5) s.more = true; return; }
-    if (!free(self) || !x.ready() || self.y > 0.4 || wait > 0) return;
+    if (!free(self) || !x.ready() || wait > 0) return;
     const w = self.arms, n = self.chain.left > 0 ? self.chain.n % WEAPONS[w].moves.length : 0; go(w, n);
   }
   function go(w: WeaponKey, n: number) {
@@ -54,14 +56,14 @@ export function createFight(x: Context) {
     // the fuller the floor, the more a message costs; then the rows come slower
     wait = Math.max(0, people.size - 4) * 0.12; const r = (v: number) => Math.round(v * 100) / 100; x.send({ k: "s", w: WEAPON_KEYS.indexOf(w), n, x: r(self.x), z: r(self.z), a: r(a) });
   }
-  const canGreat = () => power >= 1 && !finale && !self.strike && free(self) && x.ready() && self.y < 0.1;
+  const canGreat = () => power >= 1 && !finale && !self.strike && free(self) && x.ready() && self.y < 0.1 && self.vy <= 0;
   /** A great move fills nothing, and the others only see the next one 11 seconds after the last. */
   const gain = (n: number) => { if (x.time() > spent) power = Math.min(1, power + n); };
   function great() { if (!canGreat()) return false; power = 0; spent = x.time() + 11.2; self.vx = self.vz = 0; go(self.arms, GREAT); return true; }
   function dodge(dx: number, dz: number) {
-    if (!free(self) || !x.ready() || self.y > 0.2 || self.strike?.n === GREAT || wait > 0) return; const l = Math.hypot(dx, dz), a = l > 0.1 ? Math.atan2(dx, dz) : self.a; self.strike = null; hop(self, a); wait = 0.42; x.sound.dash(); x.send({ k: "d", a: Math.round(a * 100) / 100 });
+    if (!loose(self) || !x.ready() || self.strike?.n === GREAT || rest > 0 || !mayDash(self)) return; const l = Math.hypot(dx, dz), a = l > 0.1 ? Math.atan2(dx, dz) : self.a; self.strike = null; if (airborne(self)) self.go.dashes = 0; way = a; hop(self, a); rest = DASHES.rest; x.dashed(a); x.sound.dash(); x.send({ k: "d", a: Math.round(a * 100) / 100 });
   }
-  function hop(b: Body, a: number) { b.dash = DASH; b.a = a; b.safe = Math.max(b.safe, DASH + 0.08); b.ready = Math.max(b.ready, 2); const c = colours(b.look.aura); for (let i = 0; i < x.some(14); i++) x.spark({ x: b.x + (Math.random() - 0.5) * 0.5, y: 0.2 + Math.random() * 1.1, z: b.z + (Math.random() - 0.5) * 0.5, vx: Math.sin(a) * 4 * Math.random(), vz: Math.cos(a) * 4 * Math.random(), for: 0.35, size: 0.24, c: c.edge }); }
+  function hop(b: Body, a: number) { b.go.wall = null; b.go.slide = b.go.flip = 0; b.vy = 0; b.dash = DASH; b.a = a; b.safe = Math.max(b.safe, DASH + 0.08); b.ready = Math.max(b.ready, 2); const c = colours(b.look.aura); for (let i = 0; i < x.some(14); i++) x.spark({ x: b.x + (Math.random() - 0.5) * 0.5, y: b.y + 0.2 + Math.random() * 1.1, z: b.z + (Math.random() - 0.5) * 0.5, vx: Math.sin(a) * 4 * Math.random(), vz: Math.cos(a) * 4 * Math.random(), for: 0.35, size: 0.24, c: c.edge }); }
 
   // ───── being struck
   function sparks(b: Body, w: WeaponKey, a: number, hard: boolean, c: RGB) {
@@ -76,7 +78,7 @@ export function createFight(x: Context) {
     if (by === self || b === self) { x.jolt(hard ? 0.95 : 0.6, Math.cos(a) * (hard ? 4 : 2) * (Math.random() < 0.5 ? 1 : -1), hard ? 3 : 1.2); x.punch(hard ? 0.3 : 0.12); if (hard) x.stir(b.x, 1, b.z, 0.8); }
     if (near(b)) x.sound.blow(w, hard);
   }
-  function throwDown(b: Body, a: number, out: boolean, far = 7) { b.strike = null; b.hurt = null; b.held = null; b.mood = null; b.a = a + Math.PI; b.down = { t: 0, out, lies: -1 }; b.vy = out ? 7.6 : 5.2; b.y = Math.max(b.y, 0.05); b.pushX = Math.sin(a) * far; b.pushZ = Math.cos(a) * far; b.vx = b.vz = 0; b.stop = still() ? 0 : out ? 0.16 : 0.08; }
+  function throwDown(b: Body, a: number, out: boolean, far = 7) { b.strike = null; b.hurt = null; b.held = null; b.mood = null; b.a = a + Math.PI; b.down = { t: 0, out, lies: -1 }; b.vy = out ? 7.6 : 5.2; b.y = Math.max(b.y, b.base + 0.05); b.go.wall = null; b.go.slide = b.go.flip = 0; b.pushX = Math.sin(a) * far; b.pushZ = Math.cos(a) * far; b.vx = b.vz = 0; b.stop = still() ? 0 : out ? 0.16 : 0.08; }
   function knocked(b: Body, by: Body, w: WeaponKey, a: number) { throwDown(b, a, true, w === "hammer" ? 9 : 7); b.hp = 0; if (near(b)) x.sound.out(); if (b === self || by === self) { x.punch(0.55); x.jolt(1.15, 0, 5); } x.out(b.id, by.id, w); if (by === self) gain(0.34); }
   /** I, or a doll of mine, was struck. */
   function take(b: Body, by: Body, w: WeaponKey, m: Move, a: number) {
@@ -86,9 +88,9 @@ export function createFight(x: Context) {
   }
   function land(b: Body) {
     const s = b.strike!, m = moveOf(s.w, s.n)!; if (s.n === GREAT) return; const own = b === self, seen = { x: b.x, z: b.z, a: s.a }; let n = 0;
-    for (const t of everyone()) { if (t === b || !open(t) || !reached(m, seen, t, t === self && !own ? 0.25 : 0)) continue; const a = Math.atan2(t.x - b.x, t.z - b.z); n++; flinch(t, b, s.w, m, a); if (t === self || (t.doll && (own || near(b)))) take(t, b, s.w, m, a); }
+    for (const t of everyone()) { if (t === b || !open(t) || !level(t, b) || !reached(m, seen, t, t === self && !own ? 0.25 : 0)) continue; const a = Math.atan2(t.x - b.x, t.z - b.z); n++; flinch(t, b, s.w, m, a); if (t === self || (t.doll && (own || near(b)))) take(t, b, s.w, m, a); }
     if (own && n) { streak += n; streakLeft = 2.2; gain((n * m.dmg) / 190); x.met(streak); }
-    if (m.slam) { const px = b.x + Math.sin(s.a) * 1.5, pz = b.z + Math.cos(s.a) * 1.5, c = colours(b.look.aura); x.ring(px, pz, c.edge, 60, 9); x.wave(px, 0.12, pz, 5, 0.5, c.mid); x.wave(px, 0.3, pz, 3, 0.35, WHITE); for (let i = 0; i < x.some(34); i++) x.spark({ x: px, y: 0.1, z: pz, vx: (Math.random() - 0.5) * 7, vy: 3 + Math.random() * 6, vz: (Math.random() - 0.5) * 7, for: 0.9, size: 0.14, c: i % 2 ? GOLD : c.edge, fall: 14, floor: true }); if (near(b)) { x.jolt(own ? 1.1 : 0.6, 0, -4); x.stir(px, 0.2, pz, 1.1); if (!n) x.sound.blow("hammer", true); } }
+    if (m.slam && b.y < 0.5) { const px = b.x + Math.sin(s.a) * 1.5, pz = b.z + Math.cos(s.a) * 1.5, c = colours(b.look.aura); x.ring(px, pz, c.edge, 60, 9); x.wave(px, 0.12, pz, 5, 0.5, c.mid); x.wave(px, 0.3, pz, 3, 0.35, WHITE); for (let i = 0; i < x.some(34); i++) x.spark({ x: px, y: 0.1, z: pz, vx: (Math.random() - 0.5) * 7, vy: 3 + Math.random() * 6, vz: (Math.random() - 0.5) * 7, for: 0.9, size: 0.14, c: i % 2 ? GOLD : c.edge, fall: 14, floor: true }); if (near(b)) { x.jolt(own ? 1.1 : 0.6, 0, -4); x.stir(px, 0.2, pz, 1.1); if (!n) x.sound.blow("hammer", true); } }
   }
 
   // ───── the great moves
@@ -105,7 +107,7 @@ export function createFight(x: Context) {
     if (f.w === "katana" && t > 1.0 && t < 1.2) { const k = ease((t - 1.0) / 0.16), to = { x: f.at[0] + Math.sin(f.a) * 3.6, z: f.at[2] + Math.cos(f.a) * 3.6 }; x.clear(to); b.x = mix(f.from[0], to.x, k); b.z = mix(f.from[2], to.z, k); }
     once(f, 0.12, 1, () => { if (watching) x.jolt(0.5, 0, -2); });
     once(f, HOLD[f.w], 2, () => {
-      const mid = { x: f.at[0], z: f.at[2] }; for (const p of everyone()) if (p !== b && open(p) && Math.hypot(p.x - mid.x, p.z - mid.z) < RANGE_CAUGHT * 0.86) { f.caught.set(p, { r: Math.max(0.7, Math.hypot(p.x - mid.x, p.z - mid.z)), a: Math.atan2(p.x - mid.x, p.z - mid.z), y: p.seed % 1 }); p.strike = null; p.mood = null; p.vx = p.vz = 0; p.ready = 0; if (p === self) x.send({ k: "h", by: b.id, hp: Math.round(p.hp), a: 0, c: 1 }); }
+      const mid = { x: f.at[0], z: f.at[2] }; for (const p of everyone()) if (p !== b && open(p) && p.y < 2.4 && Math.hypot(p.x - mid.x, p.z - mid.z) < RANGE_CAUGHT * 0.86) { f.caught.set(p, { r: Math.max(0.7, Math.hypot(p.x - mid.x, p.z - mid.z)), a: Math.atan2(p.x - mid.x, p.z - mid.z), y: p.seed % 1 }); p.strike = null; p.mood = null; p.vx = p.vz = 0; p.ready = 0; if (p === self) x.send({ k: "h", by: b.id, hp: Math.round(p.hp), a: 0, c: 1 }); }
       if (watching) { x.jolt(0.9, 3, 2); x.stir(f.at[0], 1, f.at[2], 1.2); }
     });
     // what becomes of those it caught
@@ -153,16 +155,16 @@ export function createFight(x: Context) {
       if (!s.hit && s.t >= m.hit) { s.hit = true; land(b); }
       if (b.strike === s) { const n = (s.n + 1) % WEAPONS[s.w].moves.length; if (b === self && s.more && s.n !== GREAT && s.t > m.hit + (m.long - m.hit) * (m.launch ? 0.8 : 0.42) && wait <= 0) { b.strike = null; go(s.w, n); } else if (s.t >= m.long) { b.strike = null; b.chain = { n, left: 0.7 }; } }
     }
-    if (b.dash > 0) { b.dash = Math.max(0, b.dash - d); b.x += Math.sin(b.a) * 12.5 * d; b.z += Math.cos(b.a) * 12.5 * d; x.clear(b); b.tx = b.x; b.tz = b.z; }
-    if (b.pushX || b.pushZ) { const k = Math.exp(-d * (b.y > 0.03 ? 0.9 : 8)); b.x += b.pushX * d; b.z += b.pushZ * d; b.pushX *= k; b.pushZ *= k; if (Math.hypot(b.pushX, b.pushZ) < 0.15) b.pushX = b.pushZ = 0; x.clear(b); b.tx = b.x; b.tz = b.z; }
+    if (b.dash > 0) { b.dash = Math.max(0, b.dash - d); const a = b === self ? way : b.a; b.x += Math.sin(a) * DASHES.v * d; b.z += Math.cos(a) * DASHES.v * d; x.clear(b); b.tx = b.x; b.tz = b.z; b.vx = Math.sin(a) * DASHES.keep; b.vz = Math.cos(a) * DASHES.keep; if (b.dash <= 0 && b === self) b.go.flow = 1; }
+    if (b.pushX || b.pushZ) { const k = Math.exp(-d * (b.y > b.base + 0.03 ? 0.9 : 8)); b.x += b.pushX * d; b.z += b.pushZ * d; b.pushX *= k; b.pushZ *= k; if (Math.hypot(b.pushX, b.pushZ) < 0.15) b.pushX = b.pushZ = 0; x.clear(b); b.tx = b.x; b.tz = b.z; }
     if (b.down) {
-      const o = b.down; o.t += d; b.vx = b.vz = 0; if (o.lies < 0) { b.vy -= 19 * d; b.y += b.vy * d; if (b.y <= 0) { b.y = 0; if (o.out && o.t < 1.1 && b.vy < -5) { b.vy = 2.6; b.y = 0.04; if (near(b)) x.jolt(0.35, 0, -1.5); x.ring(b.x, b.z, colours(b.look.aura).edge, 16, 3); } else { o.lies = 0; b.vy = 0; } } }
+      const o = b.down; o.t += d; b.vx = b.vz = 0; if (o.lies < 0) { b.vy -= 19 * d; b.base = under(b.x, b.z, b.y); b.y += b.vy * d; if (b.y <= b.base && b.vy < 0) { b.y = b.base; if (o.out && o.t < 1.1 && b.vy < -5) { b.vy = 2.6; b.y += 0.04; if (near(b)) x.jolt(0.35, 0, -1.5); x.ring(b.x, b.z, colours(b.look.aura).edge, 16, 3); } else { o.lies = 0; b.vy = 0; } } }
       else { o.lies += d; if (o.lies > (o.out ? 1.9 : 0.35) + RISE) { b.down = null; if (o.out) { b.hp = FULL; b.safe = 2.2; } else b.safe = 0.5; } }
     }
   }
   const seedOf = (b: Body, n: number) => (b.seed * 7.3 + n * 1.9 + Math.floor((b.strike?.from.x ?? 0) * 10) * 0.13) % 50;
   function step(dt: number) {
-    wait = Math.max(0, wait - dt); if ((streakLeft -= dt) <= 0 && streak) { streak = 0; x.met(0); }
+    wait = Math.max(0, wait - dt); rest = Math.max(0, rest - dt); if ((streakLeft -= dt) <= 0 && streak) { streak = 0; x.met(0); }
     for (const b of everyone()) advance(b, dt);
     dolls.forEach((b, i) => { const [px, pz, a] = DOLLS[i]!; b.squash *= Math.exp(-dt * 8); if (b.blink-- < 0) b.blink = 200; if (b.down || b.held || b.strike || b.y > 0) return; const dx = px - b.x, dz = pz - b.z, d = Math.hypot(dx, dz); if (d > 0.12 && !b.hurt && b.since > 1.2) { const v = Math.min(2.2, d * 3); b.vx = (dx / d) * v; b.vz = (dz / d) * v; b.x += b.vx * dt; b.z += b.vz * dt; b.a += near1(Math.atan2(dx, dz) - b.a) * (1 - Math.exp(-dt * 9)); } else { b.vx = b.vz = 0; if (b.since > 1.2) b.a += near1(a - b.a) * (1 - Math.exp(-dt * 5)); } });
     play(dt); const now = x.time(); for (let i = trails.length - 1; i >= 0; i--) if (now - (trails[i]!.pts.at(-1)?.at ?? -9) > trails[i]!.long) trails.splice(i, 1);
@@ -176,7 +178,7 @@ export function createFight(x: Context) {
     if (m.k === "s") {
       // not faster than a hand can, not from the other end of the floor, and a great move only now and then
       if (now - l.at < 140 || (m.n === GREAT && now - l.great < 11000) || Math.hypot(m.x - b.x, m.z - b.z) > 5 || (m.n === GREAT && finale)) return; last.set(id, { at: now, great: m.n === GREAT ? now : l.great });
-      if (b.seat || b.held) return; b.down = null; b.hop = null; b.y = 0; b.x = b.tx = m.x; b.z = b.tz = m.z; begin(b, WEAPON_KEYS[m.w]!, m.n, m.a); return;
+      if (b.seat || b.held) return; b.down = null; b.hop = null; b.x = b.tx = m.x; b.z = b.tz = m.z; begin(b, WEAPON_KEYS[m.w]!, m.n, m.a); return;
     }
     const by = people.get(m.by); b.since = 0; if (m.c) { if (finale && !finale.blown) finale.caught.has(b) || finale.caught.set(b, { r: 2, a: Math.random() * TAU, y: Math.random() }); return; }
     const out = m.hp <= 0; b.hp = m.hp; if (by === self) gain(0.03);
@@ -248,7 +250,7 @@ export function createFight(x: Context) {
     dolls, build, step, strike, great, dodge, heard, drawTrails, drawVoid, lamp, film, everyone,
     /** Whether my own legs and arms belong to me at the moment. */
     bound: () => !!(self.strike || self.down || self.held || self.dash > 0 || (self.pushX || self.pushZ)),
-    busy: () => !!finale, get dark() { return dark; }, get power() { return power; }, fill: () => { power = 1; }, get finale() { return finale; },
+    busy: () => !!finale, get rest() { return rest / DASHES.rest; }, get dark() { return dark; }, get power() { return power; }, fill: () => { power = 1; }, get finale() { return finale; },
     /** Bends the picture about the middle of a great move: drawn in before, pushed out after. */
     bend(): { at: V3; pinch: number; swirl: number; rush: number; split: number } | null {
       const f = finale; if (!f || !(near0(f.by) || f.caught.has(self)) || self.seat) return null; const hit = WEAPONS[f.w].finale.hit, after = f.t - hit, pull = f.w === "fists" ? ease((f.t - 2.9) / 1.4) : f.w === "hammer" ? 0 : 0, blast = after > 0 ? Math.exp(-after * 3.4) : 0;

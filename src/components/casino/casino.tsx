@@ -15,7 +15,7 @@ import { setVolume, useVolume } from "@/lib/volume";
 import { BETS_CLOSE, colourOf, heightAt, ROUND, times } from "@/lib/casino/rules";
 import { Coin, Counting, n, useTick } from "./bits";
 import { EMOTES, STATIONS, type Emote, type StationKey } from "./floor";
-import { Arm, Fighter, Row, Thumbs } from "./hud";
+import { Aim, Arm, Fighter, Row, Thumbs } from "./hud";
 import type { WeaponKey } from "./arms";
 import { GameMenu } from "./menu";
 import { music, setMusic, useMusic } from "./music";
@@ -120,7 +120,7 @@ function Inside({ stage, onHome }: { stage: Stage; onHome: () => void }) {
   const act = near && ok && !seat ? STATIONS[near] : null;
   return (
     <>
-      <Surface on={ok} onMove={() => setMoved(true)} />
+      <Surface on={ok} busy={over || panel} onMove={() => setMoved(true)} />
       <Names on={floor && !menu && !film} taken={taken} />
       {/* the drop that flew; once it has landed, it is out of the picture and the game takes over */}
       <motion.div className="pointer-events-none absolute inset-0 z-10 grid place-items-center" initial={false} animate={{ y: stage === "leap" || floor ? "-75vh" : 0 }} transition={{ duration: 0.8, ease: [0.6, 0, 0.8, 0.3] }}>{!floor && <Drop />}</motion.div>
@@ -141,7 +141,7 @@ function Inside({ stage, onHome }: { stage: Stage; onHome: () => void }) {
             {act ? (
               <motion.button key={near} type="button" onClick={() => g.sit(near!)} initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ type: "spring", stiffness: 420, damping: 22 }} className={cx("plate title pointer-events-auto flex min-h-14 items-center gap-3 whitespace-nowrap px-7 text-xl", touch ? !low && "mb-[23rem] max-md:text-base" : "max-md:mb-28")}>{!touch && <kbd className="hint">E</kbd>}{act.act}</motion.button>
             ) : !moved && !panel ? (
-              <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 0.6 }} className={cx(touch ? "mb-[23rem] max-w-[70vw]" : "max-w-[34vw] max-md:mb-28 max-md:max-w-[80vw]", "text-balance text-center font-semibold text-white [text-shadow:0_1px_8px_rgb(20_0_50/0.9),0_0_2px_rgb(20_0_50)]")}>{touch ? "Drag on the left to run, on the right to look. Or tap where you want to go." : "Run with W A S D, strike with F, jump with space. Tab opens the menu."}</motion.p>
+              <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 0.6 }} className={cx(touch ? "mb-[23rem] max-w-[70vw]" : "max-w-[34vw] max-md:mb-28 max-md:max-w-[80vw]", "text-balance text-center font-semibold text-white [text-shadow:0_1px_8px_rgb(20_0_50/0.9),0_0_2px_rgb(20_0_50)]")}>{touch ? "Drag on the left to run, on the right to look. Or tap where you want to go." : "Run with W A S D, jump with space, and once more in the air. Shift dashes, V looks through your own eyes. Tab opens the menu."}</motion.p>
             ) : null}
           </AnimatePresence>
         </div>
@@ -239,12 +239,13 @@ function Great({ taken }: { taken: [number, number] }) {
   );
 }
 function Tune() {
-  const g = useGame(), on = useSound(), level = useVolume(), wild = useFloor((s) => s.wild), peace = useFloor((s) => s.fight.peace), tunes = useMusic(), { calm } = useApp();
+  const g = useGame(), on = useSound(), level = useVolume(), wild = useFloor((s) => s.wild), first = useFloor((s) => s.first), touch = useMedia("(pointer: coarse)"), peace = useFloor((s) => s.fight.peace), tunes = useMusic(), { calm } = useApp();
   return (
     <div className="grid gap-4">
       <Switch label="Sound" checked={on} onChange={(v) => { setSound(v); if (v) sound.success(); }} />
       <div className="flex min-h-12 items-center justify-between gap-6"><span className="flex-1">Volume</span><span className="w-48"><Slider label="Volume" value={level} disabled={!on} onChange={setVolume} onDone={sound.success} /></span></div>
       <Switch label="Music" hint="The casino's own theme." checked={tunes && on} disabled={!on} onChange={setMusic} />
+      <Switch label="First person" hint={touch ? "See the floor through your own eyes." : "See the floor through your own eyes. V switches, and so does the wheel."} checked={first} onChange={(v) => g.view(v)} />
       <Switch label="Play fights" hint="Others can strike you, and you them. Off, nobody can touch you." checked={!peace} onChange={(v) => g.peace(!v)} />
       <Switch label="Wild camera" hint={calm ? "Off while Blob keeps still for you." : "Flights, shaking and warps during games, great moves and great wins. Turn it off if it makes you dizzy."} checked={wild && !calm} disabled={calm} onChange={(v) => g.wild(v)} />
     </div>
@@ -323,31 +324,42 @@ function useKeys(g: Game, on: boolean, onMove: () => void) {
       if (e.ctrlKey || e.metaKey || e.altKey || typing(e.target) || document.querySelector("[aria-modal=true]")) return;
       const el = e.target as HTMLElement | null, menu = !!el?.closest?.("[role=menu]"), button = !!el?.closest?.("button, a"), sits = !!g.state.seat;
       if (e.code in ways && !sits && !menu) { e.preventDefault(); if (!e.repeat) { down.add(e.code); push(); moved.current(); } }
-      else if (e.code === "Space" && !sits && !button) { e.preventDefault(); g.scene.jump(); }
+      else if (e.code === "Space" && !sits && !button) { e.preventDefault(); if (!e.repeat) { g.scene.jump(); moved.current(); } }
       else if (e.code === "KeyE" && !e.repeat && g.state.near && !sits) { e.preventDefault(); g.sit(g.state.near); }
-      else if (e.code === "KeyC") { if (!e.repeat) g.scene.stroll(true); }
+      else if (e.code === "KeyC") { if (!e.repeat) g.scene.crouch(true); }
+      else if (e.code === "KeyV" && !sits) { if (!e.repeat) g.view(!g.state.first); }
       else if (e.code === "KeyF" && !sits) { if (!e.repeat) g.strike(); }
       else if (e.code === "KeyR" && !e.repeat && !sits) g.great();
       else if (e.code === "KeyQ" && !e.repeat && !sits) g.nextArm();
-      else if (e.key === "Shift" && !e.repeat && !sits && !button) { if (!g.state.fight.peace) g.scene.dodge(); }
+      else if (e.key === "Shift" && !e.repeat && !sits && !button) g.scene.dodge();
       else if (e.key === "Tab" && !e.shiftKey && !sits && !menu && document.activeElement === document.body) { e.preventDefault(); g.menu("games"); }
       else if (e.key === "Escape" && !sits && !menu && !button) { e.preventDefault(); g.menu("games"); }
       else if (e.key === "Escape" && sits && !menu) { e.preventDefault(); g.rise(); }
       else if (e.code === "KeyM" && !e.repeat) { setSound(!soundOn()); sound.press(); }
       else if (/^Digit[1-6]$/.test(e.code) && !e.repeat) g.emote(Object.keys(EMOTES)[Number(e.code[5]) - 1] as Emote);
     };
-    const lift = (e: KeyboardEvent) => { if (e.code === "KeyC") g.scene.stroll(false); if (down.delete(e.code)) push(); }, stop = () => { down.clear(); push(); g.scene.stroll(false); };
+    const lift = (e: KeyboardEvent) => { if (e.code === "KeyC") g.scene.crouch(false); if (e.code === "Space") g.scene.jump(false); if (down.delete(e.code)) push(); }, stop = () => { down.clear(); push(); g.scene.crouch(false); g.scene.jump(false); };
     addEventListener("keydown", press); addEventListener("keyup", lift); addEventListener("blur", stop);
     return () => { stop(); removeEventListener("keydown", press); removeEventListener("keyup", lift); removeEventListener("blur", stop); };
   }, [g, on]);
 }
 
 /** The open floor: a thumb on the left walks, anything else turns the view, a short touch walks to that spot. */
-function Surface({ on, onMove }: { on: boolean; onMove: () => void }) {
+function Surface({ on, busy, onMove }: { on: boolean; /** Something else needs the pointer. */ busy: boolean; onMove: () => void }) {
   const g = useGame(), hands = useRef(new Map<number, { x: number; y: number; x0: number; y0: number; t: number; far: boolean; stick: boolean }>()), stick = useRef<HTMLDivElement>(null), knob = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = box.current!; const wheel = (e: WheelEvent) => { e.preventDefault(); g.scene.zoom(Math.exp(Math.max(-80, Math.min(80, e.deltaY)) * 0.0022)); }; el.addEventListener("wheel", wheel, { passive: false }); return () => el.removeEventListener("wheel", wheel); }, [g]);
+  // through the own eyes the mouse is held and only turns the head; Esc lets it go
+  const first = useFloor((s) => s.first), fine = useMedia("(pointer: fine)"), eyes = on && first && fine && !busy, [held, setHeld] = useState(false);
+  const hold = () => { try { void (box.current?.requestPointerLock() as unknown as Promise<void> | undefined)?.catch?.(() => {}); } catch { /* dragging turns it too */ } };
+  useEffect(() => {
+    if (!eyes) return; const el = box.current!; hold();
+    const change = () => setHeld(document.pointerLockElement === el), look = (e: MouseEvent) => { if (document.pointerLockElement === el && Math.abs(e.movementX) < 400 && Math.abs(e.movementY) < 400) g.scene.turn(-e.movementX * 0.0023, e.movementY * 0.0023); };
+    document.addEventListener("pointerlockchange", change); document.addEventListener("mousemove", look); change();
+    return () => { document.removeEventListener("pointerlockchange", change); document.removeEventListener("mousemove", look); if (document.pointerLockElement === el) document.exitPointerLock(); setHeld(false); };
+  }, [g, eyes]);
   const down = (e: RPointer) => {
-    if (!on) return; if (e.pointerType === "mouse" && e.button === 2) { onMove(); g.strike(); return; } if (e.pointerType === "mouse" && e.button > 1) return;
+    if (!on) return; if (held && e.pointerType === "mouse") { if (e.button === 0 || e.button === 2) { onMove(); g.strike(); } return; } if (eyes && e.pointerType === "mouse" && e.button === 0) { (document.activeElement as HTMLElement | null)?.blur?.(); hold(); }
+    if (e.pointerType === "mouse" && e.button === 2) { onMove(); g.strike(); return; } if (e.pointerType === "mouse" && e.button > 1) return;
     (document.activeElement as HTMLElement | null)?.blur?.();
     e.currentTarget.setPointerCapture(e.pointerId);
     const walks = e.pointerType !== "mouse" && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4 && !g.state.seat && ![...hands.current.values()].some((h) => h.stick);
@@ -369,11 +381,15 @@ function Surface({ on, onMove }: { on: boolean; onMove: () => void }) {
   const up = (e: RPointer) => {
     const h = hands.current.get(e.pointerId); if (!h) return; hands.current.delete(e.pointerId);
     if (h.stick) { g.scene.push(0, 0); stick.current!.style.opacity = "0"; }
-    if (e.type === "pointerup" && !h.far && e.timeStamp - h.t < 400) { onMove(); g.scene.tap((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }
+    if (e.type === "pointerup" && !(eyes && e.pointerType === "mouse") && !h.far && e.timeStamp - h.t < 400) { onMove(); g.scene.tap((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }
   };
   return (
-    <div ref={box} aria-hidden className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
+    <>
+    <div ref={box} aria-hidden className={cx("absolute inset-0 touch-none", eyes ? "cursor-crosshair" : "cursor-grab active:cursor-grabbing")} onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
       <div ref={stick} className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-200"><div className="absolute -left-16 -top-16 size-32 rounded-full border-2 border-white/45 bg-white/10" /><div ref={knob} className="absolute -left-7 -top-7 size-14 rounded-full bg-white/80 shadow-[0_6px_20px_rgb(30_0_60/0.5)]" /></div>
     </div>
+    {on && first && !busy && <Aim />}
+    {eyes && !held && <p className="pointer-events-none absolute inset-x-0 top-[58%] z-[11] text-center font-semibold text-white [text-shadow:0_1px_8px_rgb(20_0_50/0.9),0_0_2px_rgb(20_0_50)]">Click to look round with the mouse</p>}
+    </>
   );
 }

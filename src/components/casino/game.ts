@@ -13,6 +13,7 @@ import { WEAPON_KEYS, type WeaponKey } from "./arms";
 import type { Blow } from "./arms";
 import { music } from "./music";
 import { EMOTES, STATIONS, type Emote, type StationKey } from "./floor";
+import { fitsHigh } from "./moves";
 import { createScene, type Scene, type Step } from "./scene";
 import { sound } from "./sound";
 
@@ -35,7 +36,7 @@ export type State = {
   big: { key: number; user: string; what: string; won: number; staked: number; tier: 2 | 3 } | null;
   /** What the newer games have in common, and what each remembers. */
   playBet: number; busy: boolean; risk: number; pick: number; mines: number; cave: Cave | null; rocket: Rocket | null; bursts: number[]; past: Record<"plinko" | "wheel" | "mines", number[]>;
-  wild: boolean; prize: { key: number; got: number } | null;
+  wild: boolean; /** Through the own eyes instead of from behind. */ first: boolean; prize: { key: number; got: number } | null;
   /** What the last game brought me; key changes each time. */
   result: { key: number; won: number; staked: number; game: string } | null;
 };
@@ -57,7 +58,7 @@ export const now = (g: Game) => Date.now() + g.offset;
 export class Game {
   state: State = { status: "loading", error: null, purse: null, coins: 0, items: [], shop: [], roulette: null, last: [], table: null, duels: [], trades: [], pot: 0, fair: null, near: null, seat: null, people: [], live: false,
     spinning: false, spin: null, slotBet: 10, bets: {}, betting: false, lastBets: {}, duel: null, news: [], result: null,
-    big: null, playBet: 10, busy: false, risk: 0, pick: 6, mines: 4, cave: null, rocket: null, bursts: [], past: { plinko: [], wheel: [], mines: [] }, wild: true, prize: null, fight: { hp: 1, power: 0, arms: "katana", peace: false, down: false, busy: false }, row: { n: 0, key: 0 }, outs: 0, menu: null };
+    big: null, playBet: 10, busy: false, risk: 0, pick: 6, mines: 4, cave: null, rocket: null, bursts: [], past: { plinko: [], wheel: [], mines: [] }, wild: true, first: false, prize: null, fight: { hp: 1, power: 0, arms: "katana", peace: false, down: false, busy: false }, row: { n: 0, key: 0 }, outs: 0, menu: null };
   scene: Scene; offset = 0;
   /** Set by the interface: names and colours, a place for troubles, and what to do at the door home. */
   fail: (e: unknown) => void = () => {}; onHome: () => void = () => {}; onStation: (k: StationKey) => void = () => {}; onEmote: (id: string, e: Emote) => void = () => {}; onFrame: () => void = () => {}; onLand: (() => void) | null = null;
@@ -72,6 +73,7 @@ export class Game {
       arrived: (k) => { if (k === "home") this.onHome(); else this.sit(k); },
       sound: (n, row) => { const f = this.onLand; if (n === "land" && f) { this.onLand = null; f(); } else if (this.gone) return; else if (n === "peg") sound.peg(row ?? 0); else sound[n](); },
       boom: (at, force) => world.boom(at, force),
+      view: (first) => this.view(first),
       frame: () => { this.frames = performance.now(); this.onFrame(); this.fighting(); },
       fight: {
         send: (b) => { if (this.present.size) void this.floor?.send({ type: "broadcast", event: "f", payload: { u: this.me.id, ...b } satisfies Blow & { u: string } }); },
@@ -81,7 +83,7 @@ export class Game {
       },
     });
     this.known.set(me.id, me);
-    try { const b = Number(localStorage.getItem("blob:casino-bet")); if ((SLOT_BETS as readonly number[]).includes(b)) this.state.slotBet = b; const p = Number(localStorage.getItem("blob:casino-play")); if ((PLAY_BETS as readonly number[]).includes(p)) this.state.playBet = p; this.state.wild = localStorage.getItem("blob:casino-camera") !== "calm"; this.scene.wild(this.state.wild); const w = localStorage.getItem("blob:casino-weapon") as WeaponKey; if (WEAPON_KEYS.includes(w)) this.scene.arm(w); this.scene.peace(localStorage.getItem("blob:casino-fights") === "off"); } catch { /* starts at ten */ }
+    try { const b = Number(localStorage.getItem("blob:casino-bet")); if ((SLOT_BETS as readonly number[]).includes(b)) this.state.slotBet = b; const p = Number(localStorage.getItem("blob:casino-play")); if ((PLAY_BETS as readonly number[]).includes(p)) this.state.playBet = p; this.state.wild = localStorage.getItem("blob:casino-camera") !== "calm"; this.scene.wild(this.state.wild); if (localStorage.getItem("blob:casino-view") === "eyes") { this.state.first = true; this.scene.view(true); } const w = localStorage.getItem("blob:casino-weapon") as WeaponKey; if (WEAPON_KEYS.includes(w)) this.scene.arm(w); this.scene.peace(localStorage.getItem("blob:casino-fights") === "off"); } catch { /* starts at ten */ }
   }
   subscribe = (l: () => void) => { this.listeners.add(l); return () => void this.listeners.delete(l); };
   set(patch: Partial<State>) { this.state = { ...this.state, ...patch }; this.listeners.forEach((l) => l()); }
@@ -147,7 +149,7 @@ export class Game {
     this.ends.forEach((f) => f()); this.ends = []; this.floor = null; this.listeners.clear(); clearTimeout(this.rest);
     this.onFrame = this.onHome = this.fail = () => {}; this.onLand = null;
   }
-  private fits = (p: Partial<Step> | undefined): p is Step => !!p && [p.x, p.z, p.a, p.vx, p.vz].every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 60) && (p.s == null || typeof p.s === "string") && (p.w == null || (Number.isInteger(p.w) && !!WEAPON_KEYS[p.w]));
+  private fits = (p: Partial<Step> | undefined): p is Step => !!p && [p.x, p.z, p.a, p.vx, p.vz].every((n) => typeof n === "number" && Number.isFinite(n) && Math.abs(n) < 60) && (p.s == null || typeof p.s === "string") && (p.w == null || (Number.isInteger(p.w) && !!WEAPON_KEYS[p.w])) && (p.h == null || fitsHigh(p.h));
   private heard(id: string, p: Step) { if (!this.present.has(id)) this.laterSteps.set(id, p); else this.scene.moved(id, p); }
 
   // ───── people
@@ -170,11 +172,13 @@ export class Game {
     const c = this.floor; if (!c || this.gone) return;
     const m = this.scene.mine(), s = this.sent, at = performance.now(), moving = Math.hypot(m.vx, m.vz) > 0.3, moved = Math.hypot(s.vx, s.vz) > 0.3;
     const turned = moving && moved && Math.abs(Math.atan2(Math.sin(Math.atan2(m.vx, m.vz) - Math.atan2(s.vx, s.vz)), Math.cos(Math.atan2(m.vx, m.vz) - Math.atan2(s.vx, s.vz)))) > 0.16;
+    // leaving the ground, landing, a second jump or a wall: the others can't guess those
+    const h = m.h ?? [0, 0, 0], was = s.h ?? [0, 0, 0], feet = h[2] !== was[2] || (h[2] === 1 && h[1] > was[1] + 3), odd = h[2] !== 0 && at - s.at > 420;
     const off = Math.hypot(s.x + (moved ? s.vx * (at - s.at) / 1000 : 0) - m.x, s.z + (moved ? s.vz * (at - s.at) / 1000 : 0) - m.z) > 0.7;
-    if (!force && m.s === s.s && m.w === s.w && m.p === s.p && moving === moved && !turned && !off && !(moving && at - s.at > 2400)) return;
+    if (!force && m.s === s.s && m.w === s.w && m.p === s.p && moving === moved && !turned && !off && !feet && !odd && !(moving && at - s.at > 2400)) return;
     const n = this.present.size + 1, gap = n < 2 ? 1500 : Math.min(2500, Math.max(130, (n * Math.max(2, n * 0.6) * 1000) / 60));
-    if (at - s.at < (moving !== moved || m.s !== s.s ? gap * 0.5 : gap)) return;
-    const r = (x: number) => Math.round(x * 100) / 100, step: Step = { x: r(m.x), z: r(m.z), a: r(m.a), vx: moving ? r(m.vx) : 0, vz: moving ? r(m.vz) : 0, s: m.s, w: m.w, p: m.p };
+    if (at - s.at < (moving !== moved || feet || m.s !== s.s ? gap * 0.5 : gap)) return;
+    const r = (x: number) => Math.round(x * 100) / 100, step: Step = { x: r(m.x), z: r(m.z), a: r(m.a), vx: moving ? r(m.vx) : 0, vz: moving ? r(m.vz) : 0, s: m.s, w: m.w, p: m.p, ...(h[0] || h[1] || h[2] || was[0] || was[2] ? { h } : {}) };
     this.sent = { ...step, at }; if (n > 1) void c.send({ type: "broadcast", event: "m", payload: { u: this.me.id, ...step } });
     // whoever comes later finds everyone where they rest
     if (!moving) { clearTimeout(this.rest); this.rest = setTimeout(() => { if (this.floor === c && !this.gone) void c.track(step); }, 2500); }
@@ -206,6 +210,7 @@ export class Game {
   }
   calm = false;
   still(on: boolean) { this.calm = on; this.scene.calm(on); }
+  view(first: boolean) { if (first === this.state.first) return; this.scene.view(first); this.set({ first }); try { localStorage.setItem("blob:casino-view", first ? "eyes" : "behind"); } catch { /* lasts until the tab closes */ } }
   wild(on: boolean) { this.scene.wild(on); this.set({ wild: on }); try { localStorage.setItem("blob:casino-camera", on ? "wild" : "calm"); } catch { /* lasts until the tab closes */ } }
   private guard = async <T,>(f: () => Promise<T>): Promise<T | null> => { try { return await f(); } catch (e) { sound.no(); this.fail(e); return null; } };
 

@@ -8,16 +8,17 @@ import { cards, CUP_COLOURS, dice, FIELD_COLOURS, lucky, PEG, reels, sign, stars
 import { before, BJ, bjPoint, CAVE, DICE, FLOOR, FOUNTAIN, HOME, LUCKY, ROCKET, SHOP, SOLID, SPAWN, STARS, STATION_KEYS, STATIONS, WHEEL_AT, type StationKey, type XZ } from "./floor";
 import { WEAPON_KEYS, type WeaponKey } from "./arms";
 import { colours, drawBody, feels, lin, moveBody, newBody, RUNS, speed, type Body, type Colours, type Look, type RGB, type Stuff } from "./body";
-import { fitsBlow, type Blow } from "./arms";
+import { fitsBlow, stance, strikePose, WEAPONS, type Blow } from "./arms";
 import { createFight, RING, type Sounds } from "./fight";
-import { point, type Mood } from "./figure";
+import { BONES, dash as dashing, follow, point, pose as posed, REST as RESTING, skeleton, type Mood, type Pose } from "./figure";
+import { airborne, clear, DISCS, EDGE, fall, FLIP, move, PACE, PEAK, press, told, turn as nearer, under, WALL, WALLS, wallAt, type High } from "./moves";
 import { force, mood, settle, tremble, type Recoil } from "./mood";
 import { BIT_FRAG, BIT_VERT, STAIN_FRAG, STAIN_VERT, STUFF, THING_FRAG, THING_VERT } from "./shaders";
 import { makeShapes, place, times, type Mat, type ShapeKey } from "./shapes";
 
 // Everything in the casino that moves: people, camera, wheel, reels, cards, dice, coins. Nothing here decides a game;
 // it plays back what the database said. Positions are on the floor's own axes (see floor.ts) and move to the island when drawn.
-const TAU = Math.PI * 2, SPEED = 5.4;
+const TAU = Math.PI * 2;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -28,7 +29,7 @@ const CHIP = [lin("#b400ff"), lin("#ff3d8b"), lin("#2fb7ff"), lin("#2fd08a"), li
 
 export type { Look };
 /** What travels between players: where someone is, where they are heading, and the seat they took. */
-export type Step = { x: number; z: number; a: number; vx: number; vz: number; s?: string | null; /** The weapon they carry, and whether they stay out of fights. */ w?: number; p?: 0 | 1 };
+export type Step = { x: number; z: number; a: number; vx: number; vz: number; s?: string | null; /** The weapon they carry, and whether they stay out of fights. */ w?: number; p?: 0 | 1; /** How high they are, and what their feet do there. */ h?: High };
 type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; for: number; size: number; c: RGB; kind: number; turn: number; spin: number; fall: number; floor: boolean };
 type Reel = { at: number; v: number; to: number | null; stopAt: number };
 type Machine = { reels: Reel[]; lever: number; pulled: number; lit: number; glow: number; stops: number[] | null; done: (() => void) | null; t: number };
@@ -44,7 +45,12 @@ const HAZE = [lin("#ffd86a"), lin("#ff5cb8"), lin("#7fe0ff"), lin("#c58bff"), WH
 export type Scene = Guest & {
   /** Where the player wants to go, seen from the camera: x to the right, y ahead. */
   push: (x: number, y: number) => void;
-  jump: () => void;
+  /** Space goes down or comes up again; how long it was held says how high. */
+  jump: (down?: boolean) => void;
+  /** Down low: a slide out of a run, slow steps otherwise. */
+  crouch: (on: boolean) => void;
+  /** Through the own eyes, or from behind. `inside` tells what is on the screen right now. */
+  view: (first: boolean) => void; inside: () => boolean;
   turn: (yaw: number, pitch: number) => void;
   zoom: (by: number) => void;
   /** Walks to the point of the floor under this spot of the screen (−1…1), or to the station standing there. */
@@ -64,10 +70,8 @@ export type Scene = Guest & {
   feel: (id: string, mood: Mood) => void;
   /** For the menu: the camera comes round to the front, and the weapon may be shown. */
   pose: (on: boolean, armed?: boolean) => void;
-  /** Slow steps instead of a run. */
-  stroll: (on: boolean) => void;
   // the play fights
-  strike: () => void; great: () => boolean; dodge: () => void; arm: (w: WeaponKey) => void; peace: (on: boolean) => void; heard: (id: string, b: unknown) => void;
+  strike: () => void; great: () => boolean; dodge: () => void; /** 1 right after a dash, 0 once the next one may come. */ rest: () => number; arm: (w: WeaponKey) => void; peace: (on: boolean) => void; heard: (id: string, b: unknown) => void;
   fighter: () => { hp: number; power: number; arms: WeaponKey; peace: boolean; down: boolean; busy: boolean };
   /** Life over somebody's head, or null while there is nothing to tell. */
   health: (id: string) => number | null;
@@ -103,7 +107,7 @@ export type Scene = Guest & {
   head: (id: string) => { x: number; y: number; near: number } | null;
   people: () => string[];
 };
-export type Listeners = { near: (key: StationKey | null) => void; heading: () => void; arrived: (key: StationKey) => void; sound: (name: "step" | "jump" | "land" | "tick" | "stop" | "card" | "dice" | "ball" | "drop" | "peg", n?: number) => void; boom: (at: V3, power: number) => void; frame: () => void; fight: { send: (b: Blow) => void; sound: Sounds; out: (who: string, by: string, w: WeaponKey) => void; met: (n: number) => void } };
+export type Listeners = { near: (key: StationKey | null) => void; heading: () => void; arrived: (key: StationKey) => void; sound: (name: "step" | "jump" | "double" | "kick" | "wall" | "slide" | "peak" | "land" | "tick" | "stop" | "card" | "dice" | "ball" | "drop" | "peg", n?: number) => void; boom: (at: V3, power: number) => void; frame: () => void; /** The wheel went past the closest, or back out. */ view: (first: boolean) => void; fight: { send: (b: Blow) => void; sound: Sounds; out: (who: string, by: string, w: WeaponKey) => void; met: (n: number) => void } };
 
 export function createScene(me: string, mine: Look, on: Listeners): Scene {
   const shapes = makeShapes(), people = new Map<string, Body>(), bits: Bit[] = [], MOST = 2400;
@@ -114,7 +118,9 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
   let art = {} as Record<"reels" | "wheel" | "cards" | "dice" | "sign" | "stars" | "lucky", WebGLTexture | null>, pot = 0, painted = -1;
   const cloud = new Float32Array(MOST * 10);
   let time = 0, still = false, offset = 0, pushX = 0, pushY = 0, yaw = 0, pitch = 0.24, reach = 7.6, reachTo = 7.6, handled = 0, goal: { x: number; z: number; key: StationKey | null; t: number; stuck: number } | null = null;
-  let near: StationKey | null = null, stepped = 0, shape = { tanX: 1, tanY: 0.577, width: 1, height: 1 }, roomX = 0, roomY = 0, wantX = 0, wantY = 0, shake = 0, falling = -1, tilt = 0, strolling = false, posing = false, shows = false, lean = 0, glow = 0, gloom = 0, here = 0;
+  let near: StationKey | null = null, stepped = 0, shape = { tanX: 1, tanY: 0.577, width: 1, height: 1 }, roomX = 0, roomY = 0, wantX = 0, wantY = 0, shake = 0, falling = -1, tilt = 0, posing = false, shows = false, lean = 0, glow = 0, gloom = 0, here = 0;
+  // through the own eyes: wanted, how far in, looking up or down, the give of the knees, and what the hands do
+  let first = false, inner = 0, inside = false, nod = 0, dip = 0, dipping = 0, wide = 0, bank = 0, level = 0, pinched = 0, pinched0 = 0, peaked = false; const hands: Pose = { ...RESTING }, litUp = WALLS.map(() => ({ glow: 0, at: 0 }));
   const eye: V3 = [0, 3.8, 15.8], look: V3 = [0, 1, 9];
   const guestEye: V3 = [0, 0, 0], guestLook: V3 = [0, 0, 0];
 
@@ -166,17 +172,14 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     const s = seatOf(b.seat.key, b.seat.i), c = STATIONS[b.seat.key].at; let dx = s.at[0] - c[0], dz = s.at[1] - c[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
     b.seat = null; hopTo(b, s.at[0] + dx * 1.05, 0, s.at[1] + dz * 1.05, 0.5); b.tx = s.at[0] + dx * 1.05; b.tz = s.at[1] + dz * 1.05;
   }
-  function clear(b: { x: number; z: number }) {
-    for (const [x, z, r] of SOLID) { const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz), m = r + 0.42; if (d < m) { b.x = x + (dx / (d || 1)) * m; b.z = z + ((dz || 0.01) / (d || 1)) * m; } }
-    const d = Math.hypot(b.x, b.z); if (d > FLOOR - 0.5) { b.x *= (FLOOR - 0.5) / d; b.z *= (FLOOR - 0.5) / d; }
-  }
   const fight = createFight({
     self, people, time: () => time, still: () => still, tame: () => tame, spark: (b) => spark(b), some: (n) => some(n), ring: (x, z, c, n, v) => ring(x, z, c, n, v), clear: (b) => clear(b), jolt, stir,
     wave: (x, y, z, r, long, c, tilt = 0) => void waves.push({ x, y, z, r, t: 0, for: long, c, tilt }), punch: (n) => { knock = Math.min(1, Math.max(knock, n)); },
+    dashed: (a) => { const c = colours(self.look.aura); waves.push({ x: self.x, y: self.y + 0.8, z: self.z, r: 1.3, t: 0, for: 0.3, c: c.edge, tilt: Math.PI / 2 }); if (!still && !tame) lens = Math.max(lens, 0.3); for (let i = 0; i < some(18); i++) spark({ x: self.x, y: self.y + 0.2 + Math.random() * 1.1, z: self.z, vx: -Math.sin(a) * (3 + Math.random() * 7), vy: (Math.random() - 0.5) * 1.4, vz: -Math.cos(a) * (3 + Math.random() * 7), for: 0.4, size: 0.2, c: i % 2 ? c.edge : c.mid }); },
     ready: () => falling < 0 && !posing && !self.seat && here > 0.95 && !nova, ...on.fight,
   });
   function walk(dt: number) {
-    const b = self; let x = 0, z = 0;
+    const b = self; let x = 0, z = 0; b.go.flip = b.dash > 0 || b.strike ? 0 : b.go.flip;
     if (b.seat || falling >= 0) { pushX = b.seat ? pushX : 0; return; }
     if (fight.bound()) { goal = null; return; }
     const l = Math.hypot(pushX, pushY);
@@ -195,32 +198,47 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
         }
         const w = Math.hypot(x, z) || 1; x /= w; z /= w; if (d < 1) { x *= 0.35 + d * 0.65; z *= 0.35 + d * 0.65; }
         if (Math.hypot(b.vx, b.vz) < 0.7) goal.stuck += dt;
-        if (goal.t > 7 || goal.stuck > 1.2) { const g = goal; goal = null; hopTo(b, g.x, 0, g.z, 2); if (g.key) setTimeout(() => on.arrived(g.key!), 900); }
+        if (goal.t > 7 || goal.stuck > 1.2) { const g = goal; goal = null; b.go.wall = null; hopTo(b, g.x, 0, g.z, 2); if (g.key) setTimeout(() => on.arrived(g.key!), 900); }
       }
     }
     if (b.hop) return;
-    const k = 1 - Math.exp(-dt * (x || z ? 11 : 14)); const fast = SPEED * (strolling ? 0.4 : 1); b.vx += (x * fast - b.vx) * k; b.vz += (z * fast - b.vz) * k;
-    if (!x && !z && Math.hypot(b.vx, b.vz) < 0.05) b.vx = b.vz = 0;
-    b.x += b.vx * dt; b.z += b.vz * dt; clear(b);
+    const { did, hard } = move(b, x, z, dt), c = colours(b.look.aura); if (b.go.flip) b.mood = null;
+    for (const d of did) {
+      if (d === "jump") { b.squash = 0.2; on.sound("jump"); for (let i = 0; i < some(8); i++) spark({ x: b.x, y: b.y + 0.05, z: b.z, vx: (Math.random() - 0.5) * 3, vy: 0.4, vz: (Math.random() - 0.5) * 3, for: 0.4, size: 0.2, c: c.edge }); }
+      else if (d === "double") { b.squash = 0.16; on.sound("double"); waves.push({ x: b.x, y: b.y + 0.05, z: b.z, r: 1.5, t: 0, for: 0.38, c: c.edge, tilt: 0 }); for (let i = 0; i < some(20); i++) { const a = Math.random() * TAU; spark({ x: b.x, y: b.y + 0.1, z: b.z, vx: Math.cos(a) * 3, vy: -1.5 - Math.random() * 2, vz: Math.sin(a) * 3, for: 0.45, size: 0.22, c: i % 2 ? c.edge : c.mid }); } }
+      else if (d === "kick" || d === "wall") { on.sound(d); const r = Math.hypot(b.x, b.z), ux = b.x / r, uz = b.z / r, hard = d === "kick"; jolt(hard ? 0.28 : 0.2, 0, hard ? 1.4 : -0.8); if (hard && !still && !tame) lens = Math.max(lens, 0.16); const n = wallAt(b.x, b.z); if (n >= 0) litUp[n] = { glow: 1, at: Math.atan2(-b.z, b.x) }; for (let i = 0; i < some(hard ? 24 : 12); i++) spark({ x: b.x + ux * 0.35, y: b.y + 0.2, z: b.z + uz * 0.35, vx: -ux * 3 * Math.random() + (Math.random() - 0.5) * 4, vy: Math.random() * 3 - 1, vz: -uz * 3 * Math.random() + (Math.random() - 0.5) * 4, for: 0.45, size: 0.2, c: i % 2 ? c.edge : WHITE }); }
+      else if (d === "slide") { on.sound("slide"); b.ready = Math.min(b.ready, 0.2); if (!still && !tame) lens = Math.max(lens, 0.12); }
+      else if (d === "land") { thump(b, clamp(hard * 0.045, 0.1, 0.5)); dipping -= Math.min(3.4, hard * 0.24); on.sound("land"); if (hard > 13) { b.heavy = still ? 0 : 0.28; jolt(0.5, 0, -2.4); ring(b.x, b.z, c.edge, 20, 4); } if (Math.abs(b.base - DISCS[PEAK]!.y) < 0.01) { if (!peaked) { peaked = true; summit(b); } } else if (b.base < 0.1) peaked = false; }
+    }
+    if (b.go.slide > 0 && !still) for (let i = 0; i < 2; i++) spark({ x: b.x, y: b.y + 0.06, z: b.z, vx: -b.vx * 0.2 + (Math.random() - 0.5) * 2, vy: 0.6 + Math.random() * 1.6, vz: -b.vz * 0.2 + (Math.random() - 0.5) * 2, for: 0.35, size: 0.16, c: i ? GOLD : c.edge, fall: 5 });
+    if (b.go.wall) { const n = wallAt(b.x, b.z); if (n >= 0) litUp[n] = { glow: 1, at: Math.atan2(-b.z, b.x) }; }
   }
+  /** Up on the highest disc: a small feast, for the climb alone. */
+  function summit(b: Body) { feels(b, "cheer"); on.sound("peak"); for (let i = 0; i < 3; i++) setTimeout(() => { fountain(b.x, b.base + 0.4, b.z, 40, 6, 3); ring(b.x, b.z, GOLD, 30, 5); }, i * 260); waves.push({ x: b.x, y: b.base + 0.1, z: b.z, r: 7, t: 0, for: 0.9, c: GOLD, tilt: 0 }); jolt(0.4, 0, 3); }
   function live(b: Body, dt: number) {
     const own = b === self;
     b.born = Math.min(1, b.born + dt * 2.2); if (b.gone) b.gone += dt;
-    const busy = !!b.down || !!b.held || !!b.strike || b.dash > 0; b.heavy = Math.max(0, b.heavy - dt); if (busy) { b.blink -= dt; b.spring += (-b.squash * 210 - b.spring * 13) * dt; b.squash += b.spring * dt; if (b.blink < -0.13) b.blink = 2; return; }
+    const busy = !!b.down || !!b.held || !!b.strike || b.dash > 0; b.heavy = Math.max(0, b.heavy - dt); if (busy) { b.blink -= dt; b.spring += (-b.squash * 210 - b.spring * 13) * dt; b.squash += b.spring * dt; if (b.blink < -0.13) b.blink = 2; if (b.strike && b.strike.n !== 9 && airborne(b) && !b.stop && fall(b, dt, 7)) { b.vy = 0; thump(b, 0.14); if (own) on.sound("land"); } return; }
     if (!own && b !== dealer && !b.seat && !b.hop) {
       // where they should be by now, had they kept their course
       if (time - b.heard > 3.2) b.vx = b.vz = 0;
       const p = { x: b.tx + b.vx * dt, z: b.tz + b.vz * dt }; clear(p); b.tx = p.x; b.tz = p.z;
-      const k = 1 - Math.exp(-dt * 9); if (Math.hypot(b.tx - b.x, b.tz - b.z) > 7) hopTo(b, b.tx, 0, b.tz, 2); else { b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k; }
+      const k = 1 - Math.exp(-dt * 9); if (Math.hypot(b.tx - b.x, b.tz - b.z) > 7) hopTo(b, b.tx, under(b.tx, b.tz, b.y), b.tz, 2); else { b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k; }
     }
     const v = speed(b);
     if (b.hop) {
       const h = b.hop; h.t += dt; const k = Math.min(1, h.t / h.for), e = ease(k); b.x = mix(h.from[0], h.to[0], e); b.z = mix(h.from[2], h.to[2], e); b.y = mix(h.from[1], h.to[1], e) + Math.sin(Math.PI * k) * h.high;
       if (h.to[0] !== h.from[0] && !b.seat) b.a = turnTo(b.a, Math.atan2(h.to[0] - h.from[0], h.to[2] - h.from[2]), 0.2);
-      if (k >= 1) { b.hop = null; b.y = h.to[1]; thump(b, 0.22); if (own) on.sound("land"); }
+      if (k >= 1) { b.hop = null; b.y = h.to[1]; b.base = b.seat ? 0 : under(b.x, b.z, b.y); thump(b, 0.22); if (own) on.sound("land"); }
     } else if (falling >= 0 && own) { /* the fall moves it */ }
-    else if (b.y > 0 && !b.seat || b.vy > 0) { b.vy -= 19 * dt; b.y += b.vy * dt; if (b.y <= 0) { b.y = 0; thump(b, clamp(-b.vy * 0.045, 0.1, 0.5)); b.vy = 0; if (own) on.sound("land"); } }
+    else if (own && !fight.bound()) { /* it moves itself, see walk */ }
+    else if (!b.seat) {
+      const g = b.go; if (!own) { g.flip = Math.max(0, g.flip - dt); g.slide = Math.max(0, g.slide - dt); }
+      if (g.wall) { g.wall.t += dt; b.vy -= 4.4 * dt; b.y = clamp(b.y + b.vy * dt, 0, WALL.h - 1.3); const n = wallAt(b.x, b.z); if (n >= 0) litUp[n] = { glow: 1, at: Math.atan2(-b.z, b.x) }; if (g.wall.t > 2.8 || b.y <= 0 || Math.hypot(b.x, b.z) < EDGE - 1.5) g.wall = null; }
+      else { const v = b.vy; if (fall(b, dt, 21)) { thump(b, clamp(-v * 0.045, 0.1, 0.5)); b.vy = 0; if (own) on.sound("land"); } }
+    }
     if (b.seat && !b.hop) { const c = STATIONS[b.seat.key].at; const away = b.seat.key === "shop" ? Math.PI : 0; b.a = turnTo(b.a, Math.atan2(c[0] - b.x, c[1] - b.z) + away + (away ? Math.sin(time * 0.9 + b.seed) * 0.35 : 0), 1 - Math.exp(-dt * 8)); }
+    else if (own && first && !posing && falling < 0 && !goal) b.a = turnTo(b.a, yaw + Math.PI, 1 - Math.exp(-dt * 30));
     else if (v > 0.4) b.a = turnTo(b.a, Math.atan2(b.vx, b.vz), 1 - Math.exp(-dt * 12));
     b.spring += (-b.squash * 210 - b.spring * 13) * dt; b.squash += b.spring * dt;
     if ((b.blink -= dt) < -0.13) b.blink = 1.8 + Math.random() * 4;
@@ -239,7 +257,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     }
   }
   /** Lays out the skeleton, and hears the own feet. */
-  function pose(b: Body, dt: number) { const was = b.phase, runs = speed(b) > RUNS, beat = (p: number) => Math.floor(p * 2 - (runs ? 0.2 : 0)); moveBody(b, dt, time, b === self && falling >= 0); if (b === self && beat(b.phase) !== beat(was)) { on.sound("step"); if (runs && !still) for (let i = 0; i < 3; i++) spark({ x: b.x, y: 0.08, z: b.z, vx: (Math.random() - 0.5) * 1.6 - b.vx * 0.12, vy: 0.5 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 1.6 - b.vz * 0.12, for: 0.35, size: 0.2, c: colours(b.look.aura).edge }); } }
+  function pose(b: Body, dt: number) { const was = b.phase, runs = speed(b) > RUNS, beat = (p: number) => Math.floor(p * 2 - (runs ? 0.2 : 0)); moveBody(b, dt, time, b === self && falling >= 0); if (b === self && beat(b.phase) !== beat(was)) { on.sound("step"); if (runs && !still) for (let i = 0; i < 3; i++) spark({ x: b.x, y: b.y + 0.08, z: b.z, vx: (Math.random() - 0.5) * 1.6 - b.vx * 0.12, vy: 0.5 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 1.6 - b.vz * 0.12, for: 0.35, size: 0.2, c: colours(b.look.aura).edge }); } }
   let tried: { hat?: HatKey | null; trail?: TrailKey | null } = {};
 
   // ───── great wins
@@ -254,7 +272,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     fountain(x, y + 0.8, z, great ? 260 : 120, great ? 10 : 7.5, great ? 6 : 4);
     if (great) for (let i = 0; i < some(420); i++) spark({ x: (Math.random() - 0.5) * 32, y: 9 + Math.random() * 26, z: (Math.random() - 0.5) * 32, vy: -2, for: 5 + Math.random() * 2.5, size: 0.17, c: GOLD, kind: 1, fall: 1.5, spin: 7, floor: true });
     // it lifts everyone off their feet
-    for (const b of people.values()) { feels(b, b.id === n.id ? "party" : "cheer"); if (!b.seat && !b.hop && b.y <= 0.01 && !still) { b.vy = great ? 9 : 6; b.y = 0.011; } b.squash = 0.3; }
+    for (const b of people.values()) { feels(b, b.id === n.id ? "party" : "cheer"); if (!b.seat && !b.hop && !airborne(b) && !still) { b.vy = great ? 9 : 6; b.y += 0.011; b.go.held = true; } b.squash = 0.3; }
   }
   function glory(dt: number) {
     lens = Math.max(0, lens - dt * (0.35 + lens * 1.1)); knock = Math.max(0, knock - dt * (0.6 + knock * 5));
@@ -316,9 +334,9 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     const turning = key === "wheel" && luck.for ? luck.t / luck.for : 1, fall = falling > 0 ? clamp(falling * 0.6, 0.15, 0.6) : 0;
     g.pinch = u * u * 0.5 - (after >= 0 ? (great ? 0.42 : 0.26) * Math.exp(-after * 3.6) * Math.cos(after * 11) : 0);
     g.swirl = u * u * u * 0.9 + 0.34 * Math.min(1, turning * 9) * (1 - turning) ** 2.2;
-    g.rush = clamp(lens * 0.9 + knock * 0.5 + fall + riding * 0.55 + u * 0.35, 0, 1.4); g.split = clamp(lens * 1.4 + force(shake) * 0.55 + knock * 0.6 + riding * 0.6 + u * 0.8, 0, 2.4);
+    g.rush = clamp(lens * 0.9 + knock * 0.5 + fall + (self.seat ? 0 : clamp((speed(self) - 7.6) * 0.07, 0, 0.32)) + riding * 0.55 + u * 0.35, 0, 1.4); g.split = clamp(lens * 1.4 + force(shake) * 0.55 + knock * 0.6 + riding * 0.6 + u * 0.8, 0, 2.4);
     const m = fight.bend(); if (m) { for (let i = 0; i < 3; i++) g.at[i] = m.at[i]! + ISLAND[i]!; g.pinch += m.pinch; g.swirl += m.swirl; g.rush = Math.max(g.rush, m.rush); g.split = Math.max(g.split, m.split); }
-    g.keep = self.seat || falling >= 0 ? null : { at: [self.x + ISLAND[0], self.y + 0.85 + ISLAND[1], self.z + ISLAND[2]], r: 1.05 };
+    g.keep = self.seat || falling >= 0 || inside ? null : { at: [self.x + ISLAND[0], self.y + 0.85 + ISLAND[1], self.z + ISLAND[2]], r: 1.05 };
     g.ripple = ripple ? { at: ripple.at, r: ripple.t * 8, power: ripple.power * (1 - ripple.t / 0.9) ** 1.5 } : null;
   }
 
@@ -352,19 +370,33 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     } else if (posing && falling < 0) {
       const a = self.a + 0.42 + (still ? 0 : Math.sin(time * 0.35) * 0.16), m = 3.9 * clamp(0.62 / shape.tanX, 1, 1.35); l = [self.x, self.y + 0.86, self.z]; e = [self.x + Math.sin(a) * m, self.y + 0.92, self.z + Math.cos(a) * m]; quick = 4.5; if (shows) self.ready = Math.max(self.ready, 0.4);
     } else {
-      const v = Math.hypot(self.vx, self.vz);
+      const v = Math.hypot(self.vx, self.vz), wall = self.go.wall;
       // it drifts round behind those who walk, unless they just turned it themselves
-      if (v > 1 && handled > 1.2 && !still) { const to = Math.atan2(-self.vx, -self.vz), d = turnTo(0, to - yaw, 1); if (Math.abs(d) < 2.5) yaw += d * (1 - Math.exp(-dt * 0.85)); }
-      const y = falling >= 0 ? 0.9 : self.y * 0.5 + 1.12; l = [self.x, y + reach * 0.135 * clamp(1.2 - pitch, 0, 1), self.z]; // the player stands in the lower third
+      if (v > 1 && (wall ? handled > 0.3 : first && !posing ? !!goal : handled > 1.2) && !still) { const to = Math.atan2(-self.vx, -self.vz), d = turnTo(0, to - yaw, 1); if (Math.abs(d) < 2.5) yaw += d * (1 - Math.exp(-dt * (wall ? 3.2 : first ? 5 : 0.85))); }
+      // a jump lifts it half as high; on a disc or a wall it comes along
+      const stands = airborne(self) ? Math.min(level, self.y) : self.base; level += ((wall ? self.y * 0.8 : self.y - level > 2.2 ? self.y - 1 : stands) - level) * (1 - Math.exp(-dt * 6));
+      const y = falling >= 0 ? 0.9 : level + (self.y - level) * 0.5 + 1.12; l = [self.x, y + reach * 0.135 * clamp(1.2 - pitch, 0, 1), self.z]; // the player stands in the lower third
       let d = reach * (shape.tanX < 0.6 ? 1.18 : 1); const dx = Math.sin(yaw), dz = Math.cos(yaw), c = Math.cos(pitch);
       // the camera stays on the island
-      for (let i = 0; i < 12 && Math.hypot(self.x + dx * d * c, self.z + dz * d * c) > 15.9; i++) d *= 0.93;
+      if (wall) d = Math.min(d, 6); else for (let i = 0; i < 12 && Math.hypot(self.x + dx * d * c, self.z + dz * d * c) > 15.9; i++) d *= 0.93;
       // and out of whatever stands taller than it
       if (falling < 0) for (let i = 0; i < 14 && SOLID.some(([x, z, r]) => Math.hypot(x, z) > 8 && Math.hypot(self.x + dx * d * c - x, self.z + dz * d * c - z) < r + 0.55); i++) d *= 0.9;
       const lift = pitch + (1 - d / (reach || 1)) * 0.35; e = [self.x + dx * d * Math.cos(lift), y + 0.35 + Math.sin(lift) * Math.max(d, 4), self.z + dz * d * Math.cos(lift)];
+      // up high it keeps out of the jellyfish over the middle
+      for (let i = 0; i < 14 && self.y > 2.5 && Math.hypot(e[0], (e[1] - 11) * 0.8, e[2] + 1) < 3.6; i++) for (let j = 0; j < 3; j++) e[j] = mix(e[j]!, l[j]!, 0.1);
+      const far = Math.hypot(e[0], e[2]); if (wall && far > 13.6) { e[0] *= 13.6 / far; e[2] *= 13.6 / far; }
     }
-    if (free && shot) { const m = shot.move(clamp(shot.t / shot.for, 0, 1)); e = about(e, l, m.turn, m.zoom, m.lift); quick = Math.max(quick, 9); }
-    if (free && knock) e = about(e, l, 0, 1 - knock * 0.2);
+    const winning = free && nova && (nova.id === self.id || !self.seat), act = fight.film(clamp(0.62 / shape.tanX, 1, 1.6));
+    const own = first && !s && !posing && falling < 0 && !self.hop && !self.down && !self.held && !winning && !act;
+    inner = own ? Math.min(1, inner + dt * 3.6) : 0; bank += (((self.go.wall ? -self.go.wall.side * 0.2 : own ? clamp((self.vx * Math.cos(yaw) - self.vz * Math.sin(yaw)) * -0.0035, -0.03, 0.03) : 0) * (own ? 1 : 0.5)) - bank) * (1 - Math.exp(-dt * 9));
+    dipping += (-dip * 190 - dipping * 19) * dt; dip = clamp(dip + dipping * dt, -0.4, 0.15);
+    if (own) {
+      const v = speed(self), sway = free && !airborne(self) && !self.go.slide ? clamp(v / 6, 0, 1) : 0, p = self.phase * TAU * 2, low = self.go.slide > 0 ? 0.62 : self.go.low && v < 4 ? 0.3 : 0; pinched += (low - pinched) * (1 - Math.exp(-dt * 13));
+      const fx = -Math.sin(yaw), fz = -Math.cos(yaw), cn = Math.cos(nod), side = Math.sin(p / 2) * 0.022 * sway;
+      e = [self.x + fx * 0.05 - fz * side, self.y + 1.4 - pinched + (free ? dip : 0) + Math.abs(Math.sin(p / 2)) * 0.036 * sway, self.z + fz * 0.05 + fx * side]; l = [e[0] + fx * cn * 6, e[1] - Math.sin(nod) * 6, e[2] + fz * cn * 6];
+    }
+    if (free && shot && !own) { const m = shot.move(clamp(shot.t / shot.for, 0, 1)); e = about(e, l, m.turn, m.zoom, m.lift); quick = Math.max(quick, 9); }
+    if (free && knock && !own) e = about(e, l, 0, 1 - knock * 0.2);
     // a great win: in close while the air is drawn in, then flung out over the island, and back in a wide turn
     if (free && nova && (nova.id === self.id || !self.seat) && falling < 0) {
       const n = nova, [x, y, z] = n.at, great = n.tier === 3, long = great ? 6 : 2.8, from0 = Math.atan2(e[0] - x, e[2] - z);
@@ -372,10 +404,12 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       else { const u = clamp((n.t - n.wait) / long, 0, 1), away = Math.sin(Math.PI * Math.min(1, u * 1.04) ** 0.62), w = 1 - ease((u - 0.66) / 0.34), a = from0 + 2.6 + ease(u) * (TAU - 2.6), d = 2.5 + (great ? 33 : 10) * away; if (w > 0) { const f: V3 = [x + Math.sin(a) * d, y + 1.2 + (great ? 19 : 6) * away, z + Math.cos(a) * d], g: V3 = [x * (1 - away * 0.6), y + (great ? 5 : 2) * away, z * (1 - away * 0.6)]; e = [0, 1, 2].map((i) => mix(e[i]!, f[i]!, w)) as V3; l = [0, 1, 2].map((i) => mix(l[i]!, g[i]!, w)) as V3; quick = u < 0.12 ? 14 : 6; } }
     }
     // a great move is a film of its own
-    const act = fight.film(clamp(0.62 / shape.tanX, 1, 1.6)); if (act) { e = act.e; l = act.l; quick = act.quick; } lean += ((act?.roll ?? 0) - lean) * (1 - Math.exp(-dt * 5));
-    const k = quick && !still ? 1 - Math.exp(-dt * quick) : k0;
+    if (act) { e = act.e; l = act.l; quick = act.quick; } lean += ((act?.roll ?? 0) - lean) * (1 - Math.exp(-dt * 5));
+    const k = own ? (still ? 1 : Math.max(k0, ease(inner) ** 2)) : quick && !still ? 1 - Math.exp(-dt * quick) : k0;
     for (let i = 0; i < 3; i++) { eye[i]! += (e[i]! - eye[i]!) * k; look[i]! += (l[i]! - look[i]!) * k; }
-    shake = Math.max(0, shake - dt * 1.6); settle(recoil, dt); const loose = still || tame ? 0 : 1, hit = force(shake) * loose; tilt = hit * 0.019 * tremble(time, 7) - recoil.x * 0.05 * loose + lean;
+    inside = own && Math.hypot(eye[0] - self.x, eye[1] - self.y - 1.3, eye[2] - self.z) < 0.6; scene.near = inside ? 0.07 : 0.3;
+    wide += ((own ? 13 : 0) + (free && !s ? clamp((speed(self) - 6) * 1.5, 0, 7) : 0) - wide) * (still ? 1 : 1 - Math.exp(-dt * 7)); scene.wide = wide;
+    shake = Math.max(0, shake - dt * 1.6); settle(recoil, dt); const loose = still || tame ? 0 : own ? 0.4 : 1, hit = force(shake) * loose; tilt = hit * 0.019 * tremble(time, 7) - recoil.x * 0.05 * loose + lean + (still || tame ? 0 : bank);
     // leave the middle of what is not covered by controls to the game
     const f = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]], d = Math.hypot(...f), h = Math.hypot(f[0]!, f[2]!) || 1, rx = -f[2]! / h, rz = f[0]! / h, a = roomX * shape.tanX * d, b = -roomY * shape.tanY * d;
     // the hand that holds the camera: it moves, turns and tilts, each for itself
@@ -457,7 +491,8 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     if (!still && Math.random() < dt * 14) { const a = Math.random() * TAU; spark({ x: HOME[0] + Math.cos(a) * 1.8, y: 2.1 + Math.sin(a) * 1.8, z: HOME[1], vx: -Math.cos(a) * 1.5, vy: -Math.sin(a) * 1.5, vz: -0.3, for: 1, size: 0.17, c: lin("#e08cff") }); }
 
     let best: StationKey | null = null, close = 1;
-    if (!self.seat && falling < 0) for (const k of STATION_KEYS) { const q = STATIONS[k], d = Math.hypot(self.x - q.at[0], self.z - q.at[1]) / q.near; if (d < close) { close = d; best = k; } }
+    for (const w of litUp) w.glow = Math.max(0, w.glow - dt * 1.5);
+    if (!self.seat && falling < 0 && self.y < 2.4) for (const k of STATION_KEYS) { const q = STATIONS[k], d = Math.hypot(self.x - q.at[0], self.z - q.at[1]) / q.near; if (d < close) { close = d; best = k; } }
     if (best !== near) { near = best; on.near(near); }
     if ((stepped += dt) > 0.05) { stepped = 0; on.heading(); }
     on.frame();
@@ -509,7 +544,18 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       case "crown": on("crown", 0, 0.76, 0, [0.6, 0.8, 0.6], gold); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + Math.PI / 5 * 0; on("bead", Math.cos(a) * 0.67, 1.35, Math.sin(a) * 0.67, 0.075, glowing(i % 2 ? lin("#ff5cb8") : lin("#8fe4ff"), 1.1)); } break;
     }
   }
-  const body = (b: Body) => drawBody(b, { show, time, still, wear, hat: b === self && tried.hat !== undefined ? tried.hat : b.look.hat, armed: !b.peace });
+  /** What one sees of oneself: arms, and whatever they hold. They hang from the camera instead of the hips. */
+  function sleeves(b: Body) {
+    const g = b.go, v = speed(b), out = !b.peace, p: Pose = b.strike ? { ...strikePose(b.strike.w, b.strike.n, b.strike.t) } : b.dash > 0 ? dashing(0.5) : out ? stance(b.arms, Math.sin(time * 2)) : posed({ rs: 0.75, ls: 0.75, re: 1.25, le: 1.25, ro: 0.1, lo: 0.1 });
+    if (!b.strike) { const s = Math.sin(b.phase * TAU), m = clamp(v / 6, 0, 1); if (!out && !airborne(b)) { p.rs -= s * 0.6 * m; p.ls += s * 0.6 * m; } if (g.wall) { if (g.wall.side > 0) { p.two = p.lh = 0; p.ls = 1.25; p.lo = 0.95; p.le = 0.25; } else if (b.arms === "fists" || !out) { p.rh = 0; p.rs = 1.25; p.ro = 0.95; p.re = 0.25; } } }
+    if (!b.strike && out && b.arms === "hammer") { p.ty = 0; p.rhx = 0.02; p.rhy = -0.27; p.rhz = 0.36; p.bx = -0.24; p.by = 0.86; p.bz = 0.44; } // from behind it rests on the shoulder, where the eyes can't see it
+    p.tx *= 0.35; p.rx = p.rz = p.sx = p.sz = 0; follow(hands, p, b.strike ? 1 : 1 - Math.exp(-(1 / 60) * 14));
+    const a = nearer(Math.atan2(look[0] - eye[0], look[2] - eye[2])), d = Math.hypot(look[0] - eye[0], look[2] - eye[2]), down = Math.atan2(eye[1] - look[1], d), sway = airborne(b) || still ? 0 : clamp(v / 6, 0, 1), bob = Math.sin(b.phase * TAU * 2) * 0.014 * sway, side = Math.sin(b.phase * TAU) * 0.018 * sway;
+    const cam = place(eye[0], eye[1], eye[2], a, 1, 1, 1, down), at = b.strike ? [0, -0.16, 0.3] as const : [side, -0.13 + bob - clamp(b.vy * 0.008, -0.08, 0.08), 0.33] as const, bare = skeleton(place(0, 0, 0), hands, WEAPONS[b.arms].grip), top = point(bare.chest, 0, BONES.chest, 0);
+    const frame = skeleton(times(cam, place(at[0] - top[0], at[1] - top[1], at[2] - top[2])), hands, WEAPONS[b.strike?.w ?? b.arms].grip);
+    drawBody({ ...b, frame, ready: out ? 1 : 0, born: 1, gone: 0 }, { show, time, still, wear, hat: null, armed: out, own: true });
+  }
+  const body = (b: Body) => (b === self && inside ? sleeves(b) : inside && Math.hypot(b.x - eye[0], b.y + 1 - eye[1], b.z - eye[2]) < 0.95 ? undefined : drawBody(b, { show, time, still, wear, hat: b === self && tried.hat !== undefined ? tried.hat : b.look.hat, armed: !b.peace }));
   /** A stack of chips worth about `coins`. */
   function chips(x: number, y: number, z: number, coins: number, hue: number) { const n = clamp(Math.ceil(Math.log2(coins / 5 + 1) * 1.3), 1, 11); for (let i = 0; i < n; i++) { const j = ((i * 37) % 7 - 3) * 0.003; show("tube", place(x + j, y + i * 0.042, z - j, i, 0.115, 0.036, 0.115), plain(i % 3 === 2 ? CHIP[5]! : CHIP[(hue + (i >> 2)) % 5]!, 0.7)); } }
   const hueOf = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
@@ -541,6 +587,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       const l = times(place(x + fx * 0.05 + fz * 1.02, 1.35, z + fz * 0.05 - fx * 1.02, h), place(0, 0, 0, 0, 1, 1, 1, m.lever * 1.75 - 0.15)); show("tube", times(l, place(0, 0, 0, 0, 0.035, 0.78, 0.035)), gold); show("bead", times(l, place(0, 0.84, 0, 0, 0.115)), plain(PAINT.red, 2));
     });
     newGames();
+    course();
     // hats on the shop's counter, the way home
     const [sx, sz] = SHOP, sl = Math.hypot(sx, sz), dx = -sx / sl, dz = -sz / sl, plainAura = { core: lin("#8a3dff"), mid: lin("#c22bff"), edge: lin("#ffc0ff") };
     (["wizard", "crown", "cap"] as const).forEach((k, i) => { const s = (i - 1) * 1.05, w = 0.36; wear(k, times(place(sx + dx * 2.35 + dz * s, 1.39 + Math.sin(time * 1.6 + i) * 0.035, sz + dz * 2.35 - dx * s, time * 0.7 + i, w), place(0, -0.72, 0)), i, plainAura); });
@@ -549,6 +596,19 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     g.activeTexture(g.TEXTURE0); g.bindVertexArray(null);
   }
 
+  /** What one climbs and runs along: walls of light round the back, and discs in the air. */
+  function course() {
+    const rail = glowing(lin("#c79bff"), 1.5), post = plain(lin("#3a2160"), 1.2);
+    WALLS.forEach(([p, q], n) => {
+      const parts = Math.round((q - p) / 0.105), w = litUp[n]!, long = ((q - p) / parts) * WALL.r * 1.01;
+      for (let i = 0; i <= parts; i++) { const a = p + ((q - p) * i) / parts; if (i % 3 === 0 || i === parts) { show("box", place(Math.cos(a) * WALL.r, WALL.h / 2, -Math.sin(a) * WALL.r, a + Math.PI / 2, 0.09, WALL.h, 0.12), post); show("bead", place(Math.cos(a) * WALL.r, WALL.h + 0.08, -Math.sin(a) * WALL.r, 0, 0.1), gold); } if (i === parts) continue; const m = a + (q - p) / parts / 2; for (const y of [WALL.low, WALL.h]) show("box", place(Math.cos(m) * WALL.r, y, -Math.sin(m) * WALL.r, m + Math.PI / 2, long, 0.05, 0.07), w.glow > 0.02 ? glowing(lin("#c79bff"), 1.5 + w.glow * 1.6 * Math.exp(-(((m - w.at) * 7) ** 2))) : rail); }
+    });
+    DISCS.forEach((d, i) => {
+      const top = i === PEAK, on = self.base === d.y && !airborne(self), c = top ? GOLD : lin(["#ff7ab8", "#c58bff", "#7fe0ff", "#8effc8"][i]!), y = d.y + (still ? 0 : Math.sin(time * 1.3 + i) * 0.012);
+      show("tube", place(d.x, y - 0.14, d.z, 0, d.r, 0.13, d.r), plain(lin("#2c1a4c"), 1.3)); show("band", place(d.x, y - 0.06, d.z, 0, d.r * 1.01, 1.1, d.r * 1.01), glowing(c, on ? 2.6 : 1.5)); show("cone", place(d.x, y - 0.14, d.z, 0, d.r * 0.55, 0.5, d.r * 0.55, Math.PI), glowing(c, 0.5));
+      if (top) { show("crown", place(d.x, y + 2.7 + Math.sin(time * 1.8) * 0.08, d.z, time * 0.9, 0.5, 0.7, 0.5), gold); }
+    });
+  }
   function newGames() {
     const g = gl!, at = (s: { m: Mat }, key: ShapeKey, x: number, y: number, z: number, size: number | V3, stuff: Stuff, ry = 0, rx = 0, rz = 0) => { const [a, b, c] = typeof size === "number" ? [size, size, size] : size; show(key, times(s.m, place(x, y, z, ry, a, b, c, rx, rz)), stuff); };
     const blink = (i: number, c = lin("#ffe2a0")) => glowing(c, 0.8 + 1.5 * Math.max(0, Math.sin(time * 3.2 + i * 1.3))), wood = plain(lin("#6e2f58"), 0.5), velvet = plain(lin("#8d1f7a"), 0.4), strip = glowing(lin("#e2b0ff"), 1.7);
@@ -594,12 +654,16 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     const lay = (x: number, y: number, z: number, r: number, c: RGB, a: number, made: [number, number, number, number]) => { const m = place(x + ISLAND[0], y + ISLAND[1], z + ISLAND[2], 0, r, 1, r); g.uniformMatrix4fv(stain.at("uModel"), false, m); g.uniform4f(stain.at("uColor"), c[0], c[1], c[2], a); g.uniform4f(stain.at("uMade"), ...made); const q = shapes.ranges.disc; g.drawElements(g.TRIANGLES, q.count, g.UNSIGNED_SHORT, q.from * 2); };
     for (const b of [...people.values(), ...fight.dolls, dealer]) {
       if (b.id === "dealer" || b.gone > 0.4) continue;
-      const lift = b.seat && !b.hop ? seatOf(b.seat.key, b.seat.i).y : 0, up = Math.max(0, b.y - lift), s = 1 / (1 + up * 0.35), c = lin((AURAS[b.look.aura] ?? AURAS.violet).mid);
-      lay(b.x, lift + 0.025, b.z, (lift ? 0.45 : 0.72) * (1 + up * 0.12), [0, 0, 0], 0.62 * s, [0, 0, 0, 1]);
-      if (!lift && !b.doll) lay(b.x, 0.03, b.z, 1.5, c, 0.26 * s, [0, 0, 0, 0]);
-      if (b === self && !lift) lay(b.x, 0.035, b.z, 0.95, lin((AURAS[b.look.aura] ?? AURAS.violet).edge), 0.5 * s, [1, 0.8, 0.05, 0]);
+      const lift = b.seat && !b.hop ? seatOf(b.seat.key, b.seat.i).y : 0, up = Math.max(0, b.y - (lift || (b.seat || b.hop ? 0 : under(b.x, b.z, b.y)))), s = 1 / (1 + up * 0.35), c = lin((AURAS[b.look.aura] ?? AURAS.violet).mid);
+      const on = lift || (b.seat || b.hop ? 0 : under(b.x, b.z, b.y)); lay(b.x, on + 0.025, b.z, (lift ? 0.45 : 0.72) * (1 + up * 0.12), [0, 0, 0], 0.62 * s, [0, 0, 0, 1]);
+      if (!lift && !b.doll) lay(b.x, on + 0.03, b.z, 1.5, c, 0.26 * s, [0, 0, 0, 0]);
+      if (b === self && !lift) lay(b.x, on + 0.035, b.z, 0.95, lin((AURAS[b.look.aura] ?? AURAS.violet).edge), 0.5 * s, [1, 0.8, 0.05, 0]);
     }
     for (const [x, z] of [STARS, LUCKY, CAVE, ROCKET]) lay(x, 0.022, z, 2.9, [0, 0, 0], 0.6, [0, 0, 0, 1]);
+    for (const [n, [p, q]] of WALLS.entries()) { // the light between the rails
+      const parts = Math.round((q - p) / 0.105), w = litUp[n]!, r = shapes.ranges.quad, long = ((q - p) / parts) * WALL.r * 1.01;
+      for (let i = 0; i < parts; i++) { const a = p + ((q - p) * (i + 0.5)) / parts, near = w.glow * Math.exp(-(((a - w.at) * 5) ** 2)), m = place(Math.cos(a) * WALL.r + ISLAND[0], WALL.h / 2 + 0.06 + ISLAND[1], -Math.sin(a) * WALL.r + ISLAND[2], a + Math.PI / 2, long, WALL.h - 0.1, 1); g.uniformMatrix4fv(stain.at("uModel"), false, m); g.uniform4f(stain.at("uColor"), 0.55 + near * 0.4, 0.3 + near * 0.6, 1, 0.34 + near * 0.9); g.uniform4f(stain.at("uMade"), 3, i, still ? 0 : time, 0.12); g.drawElements(g.TRIANGLES, r.count, g.UNSIGNED_SHORT, r.from * 2); }
+    }
     lay(RING[0], 0.024, RING[1], RING[2], lin("#ff4f8e"), 0.5, [1, 0.95, 0.018, 0]); lay(RING[0], 0.024, RING[1], RING[2] * 0.62, lin("#ff4f8e"), 0.3, [1, 0.95, 0.02, 0]);
     if (near && !self.seat) { const [x, z] = STATIONS[near].at; lay(x, 0.04, z, near.startsWith("slots") ? 1.75 : ["home", "wheel", "plinko", "mines", "rocket"].includes(near) ? 2.3 : 3.4, GOLD, 0.55 + Math.sin(time * 4) * 0.2, [1, 0.93, 0.022, 0]); }
     if (goal && !goal.key) lay(goal.x, 0.04, goal.z, 0.5 + Math.sin(time * 7) * 0.05, WHITE, 0.8, [1, 0.78, 0.08, 0]);
@@ -625,9 +689,17 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     glass: { mood: mood({ at: null, height: 0, drawn: 0, blaze: 0, glow: 0, gloom: 0 }), haste: 2.6, free: true, roll: 0, at: [...ISLAND], pinch: 0, swirl: 0, rush: 0, split: 0, ripple: null },
     lens: 0, eye: guestEye, look: guestLook, build, step, solid, light,
     push(x, y) { pushX = x; pushY = y; if ((x || y) && nova?.blown && nova.t > nova.wait + 1.2) nova = null; },
-    jump() { if (!fight.bound() && self.y <= 0.01 && !self.hop && !self.seat && falling < 0) { self.vy = 7; self.y = 0.011; self.squash = 0.2; on.sound("jump"); } },
-    turn(dx, dy) { if (nova?.blown && nova.t > nova.wait + 1.2) nova = null; yaw += dx; pitch = clamp(pitch + dy, 0.08, 1.15); handled = 0; },
-    zoom(by) { reachTo = clamp(reachTo * by, 4, 11); },
+    near: 0.3, wide: 0,
+    jump(down = true) { if (!down) self.go.held = false; else if (!self.hop && !self.seat && falling < 0) { press(self, true); if (goal) goal = null; } },
+    crouch(on) { self.go.low = on; if (on && self.go.wall) { self.go.wall = null; self.go.off = 0.4; } },
+    view(on) { first = on; pinched = 0; if (on) { yaw = self.seat ? yaw : self.a + Math.PI; nod = 0.04; } else { pitch = clamp(0.24 + nod * 0.4, 0.08, 0.7); reachTo = Math.max(reachTo, 6.4); } handled = 0; }, inside: () => inside,
+    turn(dx, dy) { if (nova?.blown && nova.t > nova.wait + 1.2) nova = null; yaw += dx; if (first && !self.seat) { nod = clamp(nod + dy, -1.35, 1.35); handled = 0; return; } pitch = clamp(pitch + dy, 0.08, 1.15); handled = 0; },
+    zoom(by) {
+      if (self.seat || posing) { reachTo = clamp(reachTo * by, 4, 11); return; }
+      // past the closest it goes in behind the eyes, and out again the same way
+      const out = first ? by > 1 : reachTo <= 4.01 && by < 1; pinched0 = out ? pinched0 + Math.abs(Math.log(by)) : 0; if (pinched0 > 0.42) { pinched0 = 0; on.view(!first); return; }
+      if (!first) reachTo = clamp(reachTo * by, 4, 11);
+    },
     tap(x, y) {
       if (self.seat || falling >= 0) return;
       const { n, r, u } = project(0, 0, 0), d = [0, 1, 2].map((i) => n[i]! + r[i]! * x * shape.tanX + u[i]! * y * shape.tanY), h = guestEye[1] - ISLAND[1];
@@ -644,7 +716,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     rise() { leaveSeat(self); yaw = Math.atan2(eye[0] - self.x, eye[2] - self.z); handled = 0; on.heading(); },
     seated: () => self.seat,
     freeSeat(key) { const taken = new Set([...people.values()].filter((b) => b !== self && b.seat?.key === key).map((b) => b.seat!.i)); const all = STATIONS[key].seats.map((s, i) => ({ i, d: Math.hypot(s.at[0] - self.x, s.at[1] - self.z) })).filter((s) => !taken.has(s.i)).sort((a, b) => (key === "blackjack" ? Math.abs(a.i - 2) - Math.abs(b.i - 2) : 0) || a.d - b.d); return all[0]?.i ?? -1; },
-    land(after = 0) { [self.x, self.z] = SPAWN; self.vx = self.vz = 0; self.seat = null; self.hop = null; self.a = 0; yaw = 0; pitch = 0.24; self.born = 1; if (still) { self.y = 0; falling = -1; } else { falling = 1.05 + after; self.y = 30; } eye.splice(0, 3, 0, 3.9, 15.6); look.splice(0, 3, 0, 1, SPAWN[1]); on.heading(); },
+    land(after = 0) { [self.x, self.z] = SPAWN; self.vx = self.vz = 0; self.seat = null; self.hop = null; self.a = 0; yaw = 0; pitch = 0.24; self.born = 1; if (still) { self.y = 0; falling = -1; } else { falling = 1.05 + after; self.y = 30; } self.base = 0; self.vy = 0; self.go.wall = null; level = 0; eye.splice(0, 3, 0, 3.9, 15.6); look.splice(0, 3, 0, 1, SPAWN[1]); on.heading(); },
     leap() { if (self.seat) leaveSeat(self); goal = null; self.hop = null; self.squash = 0.4; hopTo(self, self.x, 26, self.z, 0); self.hop!.for = 0.9; ring(self.x, self.z, lin(AURAS[self.look.aura].edge)); },
     person(id, l, at) {
       const b = people.get(id); if (b) { b.look = l; b.gone = 0; return; }
@@ -657,14 +729,18 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       if (!b.strike) b.arms = WEAPON_KEYS[s.w ?? 1] ?? "katana"; b.peace = !!s.p;
       if (seat) { b.down = null; if (b.seat?.key !== seat.key || b.seat.i !== seat.i) takeSeat(b, seat.key, seat.i); return; }
       if (b.seat) leaveSeat(b); if (b.down || b.held) return;
-      const v = Math.hypot(s.vx, s.vz), k = v > SPEED ? SPEED / v : 1, at = { x: s.x, z: s.z }; clear(at); b.tx = at.x; b.tz = at.z; b.vx = s.vx * k; b.vz = s.vz * k; if (!v) b.a = s.a;
+      if (s.h) {
+        const [y, vy, way] = s.h, g = b.go, feet = way === 0 || way === 4; b.vy = feet ? 0 : vy; b.y = feet && y < 0.05 ? (b.y > 0.05 ? b.y : 0) : Math.abs(b.y - y) < 0.6 ? b.y + (y - b.y) * 0.6 : y; if (feet && b.y > y + 0.02) b.vy = -6; b.base = under(s.x, s.z, b.y);
+        g.wall = way === 2 || way === 3 ? { way: 1, t: g.wall?.t ?? 0, side: way === 2 ? 1 : -1 } : null; g.slide = way === 4 ? 0.5 : 0; if (way === 5 && g.flip <= 0) { g.flip = FLIP; waves.push({ x: b.x, y: b.y, z: b.z, r: 1.4, t: 0, for: 0.38, c: colours(b.look.aura).edge, tilt: 0 }); } else if (feet) g.flip = 0;
+      }
+      const v = Math.hypot(s.vx, s.vz), k = v > PACE.most ? PACE.most / v : 1, at = { x: s.x, z: s.z }; clear(at); b.tx = at.x; b.tz = at.z; b.vx = s.vx * k; b.vz = s.vz * k; if (!v) b.a = s.a;
     },
-    mine: () => ({ x: self.x, z: self.z, a: self.a, vx: self.vx, vz: self.vz, s: self.seat ? `${self.seat.key}:${self.seat.i}` : null, w: WEAPON_KEYS.indexOf(self.arms), p: self.peace ? 1 : 0 }),
+    mine: () => ({ x: self.x, z: self.z, a: self.a, vx: self.vx, vz: self.vz, s: self.seat ? `${self.seat.key}:${self.seat.i}` : null, w: WEAPON_KEYS.indexOf(self.arms), p: self.peace ? 1 : 0, h: self.seat || self.hop ? [0, 0, 0] : told(self) }),
     feel(id, k) { const b = people.get(id); if (b && !b.strike && !b.down) { feels(b, k); b.ready = 0; b.squash = 0.1; } },
     pose(on, armed = false) { posing = on; shows = armed; if (on) { goal = null; pushX = pushY = 0; } },
-    stroll(on) { strolling = on; },
     strike: () => { goal = null; fight.strike(); }, great: () => { goal = null; return fight.great(); }, heard(id, b) { if (fitsBlow(b)) fight.heard(id, b); },
     dodge() { const l = Math.hypot(pushX, pushY), fx = -Math.sin(yaw), fz = -Math.cos(yaw); fight.dodge(l ? fx * pushY - fz * pushX : 0, l ? fz * pushY + fx * pushX : 0); },
+    rest: () => fight.rest,
     arm(w) { fight.choose(w); on.heading(); }, peace(p) { self.peace = p; on.heading(); },
     fighter: () => ({ hp: self.hp, power: fight.power, arms: self.arms, peace: self.peace, down: !!self.down, busy: fight.busy() }),
     health(id) { const b = people.get(id) ?? fight.dolls.find((d) => d.id === id); return !b || b.gone || (b.hp >= 100 && b.since > 2) || b.seat ? null : b.hp / 100; },
@@ -722,7 +798,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     pot(n) { pot = n; },
     room(x, y) { wantX = x; wantY = y; },
     calm(v) { still = v; },
-    head(id) { if (id === "rocket") { if (!ride || clock() < ride.flies_at || (ride.crash !== null && wrecked > 2.6) || self.seat?.key === "rocket") return null; const c = cometAt(ride.crash !== null ? climb(ride.crash) : clock() - ride.flies_at), p = project(c[0], c[1] + 2.3, c[2]); return p.d < 0.6 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(14 / p.d, 0.5, 1.1) }; } if (id === "wheel") { const p = project(WHEEL_AT[0], 1.75, WHEEL_AT[1]); return p.d < 0.6 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(7 / p.d, 0.4, 1.2) }; } if (fight.dark > 0.4) return null; const b = id === "dealer" ? dealer : people.get(id) ?? fight.dolls.find((d) => d.id === id); if (!b?.frame || b.gone) return null; const top = point(b.frame.head, 0, 0.3, 0), p = project(top[0], top[1] + 0.2 + (b.look.hat ? 0.28 : 0), top[2]); return p.d < 0.6 || Math.abs(p.x) > 1.15 || Math.abs(p.y) > 1.15 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(9 / p.d, 0.5, 1.2) }; },
+    head(id) { if (id === self.id && inside) return { x: shape.width / 2, y: shape.height * 0.36, near: 1 }; if (id === "rocket") { if (!ride || clock() < ride.flies_at || (ride.crash !== null && wrecked > 2.6) || self.seat?.key === "rocket") return null; const c = cometAt(ride.crash !== null ? climb(ride.crash) : clock() - ride.flies_at), p = project(c[0], c[1] + 2.3, c[2]); return p.d < 0.6 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(14 / p.d, 0.5, 1.1) }; } if (id === "wheel") { const p = project(WHEEL_AT[0], 1.75, WHEEL_AT[1]); return p.d < 0.6 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(7 / p.d, 0.4, 1.2) }; } if (fight.dark > 0.4) return null; const b = id === "dealer" ? dealer : people.get(id) ?? fight.dolls.find((d) => d.id === id); if (!b?.frame || b.gone) return null; const top = point(b.frame.head, 0, 0.3, 0), p = project(top[0], top[1] + 0.2 + (b.look.hat ? 0.28 : 0), top[2]); return p.d < 0.6 || Math.abs(p.x) > 1.15 || Math.abs(p.y) > 1.15 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(9 / p.d, 0.5, 1.2) }; },
     people: () => [...people.keys()],
   };
   return scene;

@@ -14,6 +14,8 @@ export type Guest = {
   light: (common: (p: Program) => void, tall: number) => void;
   /** Opens the lens wider, 0 to 1. */
   lens?: number;
+  /** Degrees of view on top of the usual, and how near something may come before it is cut away. */
+  wide?: number; near?: number;
   /** Colours, warps and streaks over the finished picture. */
   glass?: Lens;
 };
@@ -211,8 +213,8 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   }
   function draw() {
     if (!ok || gl.isContextLost()) return;
-    const w = canvas.width, h = canvas.height, aspect = w / h, near = 0.3, far = 420;
-    tanY = Math.tan((((aspect < 1 ? 74 : 60) + warp * 34 + (guest && place === "casino" ? (guest.lens ?? 0) * 34 : 0)) * Math.PI) / 360); tanX = tanY * aspect;
+    const w = canvas.width, h = canvas.height, aspect = w / h, near = (guest && place === "casino" && guest.near) || 0.3, far = 420;
+    tanY = Math.tan((((aspect < 1 ? 74 : 60) + warp * 34 + (guest && place === "casino" ? (guest.lens ?? 0) * 34 + (guest.wide ?? 0) : 0)) * Math.PI) / 360); tanX = tanY * aspect;
     const f = norm(sub(look, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
     view.set([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, eye), -dot(u, eye), dot(f, eye), 1]);
     proj.set([1 / tanX, 0, 0, 0, 0, 1 / tanY, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, (-2 * far * near) / (far - near), 0]);
