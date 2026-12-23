@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useApp } from "./app";
 import { joinChannel } from "./channel";
+import type { Trade } from "./casino/types";
 import type { Message } from "./types";
 
 // Two channels per member, whatever the number of conversations:
@@ -13,6 +14,8 @@ type Events = {
   /** Someone who shares it has read up to here. */
   read: { id: string; user: string; upTo: number };
   access: Record<string, never>;
+  /** A trade of mine was offered, taken or closed. */
+  casino: { trade: Trade };
   /** The connection opened or came back: whatever happened in between has to be fetched. */
   resync: undefined;
 };
@@ -56,6 +59,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         .on("broadcast", { event: "message" }, ({ payload }) => emit("message", payload as Events["message"]))
         .on("broadcast", { event: "conversation" }, ({ payload }) => emit("conversation", payload as Events["conversation"]))
         .on("broadcast", { event: "read" }, ({ payload }) => emit("read", payload as Events["read"]))
+        .on("broadcast", { event: "casino" }, ({ payload }) => emit("casino", payload as Events["casino"]))
         .on("broadcast", { event: "access" }, () => { void refreshAccess().catch(() => {}); emit("access", {}); });
     }, (status) => {
       clearTimeout(grace);

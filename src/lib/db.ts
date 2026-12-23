@@ -47,6 +47,7 @@ export async function ask<T>(query: PromiseLike<Result<unknown>>): Promise<T> {
   if (error) {
     if (error.code === "P0001") throw new BlobError(error.message, error.details ?? "");
     if (typeof navigator !== "undefined" && !navigator.onLine) throw new BlobError("offline");
+    if (error.code === "40P01") throw new BlobError("busy"); // two games settled at once; asking again is enough
     console.error("[blob]", error.message);
     throw new BlobError(error.code === "23514" ? "invalid" : "unknown");
   }

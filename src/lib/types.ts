@@ -14,7 +14,8 @@ export type Settings = {
 export type Restriction = { id?: string; type: "mute" | "suspend"; reason: string; expires_at: string | null };
 export type Permission =
   | "chat.send" | "groups.create" | "profile.edit" | "vip.auras" | "users.read" | "reports.review" | "moderation.restrict"
-  | "moderation.remove" | "invitations.manage" | "roles.assign" | "roles.manage" | "settings.manage" | "audit.read" | "owner.settings";
+  | "moderation.remove" | "invitations.manage" | "roles.assign" | "roles.manage" | "settings.manage" | "audit.read" | "owner.settings"
+  | "casino.play";
 export type Access = { active: boolean; rank: number; permissions: Permission[]; restrictions: Restriction[]; warnings: { id: string; reason: string; created_at: string }[];
   /** People I blocked. */
   blocked: string[]; announcement: { text: string; at: string } | null };

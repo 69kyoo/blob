@@ -1,10 +1,10 @@
 export const METEORS = 5, SPARKS = 320;
-const head = `#version 300 es
+export const head = `#version 300 es
 precision highp float;
 precision highp int;
 `;
 // Everything the sky, the land and the water have to agree on.
-const shared = `
+export const shared = `
 uniform float uTime, uNight, uDusk, uAurora, uMilky, uPixel;
 uniform vec3 uOwn, uOwn2, uMoon, uSun;
 uniform float uMoonSize;
@@ -119,13 +119,13 @@ void main(){
 
 export const LAND_VERT = head + `
 layout(location=0) in vec4 aPos; layout(location=1) in vec4 aDay; layout(location=2) in vec4 aNight;
-uniform mat4 uView, uProj; uniform float uScale, uTime, uFlip; uniform vec3 uEye;
+uniform mat4 uView, uProj; uniform float uScale, uTime, uFlip; uniform vec3 uShift;
 out vec4 vNight; out vec3 vDay, vAt;
 void main(){
   vec3 p = aPos.xyz * uScale; float g = aPos.w;
   if (g > 39.5) { p.y += .09 * sin(uTime * 1.1 + g * 2.1) ; p.x += .8 * sin(uTime * .07 + g * 1.7); p.z += .7 * cos(uTime * .06 + g * 2.9); }
   else if (g > .5) { p.y += .75 * sin(uTime * (.26 + g * .017) + g * 1.9); p.x += .35 * sin(uTime * .17 + g * 2.7); }
-  vAt = p; vDay = pow(aDay.rgb, vec3(2.2)); vNight = vec4(pow(aNight.rgb, vec3(2.2)), pow(aNight.a, 2.2));
+  p += uShift; vAt = p; vDay = pow(aDay.rgb, vec3(2.2)); vNight = vec4(pow(aNight.rgb, vec3(2.2)), pow(aNight.a, 2.2));
   p.y *= uFlip; gl_Position = uProj * uView * vec4(p, 1.);
 }`;
 export const LAND_FRAG = head + shared + `
@@ -198,12 +198,12 @@ void main(){
 /** The halo round every lamp, mushroom and crystal. */
 export const GLOW_VERT = head + `
 layout(location=0) in vec4 aPos; layout(location=1) in vec2 aSize;
-uniform mat4 uView, uProj; uniform float uTime, uHeight, uFlip; out float vWarm; out float vA;
+uniform mat4 uView, uProj; uniform float uTime, uHeight, uFlip; uniform vec3 uShift; out float vWarm; out float vA;
 void main(){
   vec3 p = aPos.xyz; float g = aPos.w;
   if (g > 39.5) { p.y += .09 * sin(uTime * 1.1 + g * 2.1); p.x += .8 * sin(uTime * .07 + g * 1.7); p.z += .7 * cos(uTime * .06 + g * 2.9); }
   else if (g > .5) { p.y += .75 * sin(uTime * (.26 + g * .017) + g * 1.9); p.x += .35 * sin(uTime * .17 + g * 2.7); }
-  p.y *= uFlip; vec4 v = uView * vec4(p, 1.); float far = -v.z; v.xyz *= max(.6, 1. - aSize.x * .55 / max(far, .1));
+  p += uShift; p.y *= uFlip; vec4 v = uView * vec4(p, 1.); float far = -v.z; v.xyz *= max(.6, 1. - aSize.x * .55 / max(far, .1));
   gl_Position = uProj * v; vWarm = aSize.y;
   vA = (.86 + .14 * sin(uTime * (1.3 + aSize.y * 3.) + p.x * 3.7 + p.z)) * exp(-far / 260.) * smoothstep(.4, 3., far);
   gl_PointSize = min(uHeight * aSize.x / max(far, .5) * uProj[1][1], 420.);

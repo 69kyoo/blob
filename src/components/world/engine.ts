@@ -1,8 +1,19 @@
 import { GLOW_FRAG, GLOW_VERT, LAND_FRAG, LAND_VERT, METEORS, SKY_FRAG, SKY_VERT, SPARKS, SPARK_FRAG, SPARK_VERT, WATER_FRAG, WATER_VERT } from "./shaders";
-import { PLACES, SKIES, type Place, type Sky } from "./places";
+import { CASINO, ISLAND, PLACES, SKIES, type Sky, type Stop } from "./places";
 
-export type WorldEngine = { visit: (p: Place, s: Sky | null) => void; tint: (own: string, own2: string) => void; meteor: (n?: number) => void; still: (on: boolean) => void; stop: () => void };
-type V3 = [number, number, number];
+export type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
+/** Something that plays out there. While the camera is at the casino, it says where the camera stands. */
+export type Guest = {
+  eye: V3; look: V3;
+  /** Again after the graphics card dropped everything. */
+  build: (gl: WebGL2RenderingContext, program: (vs: string, fs: string) => Program) => void;
+  /** `arrived`: 0 far away, 1 once the camera is there. */
+  step: (dt: number, arrived: number, shape: { tanX: number; tanY: number; width: number; height: number }) => void;
+  solid: (common: (p: Program) => void) => void;
+  light: (common: (p: Program) => void, tall: number) => void;
+};
+export type WorldEngine = { host: (g: Guest | null) => void; hurry: () => void; visit: (p: Stop, s: Sky | null) => void; tint: (own: string, own2: string) => void; meteor: (n?: number) => void; still: (on: boolean) => void; stop: () => void };
+export type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const dot = (a: V3, b: V3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -36,17 +47,21 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   const got = canvas.getContext("webgl2", { alpha: false, antialias: true, depth: true, stencil: false, powerPreference: "high-performance" });
   if (!got) return null;
   const gl = got;
-  let mesh: ArrayBuffer;
-  try {
-    const res = await fetch("/world/world.bin");
-    if (!res.ok || !res.body) return null;
-    mesh = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
-  } catch { return null; }
-  const info = new DataView(mesh), verts = info.getUint32(0, true), count = info.getUint32(4, true), scale = info.getFloat32(8, true);
-  const tail = 12 + verts * 16 + Math.ceil(count / 2) * 4, lights = (mesh.byteLength - tail) / 24, grain = noise(256);
+  type Land = { file: ArrayBuffer; verts: number; count: number; scale: number; tail: number; lights: number; shift: V3; body: WebGLVertexArrayObject | null; lamps: WebGLVertexArrayObject | null };
+  async function load(name: string, shift: V3): Promise<Land | null> {
+    try {
+      const res = await fetch(`/world/${name}.bin`);
+      if (!res.ok || !res.body) return null;
+      const file = await new Response(res.body.pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();
+      const info = new DataView(file), verts = info.getUint32(0, true), count = info.getUint32(4, true), tail = 12 + verts * 16 + Math.ceil(count / 2) * 4;
+      return { file, verts, count, scale: info.getFloat32(8, true), tail, lights: (file.byteLength - tail) / 24, shift, body: null, lamps: null };
+    } catch { return null; }
+  }
+  const valley = await load("world", [0, 0, 0]);
+  if (!valley) return null;
+  const lands = [valley], grain = noise(256);
 
-  type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
-  let sky: Program, land: Program, water: Program, spark: Program, glow: Program, body: WebGLVertexArrayObject | null, lamps: WebGLVertexArrayObject | null, bare: WebGLVertexArrayObject | null;
+  let sky: Program, land: Program, water: Program, spark: Program, glow: Program, bare: WebGLVertexArrayObject | null;
   let mirror: WebGLFramebuffer | null = null, mirrorTex: WebGLTexture | null = null, mirrorDepth: WebGLRenderbuffer | null = null, mw = 0, mh = 0, ok = false;
   function program(vs: string, fs: string): Program {
     const id = gl.createProgram()!;
@@ -63,29 +78,35 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
     try {
       sky = program(SKY_VERT, SKY_FRAG); land = program(LAND_VERT, LAND_FRAG); water = program(WATER_VERT, WATER_FRAG); spark = program(SPARK_VERT, SPARK_FRAG); glow = program(GLOW_VERT, GLOW_FRAG);
     } catch (e) { if (!gl.isContextLost()) console.warn("World:", e); return false; }
-    bare = gl.createVertexArray(); body = gl.createVertexArray();
-    gl.bindVertexArray(body);
+    bare = gl.createVertexArray();
+    lands.forEach(lay);
+    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, grain); gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    mirror = null; mw = mh = 0; ok = true;
+    guest?.build(gl, program);
+    return true;
+  }
+  function lay(l: Land) {
+    const { file: mesh, verts, count, tail } = l;
+    gl.bindVertexArray((l.body = gl.createVertexArray()));
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(mesh, 12, verts * 16), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.SHORT, false, 16, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 4, gl.UNSIGNED_BYTE, true, 16, 8);
     gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.UNSIGNED_BYTE, true, 16, 12);
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint8Array(mesh, 12 + verts * 16, count * 2), gl.STATIC_DRAW);
-    gl.bindVertexArray((lamps = gl.createVertexArray()));
+    gl.bindVertexArray((l.lamps = gl.createVertexArray()));
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Uint8Array(mesh, tail), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 4, gl.FLOAT, false, 24, 0);
     gl.enableVertexAttribArray(1); gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 24, 16);
     gl.bindVertexArray(null);
-    gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, grain); gl.generateMipmap(gl.TEXTURE_2D);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    mirror = null; mw = mh = 0; ok = true;
-    return true;
   }
+  let guest: Guest | null = null;
   if (!build()) return null;
 
   // ───── state
   let width = 1, height = 1, quality = 1, still = false, frame = 0, last = 0, slow = 0, seen = false, time = 40 + Math.random() * 200, busy = 0;
-  let place: Place = "pier", wish: Sky | null = null, dark = false;
+  let place: Stop = "pier", wish: Sky | null = null, dark = false;
   const eye: V3 = [...PLACES.pier.eye], look: V3 = [...PLACES.pier.look];
   let from = { eye: [...eye] as V3, look: [...look] as V3 }, flight = 1, length = 1;
   let leanX = 0, leanY = 0, toX = 0, toY = 0;
@@ -95,6 +116,13 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   type Meteor = { a: V3; b: V3; t: number; for: number; long: number; bright: number };
   const meteors: Meteor[] = [];
   let due = 1.5;
+
+  // The casino's island hangs over the lake for everyone to see. It comes when everything else is there, or at once for those on their way.
+  let island: Promise<void> | null = null;
+  const raise = () => (island ??= load("casino", ISLAND).then((l) => { if (!l) { island = null; return; } lands.push(l); if (ok && !gl.isContextLost()) lay(l); wake(); }));
+  const later = setTimeout(() => { if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) void raise(); }, 2500);
+  const spot = (p: Stop): { eye: V3; look: V3 } => (p === "casino" ? guest ?? CASINO : PLACES[p]);
+  let warp = 0;
 
   const mode = () => SKIES[wish ?? (dark ? "starlight" : "day")];
   function shoot() {
@@ -116,16 +144,19 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
     leanX += (toX - leanX) * lag; leanY += (toY - leanY) * lag;
     if (now.night > 0.5) { due -= dt; if (due < 0) { shoot(); due = m.every * (0.35 + Math.random() * 1.3); } }
     for (let i = meteors.length - 1; i >= 0; i--) if ((meteors[i]!.t += dt / meteors[i]!.for) > 1.35) meteors.splice(i, 1);
+    guest?.step(dt, place === "casino" ? flight : 1 - flight, { tanX, tanY, width, height });
     settleCamera();
   }
   function settleCamera() {
-    const p = PLACES[place], k = smooth(flight), rise = Math.sin(Math.PI * k) * Math.hypot(...sub(p.eye, from.eye)) * 0.14;
+    const p = spot(place), k = smooth(flight), rise = Math.sin(Math.PI * k) * Math.hypot(...sub(p.eye, from.eye)) * (length > 3.5 ? 0.24 : 0.14);
     const a = sub(from.look, from.eye), b = sub(p.look, p.eye), h = norm([a[0], 0, a[2]]), g = norm([b[0], 0, b[2]]);
     heading[0] = h[0] + (g[0] - h[0]) * k; heading[2] = h[2] + (g[2] - h[2]) * k + (Math.abs(k - 0.5) < 0.01 ? 1e-3 : 0);
     const right = norm(cross(sub(p.look, p.eye), [0, 1, 0]));
-    const dx = still ? 0 : leanX * 1.5 + Math.sin(time * 0.11) * 0.8, dy = still ? 0 : -leanY * 0.7 + Math.sin(time * 0.083 + 1) * 0.35;
+    // On the way to the casino or back the lens opens wide: speed.
+    const far = flight < 1 && length > 3.5; warp = far && !still ? Math.sin(Math.PI * k) : 0;
+    const playing = place === "casino" && guest, dx = still || playing ? 0 : leanX * 1.5 + Math.sin(time * 0.11) * 0.8, dy = still || playing ? 0 : -leanY * 0.7 + Math.sin(time * 0.083 + 1) * 0.35;
     for (let i = 0; i < 3; i++) {
-      eye[i] = from.eye[i]! + (p.eye[i]! - from.eye[i]!) * k + right[i]! * dx + (i === 1 ? rise + dy : 0);
+      eye[i] = from.eye[i]! + (p.eye[i]! - from.eye[i]!) * k + right[i]! * (dx + warp * 9) + (i === 1 ? rise + dy : 0);
       look[i] = from.look[i]! + (p.look[i]! - from.look[i]!) * k + right[i]! * dx * 0.25 + (i === 1 ? rise * 0.4 : 0);
     }
   }
@@ -151,20 +182,21 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
     if (flip < 0) gl.uniform1f(sky.at("uFlip"), -1);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
-    common(land); gl.uniform1f(land.at("uScale"), scale); gl.uniform1f(land.at("uFlip"), flip);
-    gl.bindVertexArray(body); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
+    common(land); gl.uniform1f(land.at("uFlip"), flip);
+    for (const l of lands) { if (flip < 0 && l !== valley) continue; gl.uniform1f(land.at("uScale"), l.scale); gl.uniform3fv(land.at("uShift"), l.shift); gl.bindVertexArray(l.body); gl.drawElements(gl.TRIANGLES, l.count, gl.UNSIGNED_SHORT, 0); }
+    if (flip > 0 && guest) guest.solid(common);
     if (flip < 0) halos(flip, tall);
   }
   function halos(flip: number, tall: number) {
     common(glow); gl.uniform1f(glow.at("uFlip"), flip); gl.uniform1f(glow.at("uHeight"), tall * 0.5);
     gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE); gl.depthMask(false);
-    gl.bindVertexArray(lamps); gl.drawArrays(gl.POINTS, 0, lights);
+    for (const l of lands) { if (flip < 0 && l !== valley) continue; gl.uniform3fv(glow.at("uShift"), l.shift); gl.bindVertexArray(l.lamps); gl.drawArrays(gl.POINTS, 0, l.lights); }
     gl.depthMask(true); gl.disable(gl.BLEND);
   }
   function draw() {
     if (!ok || gl.isContextLost()) return;
     const w = canvas.width, h = canvas.height, aspect = w / h, near = 0.3, far = 420;
-    tanY = Math.tan(((aspect < 1 ? 74 : 60) * Math.PI) / 360); tanX = tanY * aspect;
+    tanY = Math.tan((((aspect < 1 ? 74 : 60) + warp * 34) * Math.PI) / 360); tanX = tanY * aspect;
     const f = norm(sub(look, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
     view.set([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, eye), -dot(u, eye), dot(f, eye), 1]);
     proj.set([1 / tanX, 0, 0, 0, 0, 1 / tanY, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, (-2 * far * near) / (far - near), 0]);
@@ -204,6 +236,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
       gl.drawArrays(gl.POINTS, 0, now.night > 0.5 ? SPARKS : 110);
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
+    guest?.light(common, h);
     if (!seen) { seen = true; onReady(); }
   }
   function resize() {
@@ -214,16 +247,18 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
     draw();
   }
   function jump() {
-    const m = mode(), p = PLACES[place];
+    const m = mode(), p = spot(place);
     Object.assign(now, { night: m.night, dusk: m.dusk, aurora: m.aurora, milky: m.milky, size: m.size }); now.moon = [...m.moon];
     for (let i = 0; i < 3; i++) { own[i] = ownTo[i]!; own2[i] = own2To[i]!; }
     from = { eye: [...p.eye], look: [...p.look] }; flight = 1; settleCamera();
   }
   function tick(at: number) {
     frame = 0;
-    if (still) { jump(); draw(); return; }
+    // Without motion the world holds still, but a game goes on; only the flights are left out.
+    if (still && !guest) { jump(); draw(); return; }
+    if (still) flight = 1;
     frame = requestAnimationFrame(tick);
-    const gap = at - last, lively = flight < 1 || at < busy;
+    const gap = at - last, lively = flight < 1 || at < busy || !!guest;
     if (gap < (lively ? 7 : 24)) return;
     last = at;
     // A machine that can't keep up gets fewer pixels, then no reflection.
@@ -241,7 +276,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
 
   const onPointer = (e: PointerEvent) => { if (e.pointerType === "touch") return; toX = (e.clientX / innerWidth) * 2 - 1; toY = (e.clientY / innerHeight) * 2 - 1; };
   // A touch of the open sky lets a star fall.
-  const onDown = (e: PointerEvent) => { if (!still && !(e.target as Element | null)?.closest?.("[data-cell], [role=dialog]")) shoot(); };
+  const onDown = (e: PointerEvent) => { if (!still && !guest && !(e.target as Element | null)?.closest?.("[data-cell], [role=dialog]")) shoot(); };
   const onLost = (e: Event) => { e.preventDefault(); ok = false; cancelAnimationFrame(frame); };
   const onBack = () => { if (build()) { resize(); run(); } };
   const device = matchMedia("(prefers-color-scheme: dark)"), themes = new MutationObserver(theme), sizes = new ResizeObserver(resize);
@@ -251,11 +286,15 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   theme(); jump(); resize(); run();
 
   return {
+    host(g) { if (g && g !== guest && ok && !gl.isContextLost()) g.build(gl, program); guest = g; if (g) void raise(); run(); wake(); },
+    hurry() { if (flight < 1) length = Math.max(0.9, length * 0.3); },
     visit(p, s) {
       wish = s;
       if (p !== place) {
         from = { eye: [...eye], look: [...look] }; place = p; flight = 0;
-        length = Math.min(3.4, 1.5 + Math.hypot(...sub(PLACES[p].eye, eye)) / 34);
+        const way = Math.hypot(...sub(spot(p).eye, eye));
+        length = p === "casino" || way > 70 ? 4.2 : Math.min(3.4, 1.5 + way / 34);
+        if (p === "casino") void raise();
       }
       wake();
     },
@@ -263,7 +302,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
     meteor(n = 1) { if (!still && now.night > 0.5) for (let i = 0; i < n; i++) setTimeout(shoot, i * 130); },
     still(on) { still = on; run(); },
     stop() {
-      cancelAnimationFrame(frame); sizes.disconnect(); themes.disconnect(); device.removeEventListener("change", theme);
+      clearTimeout(later); cancelAnimationFrame(frame); sizes.disconnect(); themes.disconnect(); device.removeEventListener("change", theme);
       removeEventListener("pointermove", onPointer); removeEventListener("pointerdown", onDown);
       document.removeEventListener("visibilitychange", run); canvas.removeEventListener("webglcontextlost", onLost); canvas.removeEventListener("webglcontextrestored", onBack);
     },

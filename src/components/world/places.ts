@@ -1,5 +1,9 @@
 type V3 = [number, number, number];
 export type Place = "pier" | "lake" | "shore" | "tree" | "camp" | "observatory" | "isles" | "valley";
+/** The casino's island, high over the lake, and where the camera first looks at it. */
+export const ISLAND: V3 = [-34, 40, -34];
+export const CASINO: { eye: V3; look: V3 } = { eye: [-34, 48, -14], look: [-34, 42, -34] };
+export type Stop = Place | "casino";
 /** Where the camera stands and what it looks at. Named after what is there. */
 export const PLACES: Record<Place, { name: string; eye: V3; look: V3 }> = {
   pier: { name: "The pier", eye: [0, 5.5, 48], look: [0, 11, -6] },

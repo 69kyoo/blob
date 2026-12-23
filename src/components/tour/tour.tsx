@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { usePathname } from "next/navigation";
 import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { SendHorizontal, X } from "lucide-react";
@@ -30,12 +31,12 @@ const steps = [
 export function AutoTour() {
   const { me, settings, saveSettings } = useApp();
   const [open, setOpen] = useState(false);
-  const wanted = useRef(!!me.onboarded_at && !settings.tour_completed_at);
+  const wanted = useRef(!!me.onboarded_at && !settings.tour_completed_at), playing = usePathname() === "/casino";
   useEffect(() => {
-    if (!wanted.current) return;
+    if (!wanted.current || playing) return;
     const t = setTimeout(() => { wanted.current = false; setOpen(true); }, 1400); // the Blob arrives first
     return () => clearTimeout(t);
-  }, []);
+  }, [playing]);
   return <Tour open={open} onClose={() => { setOpen(false); saveSettings({ tour_completed_at: new Date().toISOString() }); }} />;
 }
 

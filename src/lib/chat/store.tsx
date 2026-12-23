@@ -45,7 +45,7 @@ export class ChatStore {
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
   private tick = 0;
 
-  constructor(private me: string) { this.state = initial(me); }
+  constructor(readonly me: string) { this.state = initial(me); }
 
   subscribe = (l: () => void) => { this.listeners.add(l); return () => void this.listeners.delete(l); };
   private dispatch(a: Action) {

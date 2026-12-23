@@ -137,9 +137,11 @@ export function createEngine(canvas: HTMLCanvasElement, root: HTMLElement): Engi
     const ax = clamp(cx, p.x[0] + rim, p.x[2] - rim), ay = anchor(p) ?? clamp(cy, p.x[1] + rim * 1.6, p.x[3] - rim * 1.6);
     const inset = c.full ? Math.min(w, h) * 0.3 : rim;
     const to = [ax, ay, clamp(ax, c.x[0] + inset, c.x[2] - inset), clamp(ay, c.x[1] + inset * (c.full ? 1 : 1.6), c.x[3] - inset * (c.full ? 1 : 1.6))];
-    const first = c.neck === 0;
+    const first = c.neck < 0.5;
     for (let i = 0; i < 4; i++) c.tie[i] = first ? to[i]! : c.tie[i] + (to[i]! - c.tie[i]) * ease;
-    c.neck += (Math.min(rim * 1.12, Math.min(w, h) * 0.35) - c.neck) * ease;
+    // pulled too far, the thread thins and pinches off
+    const far = Math.hypot(Math.max(0, c.x[0] - p.x[2], p.x[0] - c.x[2]), Math.max(0, c.x[1] - p.x[3], p.x[1] - c.x[3])), hold = clamp((260 - far) / 120, 0, 1);
+    c.neck += (Math.min(rim * 1.12, Math.min(w, h) * 0.35) * hold - c.neck) * (hold ? ease : 1 - (1 - ease) ** 4); // a stretched neck snaps, it doesn't linger
   }
 
   function step(dt: number) {

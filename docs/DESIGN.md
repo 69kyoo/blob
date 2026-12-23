@@ -41,6 +41,19 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
 - Jumping to an old message loads backwards to it. If it is too far back, the thread says so.
 - With several tabs open, one speaks: sounds and notifications are given by the tab that gets there first.
 
+## The casino
+
+- It is a place in the world, not a page over it: an island above the valley (`art/casino.py` models it, `components/casino/scene.ts` moves it). Entering makes the
+  Blob let go of the conversations, shrink to a drop and leap; the camera follows it up, and it lands as the member's own avatar. Leaving runs the other way.
+- **Coins move in one place**, `private.casino_move`, which writes a ledger line with every change. The tests compare the ledger with every balance after each game.
+- **Results** come from `private.casino_draw`: HMAC-SHA256 over a secret seed, with rejection sampling so no number is favoured. The seed's SHA-256 is shown before
+  the bet and the seed after it. `lib/casino/fair.ts` repeats the same steps in the browser, and a test compares the two. Members mix their own words into their slot seed.
+- **Shared tables run on the clock, without a server process.** A roulette round is `floor(time / 30 s)`. Whoever asks first after a phase ends settles it,
+  under a lock, so it is settled once. A round nobody watches costs nothing.
+- **The purse on screen waits** for the reels, the ball and the cards. The newest balance is kept as it arrives and shown when the animation ends.
+- **Movement** goes from browser to browser over one private channel and is cosmetic. Tables and results are broadcast by the database, on a channel browsers can't write to.
+- A trade sets aside what is offered at once. Accepting swaps both sides in one transaction. Coins can go one way only in a trade: trading coins for coins makes no sense.
+
 ## Visual language
 
 The references show violet light, and the same light stretched to hold a word. Here that light has a body.

@@ -24,6 +24,20 @@ export function explain(error: unknown): string {
     case "bad_image": return "That file can't be used. Choose a picture of up to 25 MB.";
     case "upload_failed": return "The photo didn't upload. You can send 40 photos a day.";
     case "invalid": return "Check the values and try again.";
+    case "casino_poor": return "You don't have enough coins for that.";
+    case "casino_break": return `You're taking a break until ${new Date(Number(detail)).toLocaleString(undefined, { weekday: "long", hour: "2-digit", minute: "2-digit" })}.`;
+    case "casino_limit": return Number(detail) > 0 ? `That would go past your daily limit. You can still lose ${Number(detail).toLocaleString("en")} coins today.` : "You've reached your limit for today. Come back tomorrow.";
+    case "casino_closed": return "Bets are closed for this round.";
+    case "casino_table_limit": return `The most this table takes is ${Number(detail).toLocaleString("en")} coins.`;
+    case "casino_wait": return "A round is being played. You're in for the next one.";
+    case "casino_late": return "Too late, the table has moved on.";
+    case "casino_full": return "All five seats are taken this round.";
+    case "casino_taken": return "Every place here is taken. Wait a moment or try another.";
+    case "casino_gone": return "That offer is no longer there.";
+    case "casino_blocked": return "You can't play or trade with this person.";
+    case "casino_sold_out": return "Sold out. Someone who has one may trade it.";
+    case "casino_dry": return "The fountain has nothing for you right now.";
+    case "casino_many_trades": return "You have ten offers out already. Take one back first.";
     case "offline": return "You're offline. Reconnect and try again.";
     default: return "That didn't go through. Try again.";
   }

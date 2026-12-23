@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Cell, useBlob } from "@/components/blob/stage";
@@ -15,14 +16,17 @@ import { ThreadLoading, Trouble } from "./bits";
 import { ConversationList } from "./list";
 import { DetailsPanel, Thread } from "./thread";
 
+const Casino = dynamic(() => import("@/components/casino/casino"), { ssr: false, loading: () => <Cell name="main" round className="fixed! left-1/2 top-1/2 size-36 -translate-1/2" /> });
+
 export function Talk() {
   return <ChatProvider><Shell /></ChatProvider>;
 }
 
 function Shell() {
-  const { toast } = useApp();
+  const { toast, can } = useApp();
   const store = useStore();
   const path = usePathname();
+  const casino = path === "/casino", allowed = can("casino.play");
   const openId = /^\/c\/([^/]+)/.exec(path)?.[1] ?? null;
   const c = useChat((s) => (openId ? s.items.find((x) => x.id === openId) : undefined));
   const status = useChat((s) => s.status);
@@ -32,17 +36,20 @@ function Shell() {
   const blob = useBlob();
   const [details, setDetails] = useState(false);
   const home = !openId;
-  usePlace("lake", null, home);
+  usePlace("lake", null, home && !(casino && allowed));
   useKeyboardInset();
   useTitleCount();
 
   useEffect(() => { store.setOpen(openId); return () => store.setOpen(null); }, [store, openId]);
   useEffect(() => { if (!matchMedia("(min-width: 1280px)").matches) setDetails(false); }, [openId]);
 
+  useEffect(() => { if (casino && !allowed) { replace("/"); toast("The casino isn't open to you"); } }, [casino, allowed, toast]);
+  useLiveEvent("casino", ({ trade }) => { if (!casino && trade.status === "open" && trade.from !== store.me) toast("Someone in the casino offers you a trade"); });
+
   // Alt with the arrows walks through the conversations
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
-      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp") || document.querySelector("[aria-modal=true]")) return;
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp") || document.querySelector("[aria-modal=true]") || location.pathname === "/casino") return;
       const all = store.state.items, at = all.findIndex((x) => x.id === openId);
       const to = all[at < 0 ? 0 : at + (e.key === "ArrowDown" ? 1 : -1)];
       e.preventDefault();
@@ -71,6 +78,7 @@ function Shell() {
   // Going from one conversation to another sends a ring through the body.
   const was = useRef(openId);
   useEffect(() => { if (was.current !== openId) blob.pulse(0.35); was.current = openId; }, [blob, openId]);
+  if (casino && allowed) return <Casino />;
   return (
     <div className={cx("fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--keyboard,0px))] justify-center p-3 md:p-[clamp(1.75rem,6.5vmin,4.5rem)]", home ? "md:flex-col-reverse md:items-center md:gap-9" : "md:gap-[clamp(3rem,4.6vw,4.5rem)]")}>
       <motion.div layout={phone ? false : "position"} transition={{ duration: 0.6, ease: flow }} className={cx("min-h-0 shrink-0 max-md:size-full", home ? "md:max-h-[42rem] md:w-[27rem] md:flex-1" : "md:h-full md:w-[17.5rem] lg:w-[20rem]")}>

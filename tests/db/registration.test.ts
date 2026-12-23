@@ -17,7 +17,7 @@ describe('founding owner', () => {
     owner = await db.register('owner', second)
     const access = await db.as(owner, (r) => r.rpc('my_access'))
     expect(access).toMatchObject({ active: true, rank: 100, restrictions: [] })
-    expect(access.permissions).toHaveLength(14)
+    expect(access.permissions).toHaveLength(15)
   })
   it('works once only', async () => {
     await refused(db.q('select private.bootstrap_owner_invitation()'), 'Blob already has an owner')

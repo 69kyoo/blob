@@ -5,7 +5,7 @@ import type {
   Permission, Profile, Report, ReportCategory, Role, Settings, Access,
 } from "./types";
 
-const rpc = <T,>(name: string, args?: Record<string, unknown>) => ask<T>(db().rpc(name, args));
+export const rpc = <T,>(name: string, args?: Record<string, unknown>) => ask<T>(db().rpc(name, args));
 export const PAGE = 40, PHOTOS = 30, HITS = 30;
 
 export const api = {

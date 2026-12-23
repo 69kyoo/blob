@@ -2,7 +2,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Bell, BellOff, CheckCheck, Ellipsis, Pin, PinOff, Search, Settings, Shield, Users, X } from "lucide-react";
+import { Bell, BellOff, CheckCheck, Dices, Ellipsis, Pin, PinOff, Search, Settings, Shield, Users, X } from "lucide-react";
 import { Announcement } from "@/components/announcement";
 import { Avatar, BadgeOf } from "@/components/avatar";
 import { ProfileButton } from "@/components/profile/stage";
@@ -134,6 +134,7 @@ export function ConversationList({ openId, phone }: { openId: string | null; pho
           <ProfileButton id={me.id} name={`${me.display_name}, you`} className="flex min-h-11 min-w-0 items-center gap-3 py-1 pl-2 pr-4 hover:scale-100! hover:bg-press">
             <Avatar of={me} size={32} /><span className="truncate font-medium">{me.display_name}</span>
           </ProfileButton>
+          {can("casino.play") && <a href="/casino" aria-label="Casino" title="Casino" onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button) return; e.preventDefault(); go("/casino"); }} onPointerEnter={() => void import("@/components/casino/casino")} className="grid size-11 shrink-0 place-items-center rounded-full text-soft transition-colors duration-300 hover:bg-press hover:text-ink"><Dices aria-hidden className="size-5" /></a>}
           <Link href="/settings" aria-label="Settings" title="Settings" className="grid size-11 shrink-0 place-items-center rounded-full text-soft transition-colors duration-300 hover:bg-press hover:text-ink"><Settings aria-hidden className="size-5" /></Link>
           {control && <Link href="/control" aria-label="Control room" title="Control room" className="grid size-11 shrink-0 place-items-center rounded-full text-soft transition-colors duration-300 hover:bg-press hover:text-ink"><Shield aria-hidden className="size-5" /></Link>}
         </div>

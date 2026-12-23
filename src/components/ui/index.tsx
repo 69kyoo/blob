@@ -45,7 +45,7 @@ export function Button({ look = "lit", busy, size = "md", className, children, d
       {busy && <span className="absolute inset-0 grid place-items-center"><Dots /></span>}
     </button>
   );
-  return look === "lit" ? <Magnetic pull={0.12} className={className?.includes("w-full") ? "w-full" : undefined}>{button}</Magnetic> : button;
+  return look === "lit" ? <Magnetic pull={0.12} className={className?.match(/\b(w-full|flex-1)\b/)?.[0]}>{button}</Magnetic> : button;
 }
 
 export function IconButton({ label, className, children, active, ...rest }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string; active?: boolean }) {
@@ -180,14 +180,14 @@ function Sheet({ onClose, title, children, wide }: { onClose: () => void; title:
 }
 
 /** Asks before something that can't be undone. `action` names what happens. */
-export function Confirm({ open, onClose, title, body, action, onConfirm }: { open: boolean; onClose: () => void; title: string; body: ReactNode; action: string; onConfirm: () => Promise<void> | void }) {
+export function Confirm({ open, onClose, title, body, action, look = "bad", onConfirm }: { open: boolean; onClose: () => void; title: string; body: ReactNode; action: string; look?: "bad" | "lit"; onConfirm: () => Promise<void> | void }) {
   const [busy, setBusy] = useState(false);
   return (
     <Dialog open={open} onClose={onClose} title={title}>
       <p className="text-soft">{body}</p>
       <div className="mt-6 flex gap-3">
         <Button look="quiet" className="flex-1" onClick={onClose}>Cancel</Button>
-        <Button look="bad" className="flex-1" busy={busy} data-autofocus onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); } }}>{action}</Button>
+        <Button look={look} className="flex-1" busy={busy} data-autofocus onClick={async () => { setBusy(true); try { await onConfirm(); } finally { setBusy(false); } }}>{action}</Button>
       </div>
     </Dialog>
   );

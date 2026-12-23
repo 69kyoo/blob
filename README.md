@@ -12,6 +12,9 @@ How it is put together and why: [docs/DESIGN.md](docs/DESIGN.md).
 - Keep chats at the top, mute them, block people, choose sounds and notifications per device.
 - Dress up a profile, and use everything with a keyboard, a screen reader, reduced motion, in light or dark.
 
+- Fly up to the casino on the island above the valley and play together in 3D: slots, roulette, blackjack, dice against each other.
+  Walk, jump, wave, dress up in the hat shop, and trade coins, hats and trails.
+
 People with the right permissions also get a control room: members, invitations, roles, reports, an announcement for everyone and
 a log nobody can edit.
 
@@ -49,6 +52,16 @@ Any Node host works. Set the three environment variables there. The host must se
 `x-forwarded-for`, as Vercel does; otherwise visitors could fake the address used for sign-in limits.
 Vercel's free Hobby plan is for non-commercial use only.
 
+## The casino
+
+- **Coins are play money.** They can't be bought, sold or cashed out, and nothing in the code can do so. Everyone starts with 1,000; the fountain
+  gives 200 a day, more for every day in a row, up to 500. Before you connect any real money to it, talk to a lawyer: that would make it real gambling.
+- **It is not certified.** Only an accredited testing lab can certify a gambling game. What it does have: results decided in the database and never in the
+  browser, a fingerprint of every seed shown before the bet and a button that works each result out again, published returns, an 18+ question,
+  a daily loss limit (1,000 to begin with; lower counts at once, higher from tomorrow), breaks nobody can undo early, a reminder every 45 minutes, and no autoplay.
+- **What comes back over time:** slots 98.05 % plus the pot, roulette 97.30 %, blackjack about 99.5 % with good play, dice 100 %.
+- **Who may enter:** everyone whose role has `casino.play`. Take it away from a role in the control room to close the casino to it.
+
 ## Checks
 
 ```
@@ -65,6 +78,7 @@ npm run test:live   # real accounts on a real, fresh project; see the top of the
 | 200 Realtime connections at once | About 200 open tabs. Further ones load and send, but don't update live | One connection per tab, whatever the number of conversations |
 | 100 Realtime messages a second | A message in a group of 50 counts about 100 times: one send and one delivery per online member | Group size is capped (50, adjustable to 100). Typing signals go only to people with that conversation open |
 | 2 million Realtime messages a month | Around 65,000 a day, counting every delivery and presence change | As above. Watch it under Usage in the dashboard |
+| The same, in the casino | Everyone's steps go to everyone there, so the cost grows with the square of the crowd | Steps are sent only when they change, and more rarely the more people there are: about every 0.13 s with two people walking, 1 s with ten |
 | 20 presence messages a second | Online dots can lag when many people arrive at once | One shared presence channel; people can opt out |
 | 500 MB database | Roughly a million short messages, indexes included | Deleting a message erases its text. The control room shows how much is used |
 | 1 GB file storage | A few thousand photos, more if they are small | Photos are shrunk to 1600 px and under 1 MB before upload, 40 a day each; profile and group pictures to 320 px, 20 a day each. Deleting your message deletes its photo |
@@ -88,4 +102,9 @@ npm run test:live   # real accounts on a real, fresh project; see the top of the
 - When a moderator removes a message, its photo closes for everyone but the sender and people reviewing a report on it. The file
   itself may stay in storage.
 - After a long disconnect, edits to messages further back than the newest 200 loaded ones show up on reload.
+- In the casino, positions, feelings and the reels others see are reported by the browsers. A member with technical skill could fake where they stand,
+  but never coins, cards or results. There is no free text in there, only gestures.
+- The 18+ question is a question. Nobody's age is verified.
+- Two accounts of the same person can trade with each other, so coins say nothing about skill.
+- Left out on purpose or for now: poker, roulette bets on splits and corners, blackjack insurance.
 - Photos lose their location and other metadata before upload. Other kinds of files can't be sent.

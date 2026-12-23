@@ -51,6 +51,9 @@ describe('who may do what', () => {
   const forEveryMember = ['add_group_members', 'create_group', 'delete_message', 'edit_message', 'leave_group', 'list_conversations', 'mark_read',
     'my_access', 'remove_group_member', 'send_message', 'set_group_role', 'start_direct', 'submit_report', 'update_group',
     'conversation_reads', 'pin_message', 'react', 'search_messages', 'set_block', 'set_conversation_prefs']
+  // open to members whose role has casino.play
+  const forPlayers = ['answer', 'blackjack', 'blackjack_act', 'blackjack_bet', 'blackjack_deal', 'buy', 'duel_close', 'duel_open', 'duel_take', 'enter', 'fountain',
+    'history', 'looks', 'offer', 'proofs', 'reseed', 'roulette', 'roulette_bet', 'set_limit', 'spin', 'take_break', 'things', 'wear'].map((n) => `casino_${n}`)
 
   for (const [name, allowed, args] of matrix) for (const who of ROLES) {
     const ok = allowed.includes(who)
@@ -66,7 +69,12 @@ describe('who may do what', () => {
   })
   it('covers every function members can call', async () => {
     const fns = await db.q(`select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', oid, 'EXECUTE') order by 1`)
-    expect(fns.map((f) => f.proname)).toEqual([...matrix.map((m) => m[0]), ...forEveryMember].sort())
+    expect(fns.map((f) => f.proname)).toEqual([...matrix.map((m) => m[0]), ...forEveryMember, ...forPlayers].sort())
+  })
+  it('every casino function asks for casino.play before anything else', async () => {
+    const fns = await db.q(`select proname, prosrc from pg_proc where pronamespace = 'public'::regnamespace and proname like 'casino\\_%' order by 1`)
+    expect(fns.map((f) => f.proname)).toEqual(forPlayers)
+    expect(fns.filter((f) => !/private\.casino_me\(\)|private\.require\('casino\.play'\)/.test(f.prosrc)).map((f) => f.proname)).toEqual([])
   })
   it.each([
     ['reports', staff], ['moderation_actions', staff], ['invitation_redemptions', admins], ['permissions', admins],
