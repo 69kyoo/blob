@@ -1,6 +1,6 @@
 "use client";
 import {
-  Fragment, createContext, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode,
+  Fragment, createContext, useContext, useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type InputHTMLAttributes, type ReactNode,
   type TextareaHTMLAttributes,
 } from "react";
 import { createPortal } from "react-dom";
@@ -113,6 +113,14 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
         <motion.span layout transition={springy} className="size-6 rounded-full bg-white shadow-[inset_0_-3px_4px_rgb(90_0_150/0.22),0_3px_6px_rgb(40_0_70/0.4)]" />
       </button>
     </div>
+  );
+}
+
+/** A drop of light on a rail. */
+export function Slider({ value, onChange, onDone, label, disabled }: { value: number; onChange: (v: number) => void; onDone?: () => void; label: string; disabled?: boolean }) {
+  return (
+    <input type="range" aria-label={label} min={0} max={100} step={5} value={Math.round(value * 100)} disabled={disabled} aria-valuetext={`${Math.round(value * 100)} %`}
+      onChange={(e) => onChange(Number(e.target.value) / 100)} onPointerUp={onDone} onKeyUp={onDone} className="slider w-full" style={{ "--at": `${value * 100}%` } as CSSProperties} />
   );
 }
 

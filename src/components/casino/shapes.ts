@@ -1,7 +1,7 @@
 // The few shapes everything that moves in the casino is put together from: one buffer, drawn piece by piece.
 type P = [number, number, number];
 const TAU = Math.PI * 2;
-export type ShapeKey = "ball" | "bead" | "box" | "quad" | "disc" | "tube" | "cone" | "ring" | "band" | "cap" | "tophat" | "wizard" | "horn" | "antler" | "crown" | "blade" | "card";
+export type ShapeKey = "ball" | "bead" | "box" | "quad" | "disc" | "tube" | "cone" | "ring" | "band" | "cap" | "tophat" | "wizard" | "horn" | "antler" | "crown" | "blade" | "card" | "chest" | "skull" | "visor" | "arm" | "fist" | "leg" | "foot" | "hood" | "slab" | "shell" | "edge" | "moon" | "rod";
 export type Range = { from: number; count: number };
 
 export function makeShapes() {
@@ -80,6 +80,49 @@ export function makeShapes() {
     const b: P[] = [[-0.5, 0, 0.5], [0.5, 0, 0.5], [0.5, 0, -0.5], [-0.5, 0, -0.5]], t: [number, number][] = [[0, 1], [1, 1], [1, 0], [0, 0]];
     m.pts = [...b.map((p): P => [p[0], 0.004, p[2]]), ...b.map((p): P => [p[0], -0.004, p[2]])]; m.uv = [...t, ...t.map((x): [number, number] => [2 + x[0], x[1]])]; m.tris = [0, 1, 2, 0, 2, 3, 4, 6, 5, 4, 7, 6];
   });
+  // The blocks people are made of. Soft corners of the same size wherever they are; `low` narrows the bottom.
+  function block(m: Mesh, h: P, r: number, low = 1, at: (p: P) => P = (p) => p) {
+    const line = (l: number) => [-l, -(l - r) - 0.414 * r, -(l - r), l - r, l - r + 0.414 * r, l];
+    for (let axis = 0; axis < 3; axis++) for (const sign of [-1, 1]) {
+      const u = (axis + 1) % 3, v = (axis + 2) % 3, base = m.pts.length;
+      for (const a of line(h[u]!)) for (const b of line(h[v]!)) {
+        const q: P = [0, 0, 0]; q[axis] = sign * h[axis]!; q[u] = a; q[v] = b;
+        const c = q.map((x, i) => Math.min(h[i]! - r, Math.max(r - h[i]!, x))), n = q.map((x, i) => x - c[i]!), l = Math.hypot(...n) || 1, p = c.map((x, i) => x + (n[i]! / l) * r);
+        const k = low + (1 - low) * (p[1]! / h[1] / 2 + 0.5); m.pts.push(at([p[0]! * k, p[1]!, p[2]! * (0.4 * k + 0.6)])); m.uv.push([a / h[u]! / 2 + 0.5, b / h[v]! / 2 + 0.5]);
+      }
+      for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) { const a = base + i * 6 + j, b = a + 6; if (sign > 0) m.tris.push(a, b, a + 1, b, b + 1, a + 1); else m.tris.push(a, a + 1, b, b, a + 1, b + 1); }
+    }
+  }
+  const up = (y: number) => (p: P): P => [p[0], p[1] + y, p[2]];
+  put("chest", (m) => block(m, [0.235, 0.245, 0.135], 0.05, 0.8, up(0.235)));
+  put("skull", (m) => block(m, [0.175, 0.18, 0.17], 0.068, 0.95, up(0.18)));
+  put("visor", (m) => block(m, [0.152, 0.092, 0.06], 0.045, 1, ([x, y, z]) => [x, y, z - x * x * 1.1]));
+  put("arm", (m) => block(m, [0.082, 0.15, 0.088], 0.032, 0.92, up(-0.118)));
+  put("fist", (m) => block(m, [0.075, 0.075, 0.082], 0.034));
+  put("leg", (m) => block(m, [0.102, 0.19, 0.108], 0.036, 0.9, up(-0.15)));
+  put("foot", (m) => block(m, [0.1, 0.062, 0.165], 0.04, 1, ([x, y, z]) => [x * (z > 0 ? 1.06 : 0.94), y * (z > 0.02 ? 0.92 : 1), z]));
+  put("hood", (m) => block(m, [0.19, 0.075, 0.115], 0.05, 1.12));
+  put("slab", (m) => block(m, [0.5, 0.5, 0.5], 0.09));
+  put("rod", (m) => lathe(m, [[0, 0], [0.9, 0], [1, 0.012], [1, 0.988], [0.9, 1], [0, 1]], 12));
+  // A blade with a slight bend and a slanted tip. It runs along minus y with its edge to the front.
+  put("edge", (m) => {
+    const n = 14, rows: P[][] = [];
+    for (let i = 0; i <= n; i++) { const u = i / n, bend = u * u * 0.09, w = 0.036 * (u > 0.9 ? 1 - (u - 0.9) * 8 : 1), y = -u; rows.push([[0, y, w - bend + 0.012], [0.011, y, 0.004 - bend], [0.008, y, -w - bend], [-0.008, y, -w - bend], [-0.011, y, 0.004 - bend]]); }
+    rows.push([0, 1, 2, 3, 4].map((): P => [0, -1.045, -0.135]));
+    rows.forEach((r) => r.forEach((p, i) => { m.pts.push(p); m.uv.push([i / 4, -p[1]]); }));
+    for (let i = 0; i < rows.length - 1; i++) for (let j = 0; j < 5; j++) { const a = i * 5 + j, b = i * 5 + ((j + 1) % 5), c = a + 5, d = b + 5; m.tris.push(a, c, b, b, c, d); }
+  });
+  // The sickle of the scythe: a crescent that bows forwards and down.
+  put("moon", (m) => {
+    const n = 18;
+    for (let i = 0; i <= n; i++) {
+      const u = i / n, a = u * 1.75 - 0.35, w = Math.sin(Math.PI * Math.min(1, 0.16 + u * 0.84)) * 0.1 + 0.002, y = Math.cos(a) * 0.62 - 0.62, z = Math.sin(a) * 0.62;
+      for (const [k, x] of [[w * 0.45, 0], [0, 0.017], [-w, 0], [0, -0.017]] as const) { m.pts.push([x * (1 - u * 0.7), y + Math.cos(a) * k, z + Math.sin(a) * k]); m.uv.push([k > 0 ? 1 : k < 0 ? 0 : 0.5, u]); }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < 4; j++) { const a = i * 4 + j, b = i * 4 + ((j + 1) % 4), c = a + 4, d = b + 4; m.tris.push(a, c, b, b, c, d); }
+  });
+  // What is left of limbs that move too fast to see.
+  put("shell", (m) => lathe(m, [[0.62, 0], [0.7, 0.1], [0.66, 0.3], [0.5, 0.55], [0.42, 0.75], [0.56, 0.95], [0.66, 1.05]], 40));
   return { data: new Float32Array(data), index: new Uint16Array(index), ranges };
 }
 

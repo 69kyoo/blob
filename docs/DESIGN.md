@@ -50,8 +50,25 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
   the bet and the seed after it. `lib/casino/fair.ts` repeats the same steps in the browser, and a test compares the two. Members mix their own words into their slot seed.
 - **Shared tables run on the clock, without a server process.** A roulette round is `floor(time / 30 s)`. Whoever asks first after a phase ends settles it,
   under a lock, so it is settled once. A round nobody watches costs nothing.
+- **The comet** is one flight for everyone, also on the clock: 8 seconds to get on, then its height is `e ^ (0.16 × seconds)` until a burst fixed before anyone boards.
+  The server's clock decides when a jump counts. A height chosen beforehand pays as soon as it is passed, whoever asks.
+- **The crystal cave** draws all its bombs before the first tile. An open cave stays in the database, so a reload doesn't lose it, and the seed can't be renewed while one is open.
+- **The prize** is counted in the database: 5 minutes since the last one, 20 coins and 5 more each time that day. The button only shows the time.
+- **Sound** is one palette made in the browser (`components/casino/sound.ts`), in lanes with room for a few voices each. A new sound replaces an old one in its
+  lane, a great win makes the others step back, and `tests/casino/sound.test.ts` checks this and the volume.
+- **Great wins** shake the whole world, not only the casino: `world.boom` sends a shock wave through the valley and the sky. A loss, or less than the bet back, is never celebrated.
+- **The lens** (`components/world/lens.ts`) is one last pass over the finished picture: colour grading, warps, motion blur and tilt. It is skipped while the valley is
+  quiet, so the chat pays nothing for it. `components/casino/mood.ts` holds the light of every game. A win warms the picture; a loss only cools it, and a test keeps it so.
+- **Shakes** are a tremble that grows with the square of the hit, plus a push that springs back. The controls never shake, so they stay readable. "Wild camera" off, or
+  reduced motion, leaves the colours and removes warps, blur and shakes.
 - **The purse on screen waits** for the reels, the ball and the cards. The newest balance is kept as it arrives and shown when the animation ends.
 - **Movement** goes from browser to browser over one private channel and is cosmetic. Tables and results are broadcast by the database, on a channel browsers can't write to.
+- **The figures** are drawn from a skeleton in code (`figure.ts` poses and clips, `body.ts` movement and drawing). A run is two held poses; for a moment between them the limbs
+  are gone and torn streaks stand in their place.
+- **Play fights** (`arms.ts` rules, `fight.ts`, `fight-shaders.ts`) also go from browser to browser. The one who strikes says so; the one who is struck decides what it did to them and
+  reports their own life. Messages are checked and limited in rate. They never touch the database or any coins.
+- **The theme** (`music.ts`) is written as notes and played by oscillators: no file, no licence. It builds during the flight and drops at the landing.
+- **The game look** (`app/game.css`) hangs on `<html data-game>`, set only on the floor: cut violet plates, gold for what you do, pink for the fight, ice for power. The chat keeps its own look.
 - A trade sets aside what is offered at once. Accepting swaps both sides in one transaction. Coins can go one way only in a trade: trading coins for coins makes no sense.
 
 ## Visual language

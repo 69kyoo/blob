@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { draw } from '../../src/lib/casino/fair'
-import { canSplit, handValue, linePays, LINES, symbolAt, WHEEL, winningLines } from '../../src/lib/casino/rules'
+import { crashOf, draw } from '../../src/lib/casino/fair'
+import { BOMBS, canSplit, cavePays, CUP_RETURNS, cupPays, FIELD_PAYS, FIELDS, handValue, linePays, LINES, PICKS, symbolAt, WHEEL, winningLines } from '../../src/lib/casino/rules'
 
 // This is the browser's copy of the database's arithmetic; tests/db/casino-games.test.ts proves the two agree.
 // Seeds are fixed, so the statistics below never flicker. The bounds are the 99.99 % points of chi-square.
@@ -48,5 +48,29 @@ describe('rules', () => {
     expect(handValue([0, 5, 9])).toEqual({ value: 17, soft: false })
     expect(canSplit([9, 12])).toBe(true)
     expect(canSplit([8, 9])).toBe(false)
+  })
+})
+
+describe('the newer games return what they say', () => {
+  const choose = (n: number, k: number) => { let v = 1; for (let i = 1; i <= k; i++) v = (v * (n - k + i)) / i; return Math.round(v) }
+  it.each([0, 1, 2])('star drop, risk %i', (risk) => {
+    let sum = 0
+    for (let cup = 0; cup <= 12; cup++) sum += choose(12, cup) * cupPays(risk, cup)
+    expect((sum / 4096).toFixed(1)).toBe(CUP_RETURNS[risk])
+  })
+  it('the wheel: 97.96 % on every symbol', () => {
+    expect(FIELDS).toHaveLength(49)
+    for (const s of PICKS) expect(([...FIELDS].filter((f) => Number(f) === s).length * FIELD_PAYS[s]!) / 49).toBeCloseTo(0.9796, 4)
+  })
+  it('the cave: 98 % wherever one stops', () => {
+    for (const b of BOMBS) for (let k = 1; k <= 25 - b && cavePays(b, k)! <= 100000; k++) {
+      const back = (cavePays(b, k)! * choose(25 - b, k)) / choose(25, k)
+      expect(back).toBeLessThanOrEqual(98); expect(back).toBeGreaterThan(97)
+    }
+  })
+  it('the comet: 98 % whenever one leaves', async () => {
+    const n = 30_000, seen: number[] = []
+    for (let i = 0; i < n; i++) seen.push(await crashOf(seed(5), i))
+    for (const x of [101, 200, 500, 2000]) { const q = 98 / x; expect(Math.abs(seen.filter((c) => c >= x).length / n - q)).toBeLessThan(4 * Math.sqrt((q * (1 - q)) / n)) }
   })
 })

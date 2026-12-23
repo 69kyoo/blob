@@ -24,6 +24,8 @@ export const world = {
   /** False where there is no world to play in. */
   get there() { return !failed; },
   meteor(n?: number) { engine?.meteor(n); },
+  /** A blast of light that rolls over the whole valley. */
+  boom(at: [number, number, number], power: number) { engine?.boom(at, power); },
 };
 /** The camera flies here while the calling component is mounted. */
 export function usePlace(place: Stop, sky: Sky | null = null, on = true) {

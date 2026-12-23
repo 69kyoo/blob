@@ -1,6 +1,6 @@
 import { rpc } from "../api";
 import { BlobError } from "../errors";
-import type { Bets, Duel, Entry, Floor, Item, Look, Proofs, Purse, RouletteRound, Spin, Table, Trade } from "./types";
+import type { Bets, Cave, Drop, Duel, Entry, Floor, Item, Look, Proofs, Purse, Rocket, RouletteRound, Spin, Table, Trade, Turn } from "./types";
 
 /** Two games that settle at the same moment can trip over each other; the one that lost out simply asks again. */
 async function ask<T>(name: string, args?: Record<string, unknown>): Promise<T> {
@@ -10,6 +10,8 @@ async function ask<T>(name: string, args?: Record<string, unknown>): Promise<T> 
     return rpc<T>(name, args);
   }
 }
+type Aboard = { rocket: Rocket; now: number; purse: Purse };
+type InCave = { game: Cave; purse: Purse };
 type AtTable = { table: Table | null; now: number; purse: Purse };
 export const casino = {
   enter: (adult = false) => ask<Floor | { status: "age" }>("casino_enter", { p_adult: adult }),
@@ -29,6 +31,15 @@ export const casino = {
   looks: (users: string[]) => ask<Look[]>("casino_looks", { p_users: users }),
   things: (user: string) => ask<Item[]>("casino_things", { p_user: user }),
   fountain: () => ask<{ got: number; purse: Purse }>("casino_fountain"),
+  gift: () => ask<{ got: number; purse: Purse }>("casino_gift"),
+  plinko: (bet: number, risk: number) => ask<Drop>("casino_plinko", { p_bet: bet, p_risk: risk }),
+  wheel: (bet: number, pick: number) => ask<Turn>("casino_wheel", { p_bet: bet, p_pick: pick }),
+  cave: (bet: number, bombs: number) => ask<InCave>("casino_mines_start", { p_bet: bet, p_bombs: bombs }),
+  dig: (id: number, tile: number) => ask<InCave>("casino_mines_open", { p_id: id, p_tile: tile }),
+  leaveCave: (id: number) => ask<InCave>("casino_mines_take", { p_id: id }),
+  rocket: () => ask<Aboard>("casino_rocket"),
+  board: (round: number, bet: number, auto: number) => ask<Aboard>("casino_rocket_bet", { p_round: round, p_bet: bet, p_auto: auto }),
+  jump: (round: number) => ask<Aboard>("casino_rocket_out", { p_round: round }),
   limit: (n: number) => ask<Purse>("casino_set_limit", { p_limit: n }),
   rest: (hours: number) => ask<Purse>("casino_take_break", { p_hours: hours }),
   offer: (to: string, give: { coins: number; items: number[] }, want: { coins: number; items: number[] }) =>

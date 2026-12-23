@@ -36,4 +36,28 @@ export function handValue(cards: readonly number[]) {
 export const canSplit = (cards: readonly number[]) => cards.length === 2 && Math.min(cards[0]! % 13, 9) === Math.min(cards[1]! % 13, 9);
 
 /** What comes back, in the long run, out of every hundred coins. Worked out in the tests, shown in the casino. */
-export const RETURNS = { slots: "98.05", roulette: "97.30", blackjack: "99.5", duel: "100" } as const;
+export const RETURNS = { slots: "98.05", roulette: "97.30", blackjack: "99.5", duel: "100", wheel: "97.96", mines: "98", rocket: "98" } as const;
+
+export const PLAY_BETS = [10, 25, 50, 100, 250, 500] as const;
+/** Star drop: what the thirteen cups pay, in hundredths of the stake. */
+export const CUPS = [[1000, 300, 200, 160, 100, 100, 40], [3200, 1000, 400, 200, 120, 60, 20], [20000, 2400, 800, 200, 60, 20, 20]] as const;
+export const RISKS = ["Gentle", "Lively", "Wild"] as const;
+export const CUP_RETURNS = ["97.7", "98.5", "97.8"] as const;
+export const cupPays = (risk: number, cup: number) => CUPS[risk]![Math.min(cup, 12 - cup)]!;
+
+/** Lucky wheel, clockwise: 6 leaf, 1 moon, 2 star, 3 crystal, 0 blob, 9 nothing. */
+export const FIELDS = "6162616361696162616261636160616961626162616362691";
+export const FIELD_PAYS: Record<number, number> = { 6: 2, 1: 4, 2: 8, 3: 16, 0: 48 };
+export const PICKS = [6, 1, 2, 3, 0] as const;
+export const fieldAt = (i: number) => Number(FIELDS[i]);
+
+/** Crystal cave: what so many crystals are worth, in hundredths, or null when there are not that many. */
+export function cavePays(bombs: number, found: number) {
+  const choose = (n: number, k: number) => { let v = 1; for (let i = 1; i <= k; i++) v = (v * (n - k + i)) / i; return Math.round(v); };
+  return found === 0 ? 100 : found > 25 - bombs ? null : Math.min(2e9, Math.floor((98 * choose(25, found)) / choose(25 - bombs, found)));
+}
+export const BOMBS = [2, 4, 7, 12] as const;
+
+/** Comet: how high it is after so many milliseconds, in hundredths. */
+export const heightAt = (ms: number) => Math.min(10000, Math.max(100, Math.floor(100 * Math.exp((0.16 * ms) / 1000))));
+export const times = (hundredths: number) => `${(hundredths / 100).toFixed(hundredths < 1000 ? 2 : hundredths % 100 ? 1 : 0)}×`;

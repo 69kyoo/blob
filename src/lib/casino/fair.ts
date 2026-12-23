@@ -26,6 +26,17 @@ export async function shoe(seed: string, round: number) {
   d.forEach((by, i) => { const x = cards[i]!; cards[i] = cards[i + by]!; cards[i + by] = x; });
   return cards;
 }
+const own = (game: string, client: string, nonce: number) => `${game}:${client}:${nonce}`;
+/** Left or right at each of twelve pegs. */
+export const starWay = (seed: string, client: string, nonce: number) => draw(seed, own("plinko", client, nonce), Array<number>(12).fill(2));
+export const wheelField = async (seed: string, client: string, nonce: number) => (await draw(seed, own("wheel", client, nonce), [49]))[0]!;
+export async function bombs(seed: string, client: string, nonce: number, n: number) {
+  const t = Array.from({ length: 25 }, (_, i) => i), d = await draw(seed, own("mines", client, nonce), Array.from({ length: n }, (_, i) => 25 - i));
+  d.forEach((by, i) => { const x = t[i]!; t[i] = t[i + by]!; t[i + by] = x; });
+  return t.slice(0, n);
+}
+/** Where the comet bursts, in hundredths of the stake. */
+export const crashOf = async (seed: string, round: number) => Math.min(10000, Math.max(100, Math.floor(98_000_000 / (1_000_000 - (await draw(seed, `rocket:${round}`, [1_000_000]))[0]!))));
 /** Two dice for each; equal sums roll again. */
 export async function duelRolls(seed: string, id: number) {
   const r = await draw(seed, `duel:${id}`, Array<number>(80).fill(6));

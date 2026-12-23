@@ -6,8 +6,8 @@ import { ProfileButton } from "@/components/profile/stage";
 import { Button, Confirm, cx, Dialog, Dots, Field, IconButton, Segmented } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { casino } from "@/lib/casino/api";
-import { duelRolls, hashOf, rouletteNumber, shoe, spinStops } from "@/lib/casino/fair";
-import { RETURNS } from "@/lib/casino/rules";
+import { bombs, crashOf, duelRolls, hashOf, rouletteNumber, shoe, spinStops, starWay, wheelField } from "@/lib/casino/fair";
+import { CUP_RETURNS, RETURNS, times } from "@/lib/casino/rules";
 import type { Entry, Item, Proofs, Trade } from "@/lib/casino/types";
 import { explain } from "@/lib/errors";
 import { usePeople, usePeopleSearch } from "@/lib/people";
@@ -40,7 +40,7 @@ function useLoad<T>(ask: () => Promise<T>) {
 const Loading = ({ error, again }: { error?: string; again: () => void }) => error ? <div className="grid justify-items-center gap-3 py-6"><Note>{error}</Note><Button size="sm" look="quiet" className="w-auto!" onClick={again}>Try again</Button></div> : <p className="py-8 text-center text-accent"><Dots label="Loading" /></p>;
 
 // ───────── coins
-const WHY: Record<string, string> = { welcome: "Welcome gift", fountain: "Fountain", slots: "Slots", roulette: "Roulette", blackjack: "Blackjack", duel: "Dice", shop: "Shop", trade: "Trade" };
+const WHY: Record<string, string> = { welcome: "Welcome gift", fountain: "Fountain", slots: "Slots", roulette: "Roulette", blackjack: "Blackjack", duel: "Dice", shop: "Shop", trade: "Trade", gift: "Prize", plinko: "Star drop", wheel: "Lucky wheel", mines: "Crystal cave", rocket: "Comet" };
 function History() {
   const coins = useFloor((s) => s.coins), { value: list, error, again, set } = useLoad<Entry[]>(() => casino.history()), [busy, setBusy] = useState(false), [end, setEnd] = useState(false), { fail } = useApp();
   const older = async () => { setBusy(true); try { const more = await casino.history(list!.at(-1)!.id); if (more.length < 40) setEnd(true); set({ value: [...list!, ...more] }); } catch (e) { fail(e); } setBusy(false); };
@@ -141,24 +141,32 @@ function Limits() {
 // ───────── fairness
 type Row = { key: string; what: string; won: number; bet: number; check: (() => Promise<boolean>) | null };
 const same = (a: readonly number[], b: readonly number[]) => a.length === b.length && a.every((x, i) => x === b[i]);
-const rows = (p: Proofs, me: string): Record<"slots" | "roulette" | "blackjack" | "duels", Row[]> => ({
+const KINDS = { slots: "Slots", roulette: "Roulette", blackjack: "Blackjack", duels: "Dice", plinko: "Star drop", wheel: "Lucky wheel", mines: "Crystal cave", rocket: "Comet" } as const;
+type Kind = keyof typeof KINDS;
+const SEEDED: Kind[] = ["slots", "plinko", "wheel", "mines"];
+const played = (p: Proofs, game: "plinko" | "wheel" | "mines"): Row[] => p.plays.filter((x) => x.game === game).map((x) => ({ key: `p${x.id}`, what: `Game ${x.nonce}`, won: x.won, bet: x.bet, check: x.seed ? async () => (await hashOf(x.seed!)) === x.hash && (game === "plinko" ? same(await starWay(x.seed!, x.client, x.nonce), x.result) : game === "wheel" ? (await wheelField(x.seed!, x.client, x.nonce)) === x.result[0] : await cave(x)) : null }));
+/** Every tile that was opened has to agree with where the bombs lay: no bomb until the last one, and one there only if the game was lost. */
+const cave = async (x: Proofs["plays"][number]) => { const b = await bombs(x.seed!, x.client, x.nonce, x.pick); return x.result.every((t, i) => b.includes(t) === (x.won === 0 && i === x.result.length - 1)); };
+const rows = (p: Proofs, me: string): Record<Kind, Row[]> => ({
+  plinko: played(p, "plinko"), wheel: played(p, "wheel"), mines: played(p, "mines"),
+  rocket: p.rockets.map((r) => ({ key: `c${r.round}`, what: `Burst at ${times(r.crash)}`, won: r.won, bet: r.bet, check: async () => (await hashOf(r.seed)) === r.hash && (await crashOf(r.seed, r.round)) === r.crash })),
   slots: p.slots.map((s) => ({ key: `s${s.id}`, what: `Spin ${s.nonce}`, won: s.won, bet: s.bet, check: s.seed ? async () => (await hashOf(s.seed!)) === s.hash && same(await spinStops(s.seed!, s.client, s.nonce), s.stops) : null })),
   roulette: p.roulette.map((r) => ({ key: `r${r.round}`, what: `Number ${r.number}`, won: r.won, bet: r.total, check: async () => (await hashOf(r.seed)) === r.hash && (await rouletteNumber(r.seed, r.round)) === r.number })),
   blackjack: p.blackjack.map((b) => ({ key: `b${b.round}`, what: `Round ${b.round}`, won: b.won, bet: b.bet, check: async () => (await hashOf(b.seed)) === b.hash && same((await shoe(b.seed, b.round)).slice(0, b.first.length), b.first) })),
   duels: p.duels.map((d) => ({ key: `d${d.id}`, what: `Dice ${d.rolls!.slice(-4, -2).join("+")} : ${d.rolls!.slice(-2).join("+")}`, won: d.winner === me ? d.stake * 2 : 0, bet: d.stake, check: async () => (await hashOf(d.seed!)) === d.hash && same(await duelRolls(d.seed!, d.id), d.rolls!) })),
 });
 function Fairness() {
-  const g = useGame(), { fail, toast } = useApp(), fair = useFloor((s) => s.fair), { value: proofs, error, again } = useLoad<Proofs>(casino.proofs), [kind, setKind] = useState<"slots" | "roulette" | "blackjack" | "duels">("slots"), [seen, setSeen] = useState<Record<string, boolean>>({}), [words, setWords] = useState(""), [busy, setBusy] = useState(false);
+  const g = useGame(), { fail, toast } = useApp(), fair = useFloor((s) => s.fair), { value: proofs, error, again } = useLoad<Proofs>(casino.proofs), [kind, setKind] = useState<Kind>("slots"), [seen, setSeen] = useState<Record<string, boolean>>({}), [words, setWords] = useState(""), [busy, setBusy] = useState(false);
   const list = proofs ? rows(proofs, g.me.id)[kind] : [];
   const reseed = async () => { setBusy(true); try { const r = await casino.reseed(words || Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, "0")).join("")); g.fairly(r.now); setWords(""); setSeen({}); again(); toast("Old seed shown, a new one is in use"); } catch (e) { fail(e); } setBusy(false); };
   const line = (label: string, value: ReactNode) => <div className="grid gap-0.5"><dt className="text-sm text-soft">{label}</dt><dd className="select-all break-all text-sm tabular-nums">{value}</dd></div>;
   return (
     <div className="grid gap-6">
       <p className="text-soft">Every result comes from a secret number, a seed, that exists before you bet. You see its fingerprint first and the seed itself afterwards. Nobody can swap it without the fingerprint changing, and your browser can work the result out again from it.</p>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">{([["Slots", RETURNS.slots], ["Roulette", RETURNS.roulette], ["Blackjack", RETURNS.blackjack], ["Dice", RETURNS.duel]] as const).map(([k, v]) => <div key={k}><dt className="text-sm text-soft">{k}</dt><dd className="tabular-nums">{v} %</dd></div>)}</dl>
-      <p className="-mt-4 text-sm text-soft">What comes back over a very long time. Blackjack assumes good play, and the slots' pot comes on top. This is a game among members: no testing lab has certified it.</p>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-1 sm:grid-cols-4">{([["Slots", RETURNS.slots], ["Roulette", RETURNS.roulette], ["Blackjack", RETURNS.blackjack], ["Dice", RETURNS.duel], ["Star drop", `${CUP_RETURNS[0]} to ${CUP_RETURNS[1]}`], ["Lucky wheel", RETURNS.wheel], ["Crystal cave", RETURNS.mines], ["Comet", RETURNS.rocket]] as const).map(([k, v]) => <div key={k}><dt className="text-sm text-soft">{k}</dt><dd className="tabular-nums">{v} %</dd></div>)}</dl>
+      <p className="-mt-4 text-sm text-soft">What comes back over a very long time. Blackjack assumes good play, and the slots' pot comes on top. The star drop gives {CUP_RETURNS[0]} % on gentle, {CUP_RETURNS[1]} % on lively and {CUP_RETURNS[2]} % on wild. Parts of a coin are rounded down. This is a game among members: no testing lab has certified it.</p>
       <section className="grid gap-3">
-        <Segmented label="Game" value={kind} onChange={setKind} options={[{ value: "slots", label: "Slots" }, { value: "roulette", label: "Roulette" }, { value: "blackjack", label: "Blackjack" }, { value: "duels", label: "Dice" }]} />
+        <div role="radiogroup" aria-label="Game" className="flex flex-wrap gap-1.5">{(Object.keys(KINDS) as Kind[]).map((k) => <button key={k} type="button" role="radio" aria-checked={kind === k} onClick={() => setKind(k)} className={cx("min-h-10 rounded-full px-4 text-sm", kind === k ? "lit glow" : "bg-press text-soft hover:text-ink")}>{KINDS[k]}</button>)}</div>
         {!proofs ? <Loading error={error} again={again} /> : !list.length ? <Note className="py-3">You haven't played this yet.</Note> : (
           <>
             <ul className="max-h-60 overflow-y-auto overscroll-contain">{list.map((r) => <li key={r.key} className="flex min-h-11 items-center justify-between gap-3 border-b border-line last:border-0"><span>{r.what}<span className="text-sm text-soft"> {n(r.bet)} in, {n(r.won)} out</span></span>{!r.check ? <span className="text-sm text-soft">Seed still in use</span> : r.key in seen ? <span className={cx("flex items-center gap-1.5 text-sm", seen[r.key] ? "text-good" : "text-bad")}>{seen[r.key] ? <Check aria-hidden className="size-4" /> : <X aria-hidden className="size-4" />}{seen[r.key] ? "It matches" : "Doesn't match"}</span> : null}</li>)}</ul>
@@ -166,9 +174,9 @@ function Fairness() {
           </>
         )}
       </section>
-      {fair && kind === "slots" && (
-        <section className="grid gap-3"><h3 className="font-medium">Your slot seed</h3>
-          <dl className="grid gap-2">{line("Fingerprint (SHA-256)", fair.hash)}{line("Your words in it", fair.client)}{line("Spins so far", fair.nonce)}</dl>
+      {fair && SEEDED.includes(kind) && (
+        <section className="grid gap-3"><h3 className="font-medium">Your seed for slots, star drop, wheel and cave</h3>
+          <dl className="grid gap-2">{line("Fingerprint (SHA-256)", fair.hash)}{line("Your words in it", fair.client)}{line("Games so far", fair.nonce)}</dl>
           <div className="flex items-end gap-3"><div className="flex-1"><Field label="Words for the next seed" placeholder="Random" value={words} maxLength={64} onChange={(e) => setWords(e.target.value.replace(/[^A-Za-z0-9_-]/g, ""))} /></div><Button className="w-auto!" look="quiet" busy={busy} onClick={() => void reseed()}>Show and renew</Button></div>
         </section>
       )}

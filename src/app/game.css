@@ -1,0 +1,58 @@
+/* The casino dresses the interface as a game: cut plates in deep violet, gold for what you do, hot pink for the fight, ice for power.
+   <html data-game> is there only while someone is on the floor, so the chat keeps its own round, soft look. */
+:root[data-game], :root[data-game][data-theme] {
+  color-scheme: dark;
+  --plate: #1d0f38; --plate-up: #2f1a59; --cut: #120726; --rim: #7a55d6; --gold: #ffc53d; --hot: #ff3b7f; --ice: #7ff0ff;
+  --veil: rgb(8 2 24 / 0.55); --raised: #1d0f38; --press: rgb(190 150 255 / 0.17); --line: rgb(180 140 255 / 0.28);
+  --ink: #fff6ff; --soft: #cbb9ec; --faint: #ac98d3; --accent: #ffd061; --fill: #ffb21f; --fill-to: #ffe07a; --on-fill: #3d1c00;
+  --bad: #ff86a6; --good: #7dffc0; --shade: 6 0 22; --glow: 255 186 50; --gleam: 210 180 255 / 0.4; --lip: #0c0420; --edge: #a85a00; --dent: 0 0 0 / 0.6;
+}
+[data-game] .title, [data-game] .wide, [data-game] .count { font-family: var(--font-game), var(--font-flex), sans-serif; font-weight: 400; font-stretch: normal; letter-spacing: 0; line-height: 1.12; font-variation-settings: normal; }
+[data-game] body { font-variation-settings: "ROND" 0; }
+[data-game] [role="dialog"] h2 { font-family: var(--font-game), sans-serif; font-weight: 400; font-size: 1.45rem; }
+
+/* Cut corners where the browser can, small round ones where it can't. */
+[data-game] :is(button, .plate, .gel, .lifted, .well, .slot, .place, .entry, kbd, select, input:not([type="range"]), .thumb):not([role="switch"], .border-dashed) { border-radius: 0.7rem; corner-shape: bevel; }
+[data-game] :is(.gel, .plate) { border-radius: 1.5rem; }
+[data-game] .gel { box-shadow: inset 0 0 0 2px var(--rim), inset 0 40px 60px -30px rgb(150 90 255 / 0.4), 0 40px 90px rgb(4 0 16 / 0.8); }
+[data-game] .lifted { background: var(--plate); box-shadow: inset 0 0 0 1.5px var(--rim), 0 20px 50px rgb(4 0 16 / 0.7); }
+[data-game] .plate { background: linear-gradient(170deg, rgb(58 32 110 / 0.95), rgb(24 11 48 / 0.95) 60%); box-shadow: inset 0 0 0 1.5px var(--rim), inset 0 2px 0 rgb(220 190 255 / 0.35), 0 22px 50px -10px rgb(4 0 16 / 0.75); }
+[data-game] .key { background-color: var(--plate-up); box-shadow: inset 0 0 0 1.5px rgb(170 130 255 / 0.5), 0 4px 0 var(--lip); &:hover { background-color: #41267a; } &:active { box-shadow: inset 0 0 0 1.5px rgb(170 130 255 / 0.5), 0 1px 0 var(--lip); } }
+[data-game] .key-lit, [data-game] .glow { box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.65), 0 4px 0 var(--edge), 0 12px 26px -8px rgb(255 170 30 / 0.6); }
+[data-game] .key-lit { font-weight: 700; &:hover { filter: brightness(1.08); } &:active { box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), 0 1px 0 var(--edge); } }
+[data-game] .go { border-radius: 1.1rem; font-family: var(--font-game), sans-serif; font-weight: 400; font-size: 1.5rem; }
+[data-game] .go:not(.go-hot) { box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.75), inset 0 -6px 0 rgb(190 90 0 / 0.45), 0 8px 0 var(--edge), 0 24px 44px -12px rgb(255 170 30 / 0.7); &:active, &.go-down { box-shadow: inset 0 3px 8px rgb(110 40 0 / 0.5), 0 1px 0 var(--edge); } }
+[data-game] .go.go-hot { --fill: #ff3b7f; --fill-to: #ff8fb5; --edge: #9c0b42; color: #fff; }
+[data-game] .slider { --accent: var(--gold); }
+
+.title { font-weight: 700; }
+.hint { display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 0.4rem; background: #fff6ff; color: #2a1150; font: inherit; font-size: 0.85rem; font-weight: 800; line-height: 1; box-shadow: 0 3px 0 #a98fd8; }
+.slot { position: relative; display: grid; place-items: center; color: #e9dcff; background: linear-gradient(160deg, #452a80, #1b0d36); box-shadow: inset 0 0 0 2px var(--rim), 0 4px 0 var(--lip); transition: translate 0.12s, filter 0.2s;
+  &:hover { filter: brightness(1.2); } &:active { translate: 0 3px; }
+  &.slot-on { color: #3d1c00; --cut: #ffc53d; background: linear-gradient(160deg, #ffe58c, #ffb21f); box-shadow: inset 0 2px 0 #fff, 0 4px 0 var(--edge), 0 0 34px rgb(255 180 40 / 0.55); } }
+.bar { position: relative; overflow: hidden; background: rgb(8 2 24 / 0.8); box-shadow: 0 0 0 2px rgb(8 2 24 / 0.8); transform: skewX(-22deg);
+  > i { position: absolute; inset: 0; transform-origin: 0 0; }
+  &::after { content: ""; position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 2px), rgb(8 2 24 / 0.6) calc(10% - 2px) 10%); } }
+.bar-life { background: linear-gradient(#ff9dbd, var(--hot) 55%, #c81357); transition: transform 0.12s; } .bar-ghost { background: #fff; transition: transform 0.7s 0.25s ease-in; }
+.bar-power { background: linear-gradient(#e6fdff, var(--ice) 60%, #23a9d8); transition: transform 0.25s; } .bar-gold { background: linear-gradient(#ffe99d, var(--gold)); transition: transform 0.35s var(--ease-flow); }
+.bar-full { box-shadow: 0 0 0 2px #fff, 0 0 22px var(--ice); animation: full 0.7s ease-in-out infinite alternate; } @keyframes full { to { filter: brightness(1.5); } }
+.fighter { filter: drop-shadow(0 3px 10px rgb(6 0 22 / 0.65)); } .fighter-low .bar-life { animation: full 0.35s infinite alternate; }
+.count { color: #fff; text-shadow: 4px 4px 0 var(--hot), 0 8px 30px rgb(20 0 50 / 0.8); }
+.thumb { display: grid; place-items: center; color: #fff6ff; background: linear-gradient(160deg, rgb(88 54 160 / 0.92), rgb(27 13 54 / 0.92)); box-shadow: inset 0 0 0 2px var(--rim), 0 5px 0 var(--lip); touch-action: none; &:active { scale: 0.9; }
+  &.thumb-hot { border-radius: 1.3rem; --cut: #c81357; background: linear-gradient(160deg, #ff86ad, #e01a5f); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.6), 0 6px 0 #8a0b3b; } &.thumb-full { color: #053847; background: linear-gradient(160deg, #fff, var(--ice)); box-shadow: 0 5px 0 #1488ad, 0 0 34px var(--ice); animation: full 0.6s infinite alternate; } }
+
+/* The menu comes in as one slanted sheet; the player stands beside it. */
+.slash { position: absolute; inset: 0 -12vw 0 auto; width: calc(60rem + 12vw); background: linear-gradient(100deg, #37206c, #190b34 46%); clip-path: polygon(8rem 0, 100% 0, 100% 100%, 0 100%); }
+.slash::before { content: ""; position: absolute; inset: 0; background: var(--gold); clip-path: polygon(8rem 0, calc(8rem + 7px) 0, 7px 100%, 0 100%); }
+.slash::after { content: ""; position: absolute; inset: 0; background: var(--hot); clip-path: polygon(calc(8rem + 15px) 0, calc(8rem + 18px) 0, 18px 100%, 15px 100%); }
+.slash-mid { width: calc(37rem + 12vw); clip-path: polygon(3rem 0, 100% 0, 100% 100%, 0 100%); &::before { clip-path: polygon(3rem 0, calc(3rem + 7px) 0, 7px 100%, 0 100%); } &::after { clip-path: polygon(calc(3rem + 15px) 0, calc(3rem + 18px) 0, 18px 100%, 15px 100%); } }
+.slash-low { inset: auto 0 0 0; width: auto; height: calc(68dvh + 1rem); clip-path: polygon(0 2rem, 100% 0, 100% 100%, 0 100%); background: linear-gradient(#37206c, #190b34 40%); &::before { clip-path: polygon(0 2rem, 100% 0, 100% 5px, 0 calc(2rem + 5px)); } &::after { display: none; } }
+.entry { padding: 0.45rem 1rem; color: #b9a3e6; text-align: left; transition: color 0.15s, translate 0.25s var(--ease-flow), background-color 0.15s; &:hover, &:focus-visible { color: #fff; translate: 0.5rem 0; } &.entry-on { color: #3d1c00; background: var(--gold); translate: 0.5rem 0; box-shadow: 0 5px 0 var(--edge); } }
+.place { position: relative; display: flex; align-items: center; gap: 0.9rem; min-height: 5.4rem; padding: 0.7rem 1rem 0.7rem 0.8rem; text-align: left; overflow: hidden; background: linear-gradient(100deg, color-mix(in oklab, var(--tint) 42%, #1b0d36), #24123f 70%); box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--tint) 60%, #3b2270), 0 4px 0 var(--lip); transition: translate 0.15s, filter 0.2s;
+  &:hover, &:focus-visible { filter: brightness(1.25); translate: 0 -3px; } &:active { translate: 0 3px; } }
+.place-mark { display: grid; place-items: center; flex: none; width: 3.4rem; height: 3.4rem; color: #fff; transition: scale 0.25s var(--ease-flow), rotate 0.25s; svg { width: 2.5rem; height: 2.5rem; stroke-width: 1.9; filter: drop-shadow(0 0 12px var(--tint)); } .place:hover & { scale: 1.18; rotate: -8deg; } }
+@media (max-width: 899px) { .place { min-height: 4rem; gap: 0.5rem; padding: 0.4rem 0.7rem 0.4rem 0.4rem; } .place-mark { width: 2.6rem; height: 2.6rem; svg { width: 1.8rem; height: 1.8rem; } } }
+[data-game] .plate h2 { font-family: var(--font-game), sans-serif; font-weight: 400; font-size: 1.2rem; }
+[data-game] .well .lit { border-radius: 0.6rem !important; corner-shape: bevel; }
+[data-game] kbd { font-family: inherit; }
+@media (prefers-reduced-motion: reduce) { .bar-full, .fighter-low .bar-life, .thumb.thumb-full { animation: none; } }

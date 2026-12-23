@@ -7,12 +7,13 @@ import { changePassword, signOut } from "@/app/enter/actions";
 import { Avatar, RoleBadge } from "@/components/avatar";
 import { Cell, useBlob, useWear } from "@/components/blob/stage";
 import { Tour } from "@/components/tour/tour";
-import { Button, Field, IconButton, Segmented, Switch, TextArea, Words, flow } from "@/components/ui";
+import { Button, Field, IconButton, Segmented, Slider, Switch, TextArea, Words, flow } from "@/components/ui";
 import { Effect } from "@/components/profile/effect";
 import { Portrait } from "@/components/profile/portrait";
 import { AboutParts, LightParts, StyleParts, Surprise, WorldParts } from "@/components/profile/studio";
 import { usePlace, world } from "@/components/world/world";
 import { goodLink, sameDecor, tidy, tintOf, type Decor } from "@/lib/decor";
+import { setVolume, useVolume } from "@/lib/volume";
 import { canPopUp, plop, setAlerts, useAlerts } from "@/lib/alerts";
 import { useApp } from "@/lib/app";
 import { useBlocks } from "@/lib/blocks";
@@ -202,7 +203,7 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
 
 function Alerting() {
   const { toast } = useApp();
-  const { sound, popups } = useAlerts();
+  const { sound, popups } = useAlerts(), level = useVolume();
   const [state, setState] = useState<NotificationPermission | "none" | null>(null); // unknown until this runs in a browser
   useEffect(() => setState(canPopUp() ? Notification.permission : "none"), []);
   const on = popups && state === "granted";
@@ -216,9 +217,10 @@ function Alerting() {
   return (
     <Part title="Alerts">
       <Switch label="Sound" hint="A soft drop when a message arrives. Muted chats stay quiet unless you're mentioned." checked={sound} onChange={(v) => { setAlerts({ sound: v }); if (v) plop(); }} />
+      <div className="flex min-h-12 items-center justify-between gap-6"><span className="grid flex-1"><span>Volume</span><span className="text-sm text-faint">For messages and the casino.</span></span><span className="w-40 shrink-0"><Slider label="Volume" value={level} onChange={setVolume} onDone={plop} /></span></div>
       <Switch label="Notifications" checked={on} disabled={state === null || state === "none" || state === "denied"} onChange={(v) => void turn(v)}
         hint={state === "none" ? "This browser can't show them." : state === "denied" ? "Your browser blocks them for Blob. Allow them in the site settings next to the address, then reload." : "Shown while you're in another window. Blob has to stay open in a tab for them to arrive."} />
-      <p className="text-sm text-faint">Both are for this device only.</p>
+      <p className="text-sm text-faint">These are for this device only.</p>
     </Part>
   );
 }

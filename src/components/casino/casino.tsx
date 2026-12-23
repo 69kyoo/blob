@@ -1,28 +1,36 @@
 "use client";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPointer } from "react";
 import { AnimatePresence, motion } from "motion/react";
-import { ArrowUpFromLine, CircleHelp, DoorOpen, Handshake, MapPin, SmilePlus, Users, Volume2, VolumeX } from "lucide-react";
+import { Dela_Gothic_One } from "next/font/google";
+import { Gift, Handshake, Menu as Lines, SmilePlus, Users, Volume2, VolumeX } from "lucide-react";
 import { Cell, useBlob } from "@/components/blob/stage";
 import { Trouble } from "@/components/chat/bits";
-import { Button, cx, Dialog, Dots, flow, IconButton, Menu, MenuItem } from "@/components/ui";
+import { Button, cx, Dialog, Dots, flow, IconButton, Menu, MenuItem, Slider, Switch } from "@/components/ui";
 import { world } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { back } from "@/lib/chat/nav";
 import { useMedia } from "@/lib/chat/media";
 import { usePeople } from "@/lib/people";
 import { useLiveEvent } from "@/lib/realtime";
-import { BETS_CLOSE, colourOf, ROUND } from "@/lib/casino/rules";
+import { setVolume, useVolume } from "@/lib/volume";
+import { BETS_CLOSE, colourOf, heightAt, ROUND, times } from "@/lib/casino/rules";
 import { Coin, Counting, n, useTick } from "./bits";
 import { EMOTES, STATIONS, type Emote, type StationKey } from "./floor";
+import { Arm, Fighter, Row, Thumbs } from "./hud";
+import type { WeaponKey } from "./arms";
+import { GameMenu } from "./menu";
+import { music, setMusic, useMusic } from "./music";
+import { Up } from "./games";
 import { Game, GameContext, now, useFloor, useGame } from "./game";
 import { Panel } from "./panels";
-import { setSound, sound, soundOn } from "./sound";
+import { setSound, sound, soundOn, useSound } from "./sound";
 import { People, useWaiting, Wallet, type Tab } from "./wallet";
 
 // The way there: the chat's chambers flow into one drop, the drop flies up through the night with the camera, leaps out of
 // the picture and falls onto the island as the player. The way back is the same film backwards.
 type Stage = "drop" | "leap" | "floor" | "going";
 const FLIGHT = 4200;
+const letters = Dela_Gothic_One({ weight: "400", subsets: ["latin", "latin-ext"], variable: "--font-game", display: "swap" });
 
 export default function Casino() {
   const { me, calm, fail } = useApp();
@@ -32,11 +40,11 @@ export default function Casino() {
   useEffect(() => {
     const { me, calm } = first.current, less = calm || !world.there;
     const g = new Game({ id: me.id, name: me.display_name, aura: me.aura }), later: ReturnType<typeof setTimeout>[] = [];
-    g.fail = (e) => first.current.fail(e); g.scene.calm(calm);
+    g.fail = (e) => first.current.fail(e); g.still(calm);
     const off = world.host(g.scene), away = world.visit("casino");
-    const landed = () => { setStage("floor"); sound.arrive(); blob.pulse(1); later.forEach(clearTimeout); };
-    setGame(g); void g.enter();
-    if (less) { g.scene.land(); setStage("floor"); }
+    const landed = () => { setStage("floor"); sound.arrive(); music.land(); blob.pulse(1); later.forEach(clearTimeout); };
+    setGame(g); void g.enter(); music.enter();
+    if (less) { g.scene.land(); setStage("floor"); music.land(); }
     else {
       setStage("drop"); sound.fly(FLIGHT / 1000);
       g.onLand = landed; g.scene.land((FLIGHT - 1150) / 1000); world.meteor(9);
@@ -44,9 +52,9 @@ export default function Casino() {
       skip.current = () => { skip.current = () => {}; later.forEach(clearTimeout); world.hurry(); g.scene.land(0.15); setStage("leap"); later.push(setTimeout(landed, 2200)); };
     }
     // the island keeps living while the camera draws back
-    return () => { later.forEach(clearTimeout); away(); g.leave(); setTimeout(off, calm ? 0 : 1800); };
+    return () => { later.forEach(clearTimeout); music.leave(); away(); g.leave(); setTimeout(off, calm ? 0 : 1800); };
   }, [blob]);
-  useEffect(() => { first.current = { me, calm, fail }; game?.scene.calm(calm); }, [me, calm, fail, game]);
+  useEffect(() => { first.current = { me, calm, fail }; game?.still(calm); }, [me, calm, fail, game]);
 
   const leaving = useRef(false);
   const home = () => {
@@ -56,6 +64,9 @@ export default function Casino() {
     setTimeout(back, 720);
   };
   if (game) game.onHome = home;
+  // the whole page puts on the look of a game while someone is on the floor
+  useLayoutEffect(() => { if (stage !== "floor") return; const h = document.documentElement; h.dataset.game = ""; h.classList.add(letters.variable); return () => { delete h.dataset.game; h.classList.remove(letters.variable); }; }, [stage]);
+  useTouches();
   const flying = stage === "drop" || stage === "leap";
   useEffect(() => {
     if (!flying) return;
@@ -80,7 +91,7 @@ const Drop = () => (
 function Inside({ stage, onHome }: { stage: Stage; onHome: () => void }) {
   const g = useGame(), { me, toast } = useApp(), phone = useMedia("(max-width: 767.98px)"), touch = useMedia("(pointer: coarse)"), low = useMedia("(max-height: 519.98px)");
   const status = useFloor((s) => s.status), seat = useFloor((s) => s.seat), near = useFloor((s) => s.near), here = useFloor((s) => s.people);
-  const [tab, setTab] = useState<Tab | null>(null), [withWhom, setWithWhom] = useState<string | null>(null), [people, setPeople] = useState(false), [help, setHelp] = useState(false), [moved, setMoved] = useState(false), [long, setLong] = useState(false);
+  const [tab, setTab] = useState<Tab | null>(null), [withWhom, setWithWhom] = useState<string | null>(null), [people, setPeople] = useState(false); const menu = useFloor((s) => s.menu), film = useFloor((s) => s.fight.busy), [moved, setMoved] = useState(false), [long, setLong] = useState(false);
   const floor = stage === "floor", ok = floor && status === "ok", panel = ok && !!seat, side = !phone || low;
   const show = (t: Tab, who: string | null = null) => { setWithWhom(who); setTab(t); };
 
@@ -104,58 +115,59 @@ function Inside({ stage, onHome }: { stage: Stage; onHome: () => void }) {
     return () => { watch.disconnect(); removeEventListener("resize", fit); };
   }, [g, panel, side]);
 
-  useKeys(g, ok, () => setMoved(true));
+  useKeys(g, ok && !menu, () => setMoved(true));
   useEffect(() => { if (seat) setMoved(true); }, [seat]);
+  const over = !!tab || people || !!menu || long, was = useRef(over);
+  useEffect(() => { if (was.current !== over) (over ? sound.open : sound.close)(); was.current = over; }, [over]);
   const act = near && ok && !seat ? STATIONS[near] : null;
   return (
     <>
       <Surface on={ok} onMove={() => setMoved(true)} />
-      <Names on={floor} taken={taken} />
-      {/* the drop that flew, and then the purse */}
-      <div className={cx("pointer-events-none absolute inset-x-0 z-10 flex justify-center", stage === "drop" ? "inset-y-0 items-center" : stage === "leap" ? "-top-56" : stage === "going" ? "inset-y-0 items-center" : "top-[max(1.4rem,env(safe-area-inset-top))] md:top-8")}>
-        <Cell name="main" round className={cx("pointer-events-auto", floor ? "h-12" : "size-36")}>
-          <AnimatePresence mode="popLayout" initial={false}>{floor ? <TopBar key="bar" ok={ok} phone={phone} onWallet={show} onPeople={() => setPeople(true)} onHelp={() => setHelp(true)} onHome={onHome} /> : <Drop key="drop" />}</AnimatePresence>
-        </Cell>
+      <Names on={floor && !menu && !film} taken={taken} />
+      {/* the drop that flew; once it has landed, the jelly flows out of the picture and the game takes over */}
+      <div className={cx("pointer-events-none absolute inset-x-0 z-10 flex justify-center", stage === "leap" || floor ? "-top-56" : "inset-y-0 items-center")}>
+        <Cell name="main" round className="size-36"><AnimatePresence mode="popLayout" initial={false}>{!floor && <Drop key="drop" />}</AnimatePresence></Cell>
       </div>
 
-      {ok && !(panel && !side) && (
-        <div className={cx("pointer-events-none absolute inset-x-0 z-[11] flex flex-col items-center gap-9 bottom-[max(1.6rem,env(safe-area-inset-bottom))] md:bottom-9", panel && "pr-[24rem]")}>
+      {ok && !menu && !film && (
+        <motion.div initial={{ opacity: 0, y: -40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: flow }} className="pointer-events-none absolute inset-x-0 top-0 z-[15] flex items-start justify-between gap-3 px-[max(1rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] md:px-7 md:pt-6">
+          <div className="pointer-events-auto grid justify-items-start gap-2.5">
+            <button type="button" onClick={() => show("coins")} aria-label="Open your purse" className="plate flex h-14 items-center gap-2.5 pl-3 pr-6 text-ink max-md:gap-2 max-md:pr-4 transition-[filter] hover:brightness-125"><Coin className="size-8!" /><Purse /></button>
+            <Prize />
+          </div>
+          <Bar phone={phone} onWallet={show} onPeople={() => setPeople(true)} />
+        </motion.div>
+      )}
+
+      {ok && !menu && !film && !(panel && !side) && (
+        <div className={cx("pointer-events-none absolute inset-x-0 z-[11] flex justify-center bottom-[max(1.2rem,env(safe-area-inset-bottom))] md:bottom-8", panel && "pr-[24rem]")}>
           <AnimatePresence>
             {act ? (
-              <motion.div key={near} initial={{ opacity: 0, scale: 0.5 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.5 }} transition={{ duration: 0.35, ease: flow }} className="pointer-events-auto">
-                <Cell name="act" from="dock" round><button type="button" onClick={() => g.sit(near!)} className="flex min-h-12 items-center gap-3 whitespace-nowrap rounded-full px-6 text-lg font-medium transition-[scale] duration-300 active:scale-95">{act.act}{!touch && <kbd className="grid size-7 place-items-center rounded-lg bg-press text-sm">E</kbd>}</button></Cell>
-              </motion.div>
+              <motion.button key={near} type="button" onClick={() => g.sit(near!)} initial={{ opacity: 0, scale: 0.6, y: 30 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.8 }} transition={{ type: "spring", stiffness: 420, damping: 22 }} className={cx("plate title pointer-events-auto flex min-h-14 items-center gap-3 whitespace-nowrap px-7 text-xl", touch ? !low && "mb-[23rem] max-md:text-base" : "max-md:mb-28")}>{!touch && <kbd className="hint">E</kbd>}{act.act}</motion.button>
             ) : !moved && !panel ? (
-              <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 0.6 }} className={cx(touch ? "max-w-[56vw]" : "max-w-[90vw]", "text-balance text-center font-medium text-white [text-shadow:0_1px_8px_rgb(20_0_50/0.9),0_0_2px_rgb(20_0_50)]")}>{touch ? "Drag on the left to walk, on the right to look. Or tap where you want to go." : "Walk with W A S D or the arrows, jump with space, drag to look. Or click where you want to go."}</motion.p>
+              <motion.p key="hint" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ delay: 0.6 }} className={cx(touch ? "mb-[23rem] max-w-[70vw]" : "max-w-[34vw] max-md:mb-28 max-md:max-w-[80vw]", "text-balance text-center font-semibold text-white [text-shadow:0_1px_8px_rgb(20_0_50/0.9),0_0_2px_rgb(20_0_50)]")}>{touch ? "Drag on the left to run, on the right to look. Or tap where you want to go." : "Run with W A S D, strike with F, jump with space. Tab opens the menu."}</motion.p>
             ) : null}
           </AnimatePresence>
-          <div className="pointer-events-auto"><Cell name="dock" from="main" round className="flex items-center gap-1 px-1.5"><Dock /></Cell></div>
         </div>
       )}
-      {ok && touch && !panel && <button type="button" aria-label="Jump" onPointerDown={(e) => { e.preventDefault(); g.scene.jump(); }} onClick={(e) => { if (!e.detail) g.scene.jump(); }} className="lifted absolute bottom-32 right-6 z-10 grid size-16 place-items-center rounded-full bg-raised/85 text-ink active:scale-90"><ArrowUpFromLine aria-hidden className="size-6" /></button>}
+      {ok && !menu && !film && !panel && <div className="pointer-events-none absolute bottom-[max(1.2rem,env(safe-area-inset-bottom))] left-[max(1rem,env(safe-area-inset-left))] z-[12] md:bottom-8 md:left-8"><Fighter /></div>}
+      {ok && !menu && !panel && <Row />}
+      {ok && !menu && !film && touch && !panel && <Thumbs />}
 
-      {panel && (
-        <div className={cx("pointer-events-none absolute z-20 flex", side ? "bottom-0 right-0 top-24 w-[25.5rem] max-w-[48vw] items-center p-8 max-lg:p-6" : "inset-x-0 bottom-0 p-3")}>
-          <div ref={box} className={cx("pointer-events-auto w-full", side ? "max-h-full" : "")}>
-            <Cell name="panel" from="main" className={cx("flex", side ? "max-h-[calc(100dvh-10rem)]" : "max-h-[56dvh]")}><Panel onWallet={(t) => show(t as Tab)} /></Cell>
-          </div>
+      {panel && !menu && (
+        <div className={cx("pointer-events-none absolute z-20 flex", side ? "bottom-0 right-0 top-24 w-[25.5rem] max-w-[48vw] items-center p-7 max-lg:p-4" : "inset-x-0 bottom-0 p-2")}>
+          <motion.div ref={box} initial={side ? { x: 120, opacity: 0 } : { y: 120, opacity: 0 }} animate={{ x: 0, y: 0, opacity: 1 }} transition={{ duration: 0.45, ease: flow }} className={cx("plate pointer-events-auto flex w-full", side ? "max-h-[calc(100dvh-9rem)]" : "max-h-[58dvh]")}><Panel onWallet={(t) => show(t as Tab)} /></motion.div>
         </div>
       )}
       <News />
+      <Great taken={taken} />
 
       {floor && status !== "ok" && (
-        <div className="absolute inset-0 z-10 grid place-items-center p-6"><Cell name="panel" from="main" className="w-full max-w-md p-7"><Gate onHome={onHome} /></Cell></div>
+        <div className="absolute inset-0 z-10 grid place-items-center p-6"><div className="plate w-full max-w-md p-8"><Gate onHome={onHome} /></div></div>
       )}
       <Wallet tab={tab} onTab={(t) => { setWithWhom(null); setTab(t); }} withWhom={withWhom} onClose={() => setTab(null)} />
       <People open={people} onClose={() => setPeople(false)} onTrade={(id) => { setPeople(false); show("trades", id); }} onDice={() => { setPeople(false); g.travel("dice"); }} />
-      <Dialog open={help} onClose={() => setHelp(false)} title="How this place works">
-        <div className="grid gap-4 text-pretty">
-          <p>Walk up to a game and sit down. Roulette and blackjack are shared tables: everyone here plays the same round. Dice are one against one.</p>
-          <dl className="grid grid-cols-[auto_1fr] gap-x-5 gap-y-1.5 text-sm">{[["W A S D, arrows", "Walk"], ["Space", "Jump"], ["Drag, wheel", "Look round, closer or further"], ["E", "Sit down"], ["Esc", "Stand up"], ["1 to 6", "Wave, laugh and the rest"]].map(([a, b]) => <div key={a} className="contents"><dt className="font-medium">{a}</dt><dd className="text-soft">{b}</dd></div>)}</dl>
-          <p>Coins are play money. Everyone starts with 1,000, and the fountain gives more every day. They can't be bought or paid out, only won, spent in the shop, or traded.</p>
-          <div className="flex flex-wrap gap-2"><Button size="sm" look="quiet" className="w-auto!" onClick={() => { setHelp(false); show("fair"); }}>Is it fair?</Button><Button size="sm" look="quiet" className="w-auto!" onClick={() => { setHelp(false); show("limits"); }}>Limits and breaks</Button></div>
-        </div>
-      </Dialog>
+      <AnimatePresence>{ok && menu && <GameMenu settings={<Tune />} onWallet={show} onPeople={() => setPeople(true)} onHome={onHome} />}</AnimatePresence>
       <Dialog open={long} onClose={() => setLong(false)} title="You've been here a while"><LongStay onBreak={() => { setLong(false); show("limits"); }} onStay={() => setLong(false)} onHome={() => { setLong(false); onHome(); }} /></Dialog>
     </>
   );
@@ -179,45 +191,88 @@ function Gate({ onHome }: { onHome: () => void }) {
   );
 }
 
-function TopBar({ ok, phone, onWallet, onPeople, onHelp, onHome }: { ok: boolean; phone: boolean; onWallet: (t: Tab) => void; onPeople: () => void; onHelp: () => void; onHome: () => void }) {
-  const coins = useFloor((s) => s.coins), here = useFloor((s) => s.people.length), live = useFloor((s) => s.live), waiting = useWaiting(), [on, setOn] = useState(soundOn);
+const Purse = () => { const coins = useFloor((s) => s.coins); return <span className="title text-2xl max-md:text-xl"><Counting to={coins} /><span className="sr-only">{n(coins)} coins</span></span>; };
+function Bar({ phone, onWallet, onPeople }: { phone: boolean; onWallet: (t: Tab) => void; onPeople: () => void }) {
+  const g = useGame(), seat = useFloor((s) => s.seat), here = useFloor((s) => s.people.length), live = useFloor((s) => s.live), waiting = useWaiting(), on = useSound(), level = useVolume(), touch = useMedia("(pointer: coarse)");
   return (
-    <motion.div className="flex h-12 items-center gap-0.5 px-1.5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
-      {ok && (
-        <>
-          <button type="button" onClick={() => onWallet("coins")} aria-label={`${n(coins)} coins, open your purse`} className="flex h-11 min-w-24 items-center gap-2 rounded-full px-4 text-lg font-medium transition-colors hover:bg-press"><Coin /><Counting to={coins} /></button>
-          <span className="relative"><IconButton label={waiting ? `Trades, ${waiting} waiting` : "Trades"} title="Trades" onClick={() => onWallet("trades")}><Handshake /></IconButton>{!!waiting && <span aria-hidden className="lit pointer-events-none absolute right-0.5 top-0.5 grid size-4.5 place-items-center rounded-full text-[0.65rem] font-bold">{waiting}</span>}</span>
-          <button type="button" onClick={onPeople} aria-label={live ? `${here + 1} here` : "Connecting"} title="Who's here" className="flex h-11 items-center gap-1.5 rounded-full px-3 text-soft transition-colors hover:bg-press hover:text-ink"><Users aria-hidden className="size-5" /><span className="tabular-nums">{live ? here + 1 : "…"}</span></button>
-          <IconButton label={on ? "Turn the sound off" : "Turn the sound on"} onClick={() => { setSound(!on); setOn(!on); if (!on) sound.press(); }}>{on ? <Volume2 /> : <VolumeX />}</IconButton>
-          {!phone && <IconButton label="How this place works" onClick={onHelp}><CircleHelp /></IconButton>}
-        </>
-      )}
-      <button type="button" onClick={onHome} aria-label="Back to the chat" className="flex h-11 items-center gap-2 rounded-full px-3 text-soft transition-colors hover:bg-press hover:text-ink md:pr-4"><DoorOpen aria-hidden className="size-5" />{!phone && "Back to the chat"}</button>
-    </motion.div>
+    <div className="plate pointer-events-auto flex h-14 items-center gap-0.5 px-2">
+      <span className="relative"><IconButton label={waiting ? `Trades, ${waiting} waiting` : "Trades"} title="Trades" onClick={() => onWallet("trades")}><Handshake /></IconButton>{!!waiting && <span aria-hidden className="pointer-events-none absolute right-0 top-0 grid size-5 place-items-center rounded-full bg-[var(--hot)] text-[0.7rem] font-bold text-white">{waiting}</span>}</span>
+      {!phone && <button type="button" onClick={onPeople} aria-label={live ? `${here + 1} here` : "Connecting"} title="Who's here" className="flex h-11 items-center gap-1.5 px-2.5 text-soft transition-colors hover:bg-press hover:text-ink"><Users aria-hidden className="size-5" /><span className="font-semibold tabular-nums">{live ? here + 1 : "…"}</span></button>}
+      <Menu trigger={(p) => <IconButton label="Show how you feel" {...p}><SmilePlus /></IconButton>}>
+        <div className="flex">{(Object.keys(EMOTES) as Emote[]).map((e, i) => <button key={e} type="button" role="menuitem" aria-label={e} title={`${i + 1}`} onClick={() => g.emote(e)} className="grid size-11 place-items-center text-2xl transition-[scale] hover:bg-press active:scale-75">{EMOTES[e]}</button>)}</div>
+      </Menu>
+      {!phone && <IconButton label={on ? "Sound off" : "Sound on"} onClick={() => setSound(!on)}>{on && level ? <Volume2 /> : <VolumeX />}</IconButton>}
+      <button type="button" onClick={() => g.menu("games")} className="title ml-1 flex h-10 items-center gap-2 bg-[var(--gold)] px-4 text-base text-[#3d1c00] transition-[filter] hover:brightness-110">{phone ? <Lines aria-hidden className="size-5" /> : "Menu"}{phone && <span className="sr-only">Menu</span>}{!touch && !seat && <kbd className="hint h-6 text-xs">Tab</kbd>}</button>
+    </div>
   );
 }
 
-const PLACES: StationKey[] = ["slots2", "roulette", "blackjack", "dice", "shop", "fountain"];
-function Dock() {
-  const g = useGame(), daily = useFloor((s) => s.purse?.daily);
-  const go = (k: StationKey) => { if (k !== "slots2") return g.travel(k); const free = ([2, 1, 3, 0, 4] as const).map((i) => `slots${i}` as StationKey).find((s) => g.scene.freeSeat(s) >= 0); g.travel(free ?? k); };
+const AT: Record<string, string> = { slots: "the slots", roulette: "roulette", blackjack: "blackjack", duel: "dice", plinko: "the star drop", wheel: "the lucky wheel", mines: "the crystal cave", rocket: "the comet" };
+/** The prize that comes every five minutes: how long still, and then a button to take it. */
+function Prize() {
+  const g = useGame(), gift = useFloor((s) => s.purse?.gift), got = useFloor((s) => s.prize), [busy, setBusy] = useState(false); useTick(500);
+  if (!gift) return null;
+  const left = Math.max(0, gift.at - now(g)), s = Math.min(300, Math.ceil(left / 1000)), ready = left <= 0, clock = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
   return (
-    <>
-      <Menu align="start" trigger={(p) => <button type="button" {...p} className="flex min-h-11 items-center gap-2 rounded-full px-4 transition-colors hover:bg-press"><MapPin aria-hidden className="size-5 text-soft" />Go to</button>}>
-        {PLACES.map((k) => <MenuItem key={k} onSelect={() => go(k)}>{k === "slots2" ? "Slot machines" : STATIONS[k].name}{k === "fountain" && daily && <span className="ml-auto pl-4 text-sm text-accent">free coins</span>}</MenuItem>)}
-      </Menu>
-      <Menu trigger={(p) => <IconButton label="Show how you feel" {...p}><SmilePlus /></IconButton>}>
-        <div className="flex">{(Object.keys(EMOTES) as Emote[]).map((e, i) => <button key={e} type="button" role="menuitem" aria-label={e} title={`${i + 1}`} onClick={() => g.emote(e)} className="grid size-11 place-items-center rounded-full text-2xl transition-[scale] hover:bg-press active:scale-75">{EMOTES[e]}</button>)}</div>
-      </Menu>
-    </>
+    <div className="relative">
+      <button type="button" aria-disabled={!ready || busy || undefined} aria-label={ready ? `Take your prize of ${gift.coins} coins` : `Next prize, ${gift.coins} coins, in ${clock}`} onClick={async () => { if (!ready || busy) return; setBusy(true); await g.gift(); setBusy(false); }}
+        className={cx("flex h-13 items-center gap-2.5 pl-2 pr-5 text-left transition-[scale,filter] duration-200", ready ? "lit glow active:scale-90 hover:brightness-110" : "plate cursor-default")}>
+        <span className="relative grid size-10 place-items-center">
+          <svg viewBox="0 0 40 40" aria-hidden className="absolute inset-0 -rotate-90"><circle cx="20" cy="20" r="17.5" fill="none" stroke="currentColor" strokeWidth="3.5" opacity="0.18" /><circle cx="20" cy="20" r="17.5" fill="none" stroke={ready ? "#ffe07a" : "var(--accent)"} strokeWidth="3.5" strokeLinecap="round" pathLength="1" strokeDasharray={`${1 - left / 300000} 1`} className="transition-[stroke-dasharray] duration-500 ease-linear" /></svg>
+          <Gift aria-hidden className={cx("size-5", ready && "ready")} />
+        </span>
+        <span className="grid leading-tight"><b className="font-semibold tabular-nums">{ready ? "Take it" : clock}</b><span className="flex items-center gap-1 text-sm tabular-nums opacity-85"><Coin />{gift.coins}</span></span>
+      </button>
+      <AnimatePresence>{got && <motion.p key={got.key} role="status" initial={{ opacity: 0, y: 20, scale: 0.5 }} animate={{ opacity: 1, y: 62, scale: 1 }} exit={{ opacity: 0, y: 84 }} transition={{ type: "spring", stiffness: 260, damping: 14 }} className="wide pointer-events-none absolute left-4 top-0 whitespace-nowrap text-3xl text-white [text-shadow:0_2px_14px_rgb(20_0_50/0.9),0_0_3px_rgb(20_0_50)]">+{got.got} <Coin /></motion.p>}</AnimatePresence>
+    </div>
   );
+}
+/** A great win, across the picture. */
+function Great({ taken }: { taken: [number, number] }) {
+  const g = useGame(), big = useFloor((s) => s.big), who = usePeople(big ? [big.user] : []), x = big ? big.won / big.staked : 0;
+  return (
+    <div className="pointer-events-none absolute inset-0 z-[13] grid place-items-center overflow-hidden max-md:top-36" style={{ right: taken[0], bottom: taken[1] }}>
+      <AnimatePresence>{big && (
+        <motion.div key={big.key} className="relative col-start-1 row-start-1 grid justify-items-center gap-1 px-4 text-center text-white [text-shadow:0_4px_30px_rgb(40_0_80/0.9),0_0_4px_rgb(40_0_80/0.9)]" initial={{ scale: 0.1, opacity: 0, rotate: -8 }} animate={{ scale: 1, opacity: 1, rotate: 0 }} exit={{ opacity: 0, scale: 1.25, transition: { duration: 0.4 } }} transition={{ type: "spring", stiffness: 210, damping: 11 }}>
+          <span aria-hidden className="blast absolute left-1/2 top-1/2 -z-10 size-[130vmax] -translate-1/2" />
+          <p role="status" className="wide text-balance text-2xl md:text-4xl">{big.user === g.me.id ? "You" : who(big.user)?.display_name ?? "Someone"} {big.what === "jackpot" ? "hit the jackpot" : `won at ${AT[big.what] ?? "the casino"}`}<span className="sr-only"> {n(big.won)} coins</span></p>
+          <p aria-hidden className={cx("wide flex items-center gap-[0.18em] leading-none text-[#ffe28a]", big.tier === 3 ? "text-[clamp(3.6rem,13vmin,9rem)]" : "text-[clamp(2.8rem,9vmin,6rem)]")}><Coin className="size-[0.8em]!" /><Up to={big.won} /></p>
+          {big.what !== "jackpot" && <p className="wide text-2xl tabular-nums">{x >= 10 ? Math.floor(x) : Math.floor(x * 10) / 10}× the bet</p>}
+        </motion.div>)}</AnimatePresence>
+    </div>
+  );
+}
+function Tune() {
+  const g = useGame(), on = useSound(), level = useVolume(), wild = useFloor((s) => s.wild), peace = useFloor((s) => s.fight.peace), tunes = useMusic(), { calm } = useApp();
+  return (
+    <div className="grid gap-4">
+      <Switch label="Sound" checked={on} onChange={(v) => { setSound(v); if (v) sound.success(); }} />
+      <div className="flex min-h-12 items-center justify-between gap-6"><span className="flex-1">Volume</span><span className="w-48"><Slider label="Volume" value={level} disabled={!on} onChange={setVolume} onDone={sound.success} /></span></div>
+      <Switch label="Music" hint="The casino's own theme." checked={tunes && on} disabled={!on} onChange={setMusic} />
+      <Switch label="Play fights" hint="Others can strike you, and you them. Off, nobody can touch you." checked={!peace} onChange={(v) => g.peace(!v)} />
+      <Switch label="Wild camera" hint={calm ? "Off while Blob keeps still for you." : "Flights, shaking and warps during games, great moves and great wins. Turn it off if it makes you dizzy."} checked={wild && !calm} disabled={calm} onChange={(v) => g.wild(v)} />
+    </div>
+  );
+}
+/** Hovering, pressing, and small menus opening and closing: heard the same everywhere in here. */
+function useTouches() {
+  useEffect(() => {
+    const live = (t: EventTarget | null) => { const b = t instanceof Element ? t.closest<HTMLButtonElement>("button, a[href], [role=switch], select") : null; return b && !b.disabled && b.getAttribute("aria-disabled") !== "true" ? b : null; };
+    let over: Element | null = null; const hover = (e: PointerEvent) => { const b = e.pointerType === "mouse" ? live(e.target) : null; if (b && b !== over) sound.hover(); over = b; };
+    const down = (e: PointerEvent) => { if (live(e.target)) sound.press(); }, click = (e: MouseEvent) => { if (!e.detail && live(e.target)) sound.press(); };
+    const menus = new MutationObserver((all) => { const m = all.at(-1)!.target as Element; (m.getAttribute("aria-expanded") === "true" ? sound.open : sound.close)(); });
+    menus.observe(document.body, { subtree: true, attributes: true, attributeFilter: ["aria-expanded"] });
+    document.addEventListener("pointerover", hover); document.addEventListener("pointerdown", down, true); document.addEventListener("click", click, true);
+    return () => { menus.disconnect(); document.removeEventListener("pointerover", hover); document.removeEventListener("pointerdown", down, true); document.removeEventListener("click", click, true); };
+  }, []);
 }
 
 function News() {
-  const news = useFloor((s) => s.news), who = usePeople(news.map((x) => x.user)), g = useGame();
+  const news = useFloor((s) => s.news), who = usePeople(news.flatMap((x) => [x.user, ...(x.by ? [x.by] : [])]).filter((id) => !id.startsWith("doll"))), g = useGame();
+  const name = (id: string, whom = false) => (id === g.me.id ? (whom ? "you" : "You") : id.startsWith("doll") ? "a dummy" : who(id)?.display_name ?? "Someone");
   return (
-    <div role="status" className="pointer-events-none absolute inset-x-0 top-28 z-10 grid justify-items-center gap-2 px-4">
-      <AnimatePresence>{news.map((x) => <motion.p layout key={x.id} initial={{ opacity: 0, y: -14, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.5, ease: flow }} className={cx("rounded-full px-5 py-2", x.what === "jackpot" ? "lit glow wide text-xl" : "lifted bg-raised")}>{x.user === g.me.id ? "You" : who(x.user)?.display_name ?? "Someone"} {x.what === "jackpot" ? "hit the jackpot:" : "won"} {n(x.won)}{x.what === "jackpot" ? "!" : ` at ${x.what === "duel" ? "dice" : x.what}`}</motion.p>)}</AnimatePresence>
+    <div role="status" className="pointer-events-none absolute right-4 top-24 z-10 grid justify-items-end gap-2 md:right-7">
+      <AnimatePresence>{news.map((x) => <motion.p layout key={x.id} initial={{ opacity: 0, x: 80 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.4, ease: flow }} className={cx("flex items-center gap-2 px-5 py-2 font-semibold", x.what === "jackpot" ? "lit glow title text-xl" : "plate")}>{x.by ? <>{name(x.by)}<Arm of={x.what as WeaponKey} className="size-6 text-[var(--hot)]" /><span className="sr-only"> knocked out </span>{name(x.user, true)}</> : <span>{name(x.user)} {x.what === "jackpot" ? "hit the jackpot:" : "won"} {n(x.won)}{x.what === "jackpot" ? "!" : ` at ${AT[x.what] ?? "the casino"}`}</span>}</motion.p>)}</AnimatePresence>
     </div>
   );
 }
@@ -226,22 +281,24 @@ function News() {
 function Names({ on, taken }: { on: boolean; taken: [number, number] }) {
   const g = useGame(), here = useFloor((s) => s.people), who = usePeople(here), tags = useRef(new Map<string, HTMLDivElement>()), [says, setSays] = useState<Record<string, { e: Emote; at: number }>>({});
   useEffect(() => {
-    g.onFrame = () => { for (const [id, el] of tags.current) { const p = g.scene.head(id); el.style.visibility = p ? "visible" : "hidden"; if (p) { el.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.near})`; el.style.zIndex = String(Math.round(p.near * 100)); } } };
+    g.onFrame = () => { for (const [id, el] of tags.current) { const p = g.scene.head(id), life = el.querySelector<HTMLElement>("[data-life]"); if (life) { const h = g.scene.health(id); life.style.opacity = h === null ? "0" : "1"; if (h !== null) (life.firstElementChild as HTMLElement).style.transform = `scaleX(${h})`; } el.style.visibility = p ? "visible" : "hidden"; if (p) { el.style.transform = `translate(${p.x}px,${p.y}px) scale(${p.near})`; el.style.zIndex = String(Math.round(p.near * 100)); } } };
     g.onEmote = (id, e) => { const at = performance.now(); setSays((s) => ({ ...s, [id]: { e, at } })); setTimeout(() => setSays((s) => { if (s[id]?.at !== at) return s; const { [id]: _, ...rest } = s; return rest; }), 2400); };
     return () => { g.onFrame = () => {}; g.onEmote = () => {}; };
   }, [g]);
   if (!on) return null;
   return (
     <div className="pointer-events-none absolute inset-0 isolate" style={{ clipPath: `inset(0 ${taken[0]}px ${taken[1]}px 0)` }}>
-      {[g.me.id, ...here].map((id) => (
+      {[g.me.id, ...here, "doll0", "doll1", "doll2"].map((id) => (
         <div key={id} ref={(el) => { if (el) tags.current.set(id, el); else tags.current.delete(id); }} className="invisible absolute left-0 top-0 w-0">
           <div className="absolute bottom-0 left-0 grid -translate-x-1/2 justify-items-center gap-1">
             <AnimatePresence>{says[id] && <motion.span key={says[id].at} aria-hidden initial={{ scale: 0, y: 26, rotate: -20 }} animate={{ scale: 1, y: 0, rotate: 0 }} exit={{ scale: 0.4, y: -24, opacity: 0 }} transition={{ type: "spring", stiffness: 420, damping: 17 }} className="text-5xl drop-shadow-[0_4px_10px_rgb(30_0_60/0.6)]">{EMOTES[says[id].e]}</motion.span>}</AnimatePresence>
-            {id !== g.me.id && <span className="max-w-40 truncate whitespace-nowrap font-medium text-white [text-shadow:0_1px_6px_rgb(20_0_50/0.95),0_0_2px_rgb(20_0_50)]">{who(id)?.display_name}</span>}
+            {id !== g.me.id && <span aria-hidden data-life className="bar h-2 w-20 opacity-0 transition-opacity"><i className="bar-life" /></span>}
+            {id !== g.me.id && !id.startsWith("doll") && <span className="max-w-40 truncate whitespace-nowrap font-medium text-white [text-shadow:0_1px_6px_rgb(20_0_50/0.95),0_0_2px_rgb(20_0_50)]">{who(id)?.display_name}</span>}
           </div>
         </div>
       ))}
       <div ref={(el) => { if (el) tags.current.set("wheel", el); else tags.current.delete("wheel"); }} aria-hidden className="invisible absolute left-0 top-0 w-0"><Winner /></div>
+      <div ref={(el) => { if (el) tags.current.set("rocket", el); else tags.current.delete("rocket"); }} aria-hidden className="invisible absolute left-0 top-0 w-0"><Height /></div>
     </div>
   );
 }
@@ -250,6 +307,12 @@ function Winner() {
   const g = useGame(), r = useFloor((s) => s.roulette); useTick();
   const at = now(g) % ROUND, n = r && r.number !== null && r.round === Math.floor(now(g) / ROUND) && at > BETS_CLOSE + 6600 ? r.number : null;
   return <AnimatePresence>{n !== null && <motion.span key={r!.round} initial={{ scale: 0, y: 40, rotate: -14 }} animate={{ scale: 1, y: 0, rotate: 0 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ type: "spring", stiffness: 300, damping: 14 }} className="wide absolute bottom-0 left-0 -ml-12 grid h-20 w-24 place-items-center rounded-[1.6rem] text-5xl text-white shadow-[0_0_0_4px_#ffd87a,0_18px_50px_rgb(20_0_60/0.7)]" style={{ background: n === 0 ? "#0a7d54" : colourOf(n) === "red" ? "#c4184a" : "#241640" }}>{n}</motion.span>}</AnimatePresence>;
+}
+
+/** How high the comet is, for those who only see it fly by. */
+function Height() {
+  const g = useGame(), r = useFloor((s) => s.rocket); useTick(100); if (!r) return null; const t = now(g) - r.flies_at;
+  return t < 0 ? null : <span className={cx("wide absolute bottom-0 left-0 w-40 -translate-x-1/2 text-center text-4xl tabular-nums text-white [text-shadow:0_2px_14px_rgb(20_0_50/0.95),0_0_3px_rgb(20_0_50)]", r.crash !== null && "text-[#ff9db0]")}>{times(r.crash ?? heightAt(t))}</span>;
 }
 
 // ───────── hands
@@ -266,10 +329,18 @@ function useKeys(g: Game, on: boolean, onMove: () => void) {
       if (e.code in ways && !sits && !menu) { e.preventDefault(); if (!e.repeat) { down.add(e.code); push(); moved.current(); } }
       else if (e.code === "Space" && !sits && !button) { e.preventDefault(); g.scene.jump(); }
       else if (e.code === "KeyE" && !e.repeat && g.state.near && !sits) { e.preventDefault(); g.sit(g.state.near); }
+      else if (e.code === "KeyC") { if (!e.repeat) g.scene.stroll(true); }
+      else if (e.code === "KeyF" && !sits) { if (!e.repeat) g.strike(); }
+      else if (e.code === "KeyR" && !e.repeat && !sits) g.great();
+      else if (e.code === "KeyQ" && !e.repeat && !sits) g.nextArm();
+      else if (e.key === "Shift" && !e.repeat && !sits && !button) { if (!g.state.fight.peace) g.scene.dodge(); }
+      else if (e.key === "Tab" && !e.shiftKey && !sits && !menu && document.activeElement === document.body) { e.preventDefault(); g.menu("games"); }
+      else if (e.key === "Escape" && !sits && !menu && !button) { e.preventDefault(); g.menu("games"); }
       else if (e.key === "Escape" && sits && !menu) { e.preventDefault(); g.rise(); }
+      else if (e.code === "KeyM" && !e.repeat) { setSound(!soundOn()); sound.press(); }
       else if (/^Digit[1-6]$/.test(e.code) && !e.repeat) g.emote(Object.keys(EMOTES)[Number(e.code[5]) - 1] as Emote);
     };
-    const lift = (e: KeyboardEvent) => { if (down.delete(e.code)) push(); }, stop = () => { down.clear(); push(); };
+    const lift = (e: KeyboardEvent) => { if (e.code === "KeyC") g.scene.stroll(false); if (down.delete(e.code)) push(); }, stop = () => { down.clear(); push(); g.scene.stroll(false); };
     addEventListener("keydown", press); addEventListener("keyup", lift); addEventListener("blur", stop);
     return () => { stop(); removeEventListener("keydown", press); removeEventListener("keyup", lift); removeEventListener("blur", stop); };
   }, [g, on]);
@@ -280,7 +351,7 @@ function Surface({ on, onMove }: { on: boolean; onMove: () => void }) {
   const g = useGame(), hands = useRef(new Map<number, { x: number; y: number; x0: number; y0: number; t: number; far: boolean; stick: boolean }>()), stick = useRef<HTMLDivElement>(null), knob = useRef<HTMLDivElement>(null), box = useRef<HTMLDivElement>(null);
   useEffect(() => { const el = box.current!; const wheel = (e: WheelEvent) => { e.preventDefault(); g.scene.zoom(Math.exp(Math.max(-80, Math.min(80, e.deltaY)) * 0.0022)); }; el.addEventListener("wheel", wheel, { passive: false }); return () => el.removeEventListener("wheel", wheel); }, [g]);
   const down = (e: RPointer) => {
-    if (!on || (e.pointerType === "mouse" && e.button > 1)) return;
+    if (!on) return; if (e.pointerType === "mouse" && e.button === 2) { onMove(); g.strike(); return; } if (e.pointerType === "mouse" && e.button > 1) return;
     (document.activeElement as HTMLElement | null)?.blur?.();
     e.currentTarget.setPointerCapture(e.pointerId);
     const walks = e.pointerType !== "mouse" && e.clientX < innerWidth * 0.45 && e.clientY > innerHeight * 0.4 && !g.state.seat && ![...hands.current.values()].some((h) => h.stick);
@@ -305,7 +376,7 @@ function Surface({ on, onMove }: { on: boolean; onMove: () => void }) {
     if (e.type === "pointerup" && !h.far && e.timeStamp - h.t < 400) { onMove(); g.scene.tap((e.clientX / innerWidth) * 2 - 1, 1 - (e.clientY / innerHeight) * 2); }
   };
   return (
-    <div ref={box} aria-hidden className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
+    <div ref={box} aria-hidden className="absolute inset-0 touch-none cursor-grab active:cursor-grabbing" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up} onContextMenu={(e) => e.preventDefault()}>
       <div ref={stick} className="pointer-events-none absolute left-0 top-0 opacity-0 transition-opacity duration-200"><div className="absolute -left-16 -top-16 size-32 rounded-full border-2 border-white/45 bg-white/10" /><div ref={knob} className="absolute -left-7 -top-7 size-14 rounded-full bg-white/80 shadow-[0_6px_20px_rgb(30_0_60/0.5)]" /></div>
     </div>
   );

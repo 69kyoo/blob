@@ -12,8 +12,8 @@ How it is put together and why: [docs/DESIGN.md](docs/DESIGN.md).
 - Keep chats at the top, mute them, block people, choose sounds and notifications per device.
 - Dress up a profile, and use everything with a keyboard, a screen reader, reduced motion, in light or dark.
 
-- Fly up to the casino on the island above the valley and play together in 3D: slots, roulette, blackjack, dice against each other.
-  Walk, jump, wave, dress up in the hat shop, and trade coins, hats and trails.
+- Fly up to the casino on the island above the valley and play together in 3D: slots, a comet everyone rides at once, a lucky wheel, a star drop, a crystal cave, roulette, blackjack, dice against each other.
+  Run, jump, wave, dress up in the hat shop, trade coins, hats and trails, and knock each other over for fun with four play weapons.
 
 People with the right permissions also get a control room: members, invitations, roles, reports, an announcement for everyone and
 a log nobody can edit.
@@ -55,11 +55,17 @@ Vercel's free Hobby plan is for non-commercial use only.
 ## The casino
 
 - **Coins are play money.** They can't be bought, sold or cashed out, and nothing in the code can do so. Everyone starts with 1,000; the fountain
-  gives 200 a day, more for every day in a row, up to 500. Before you connect any real money to it, talk to a lawyer: that would make it real gambling.
+  gives 200 a day, more for every day in a row, up to 500. A small prize waits every 5 minutes: 20 coins, then 5 more each time, starting over each
+  day (UTC). Before you connect any real money to it, talk to a lawyer: that would make it real gambling.
 - **It is not certified.** Only an accredited testing lab can certify a gambling game. What it does have: results decided in the database and never in the
   browser, a fingerprint of every seed shown before the bet and a button that works each result out again, published returns, an 18+ question,
   a daily loss limit (1,000 to begin with; lower counts at once, higher from tomorrow), breaks nobody can undo early, a reminder every 45 minutes, and no autoplay.
-- **What comes back over time:** slots 98.05 % plus the pot, roulette 97.30 %, blackjack about 99.5 % with good play, dice 100 %.
+- **What comes back over time:** slots 98.05 % plus the pot, roulette 97.30 %, blackjack about 99.5 % with good play, dice 100 %,
+  star drop 97.7 % (gentle), 98.5 % (lively) or 97.8 % (wild), lucky wheel 97.96 %, crystal cave 98 %, comet 98 %. Parts of a coin are rounded down.
+- **Sound and camera:** the speaker button sets the volume (shared with the rest of Blob) and turns off the wild camera, with its shakes and warps. Reduced motion turns it off too.
+- **Play fights:** F or a right click strikes, R lets the great move go once the power is full, Shift dashes, Q takes the next weapon. No coins are at stake,
+  whoever goes down is up again in seconds, and nobody at a game can be touched. "Play fights" off in the menu's settings leaves a member out of it.
+- **Music:** an original theme made in the browser, with its own switch in the menu's settings.
 - **Who may enter:** everyone whose role has `casino.play`. Take it away from a role in the control room to close the casino to it.
 
 ## Checks
@@ -102,7 +108,7 @@ npm run test:live   # real accounts on a real, fresh project; see the top of the
 - When a moderator removes a message, its photo closes for everyone but the sender and people reviewing a report on it. The file
   itself may stay in storage.
 - After a long disconnect, edits to messages further back than the newest 200 loaded ones show up on reload.
-- In the casino, positions, feelings and the reels others see are reported by the browsers. A member with technical skill could fake where they stand,
+- In the casino, positions, feelings, blows and the reels others see are reported by the browsers. A member with technical skill could fake where they stand or a fight,
   but never coins, cards or results. There is no free text in there, only gestures.
 - The 18+ question is a question. Nobody's age is verified.
 - Two accounts of the same person can trade with each other, so coins say nothing about skill.

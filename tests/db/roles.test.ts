@@ -53,7 +53,7 @@ describe('who may do what', () => {
     'conversation_reads', 'pin_message', 'react', 'search_messages', 'set_block', 'set_conversation_prefs']
   // open to members whose role has casino.play
   const forPlayers = ['answer', 'blackjack', 'blackjack_act', 'blackjack_bet', 'blackjack_deal', 'buy', 'duel_close', 'duel_open', 'duel_take', 'enter', 'fountain',
-    'history', 'looks', 'offer', 'proofs', 'reseed', 'roulette', 'roulette_bet', 'set_limit', 'spin', 'take_break', 'things', 'wear'].map((n) => `casino_${n}`)
+    'gift', 'history', 'looks', 'mines_open', 'mines_start', 'mines_take', 'offer', 'plinko', 'proofs', 'reseed', 'rocket', 'rocket_bet', 'rocket_out', 'roulette', 'roulette_bet', 'set_limit', 'spin', 'take_break', 'things', 'wear', 'wheel'].map((n) => `casino_${n}`)
 
   for (const [name, allowed, args] of matrix) for (const who of ROLES) {
     const ok = allowed.includes(who)

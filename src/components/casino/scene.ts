@@ -1,19 +1,23 @@
-import { AURAS, type AuraKey } from "@/lib/auras";
-import { ROUND, BETS_CLOSE, WHEEL, winningLines, LINES } from "@/lib/casino/rules";
+import { AURAS } from "@/lib/auras";
+import { ROUND, BETS_CLOSE, heightAt, WHEEL, winningLines, LINES } from "@/lib/casino/rules";
 import type { HatKey, TrailKey } from "@/lib/casino/things";
-import type { Duel, RouletteRound, Table } from "@/lib/casino/types";
+import type { Cave, Duel, Rocket, RouletteRound, Table } from "@/lib/casino/types";
 import type { Guest, Program, V3 } from "../world/engine";
 import { ISLAND } from "../world/places";
-import { cards, dice, reels, sign, wheel } from "./art";
-import { BJ, bjPoint, DICE, FLOOR, FOUNTAIN, HOME, SHOP, SOLID, SPAWN, STATION_KEYS, STATIONS, WHEEL_AT, type StationKey, type XZ } from "./floor";
+import { cards, CUP_COLOURS, dice, FIELD_COLOURS, lucky, PEG, reels, sign, stars, wheel } from "./art";
+import { before, BJ, bjPoint, CAVE, DICE, FLOOR, FOUNTAIN, HOME, LUCKY, ROCKET, SHOP, SOLID, SPAWN, STARS, STATION_KEYS, STATIONS, WHEEL_AT, type StationKey, type XZ } from "./floor";
+import { WEAPON_KEYS, type WeaponKey } from "./arms";
+import { colours, drawBody, feels, lin, moveBody, newBody, RUNS, speed, type Body, type Colours, type Look, type RGB, type Stuff } from "./body";
+import { fitsBlow, type Blow } from "./arms";
+import { createFight, RING, type Sounds } from "./fight";
+import { point, type Mood } from "./figure";
+import { force, mood, settle, tremble, type Recoil } from "./mood";
 import { BIT_FRAG, BIT_VERT, STAIN_FRAG, STAIN_VERT, STUFF, THING_FRAG, THING_VERT } from "./shaders";
 import { makeShapes, place, times, type Mat, type ShapeKey } from "./shapes";
 
 // Everything in the casino that moves: people, camera, wheel, reels, cards, dice, coins. Nothing here decides a game;
 // it plays back what the database said. Positions are on the floor's own axes (see floor.ts) and move to the island when drawn.
-const TAU = Math.PI * 2, SPEED = 5.4, SIZE = 0.55, UP = SIZE * 0.86;
-type RGB = [number, number, number];
-const lin = (hex: string): RGB => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255].map((x) => x ** 2.2) as RGB; };
+const TAU = Math.PI * 2, SPEED = 5.4;
 const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 const mix = (a: number, b: number, k: number) => a + (b - a) * k;
 const ease = (k: number) => { k = clamp(k, 0, 1); return k * k * (3 - 2 * k); };
@@ -22,19 +26,20 @@ const GOLD: RGB = lin("#ffc65c"), WHITE: RGB = [1, 1, 1], INK: RGB = lin("#1d0a3
 const PAINT = { pink: lin("#ff3da5"), red: lin("#f0304f"), cream: lin("#fff0dc"), green: lin("#27c58a"), blue: lin("#4c7dff"), purple: lin("#7a2bff"), night: lin("#2a1360"), ice: lin("#9fe8ff"), black: lin("#1b1026") };
 const CHIP = [lin("#b400ff"), lin("#ff3d8b"), lin("#2fb7ff"), lin("#2fd08a"), lin("#ffb13d"), lin("#f4f0ff")];
 
-export type Look = { name: string; aura: AuraKey; hat: HatKey | null; trail: TrailKey | null };
+export type { Look };
 /** What travels between players: where someone is, where they are heading, and the seat they took. */
-export type Step = { x: number; z: number; a: number; vx: number; vz: number; s?: string | null };
-type Body = {
-  id: string; look: Look; x: number; z: number; y: number; vy: number; a: number; vx: number; vz: number; tx: number; tz: number; heard: number;
-  seat: { key: StationKey; i: number } | null; hop: { from: V3; to: V3; t: number; for: number; high: number } | null;
-  squash: number; spring: number; phase: number; blink: number; wave: number; joy: number; born: number; gone: number; trailed: number; seed: number;
-};
+export type Step = { x: number; z: number; a: number; vx: number; vz: number; s?: string | null; /** The weapon they carry, and whether they stay out of fights. */ w?: number; p?: 0 | 1 };
 type Bit = { x: number; y: number; z: number; vx: number; vy: number; vz: number; t: number; for: number; size: number; c: RGB; kind: number; turn: number; spin: number; fall: number; floor: boolean };
 type Reel = { at: number; v: number; to: number | null; stopAt: number };
 type Machine = { reels: Reel[]; lever: number; pulled: number; lit: number; glow: number; stops: number[] | null; done: (() => void) | null; t: number };
 type Card = { key: string; face: number; hidden: boolean; from: V3; to: V3; ry: number; t: number; wait: number; flip: number };
 type Throw = { duel: Duel; t: number; round: number; done: () => void; dice: { x: number; z: number; ry: number; sx: number; sz: number; spin: number }[]; told: boolean };
+
+type Star = { way: number[]; t: number; row: number; own: boolean; risk: number; done: (() => void) | null; c: RGB };
+/** A great win: the air is drawn in for `wait` seconds, then it blows. */
+type Nova = { id: string; tier: 2 | 3; t: number; wait: number; at: V3; blown: boolean };
+const DROP = 0.19, DROPS = 0.3 + 12 * DROP + 0.16;
+const HAZE = [lin("#ffd86a"), lin("#ff5cb8"), lin("#7fe0ff"), lin("#c58bff"), WHITE];
 
 export type Scene = Guest & {
   /** Where the player wants to go, seen from the camera: x to the right, y ahead. */
@@ -56,7 +61,16 @@ export type Scene = Guest & {
   gone: (id: string) => void;
   moved: (id: string, s: Step) => void;
   mine: () => Step;
-  wave: (id: string, joy?: boolean) => void;
+  feel: (id: string, mood: Mood) => void;
+  /** For the menu: the camera comes round to the front, and the weapon may be shown. */
+  pose: (on: boolean, armed?: boolean) => void;
+  /** Slow steps instead of a run. */
+  stroll: (on: boolean) => void;
+  // the play fights
+  strike: () => void; great: () => boolean; dodge: () => void; arm: (w: WeaponKey) => void; peace: (on: boolean) => void; heard: (id: string, b: unknown) => void;
+  fighter: () => { hp: number; power: number; arms: WeaponKey; peace: boolean; down: boolean; busy: boolean };
+  /** Life over somebody's head, or null while there is nothing to tell. */
+  health: (id: string) => number | null;
   burst: (id: string, coins: number) => void;
   jackpot: (id: string) => void;
   /** Tries things on without owning them. */
@@ -69,6 +83,19 @@ export type Scene = Guest & {
   halt: (machine: number, stops: number[], quick: boolean, done?: () => void) => void;
   slack: (machine: number) => void;
   pot: (n: number) => void;
+  /** Lets a star fall this way through the pegs. */
+  star: (way: number[], risk: number, own: boolean, done?: () => void) => void;
+  risk: (risk: number) => void;
+  /** Turns the lucky wheel to this field. */
+  lucky: (field: number, own: boolean, done?: () => void) => void;
+  cave: (c: Cave | null) => void;
+  rocket: (r: Rocket | null) => void;
+  /** The whole world celebrates this person. */
+  nova: (id: string, tier: 2 | 3) => void;
+  /** A knock against the camera. */
+  punch: (hard: number) => void;
+  /** Whether the camera may fly about. */
+  wild: (on: boolean) => void;
   /** How much of the screen's right and bottom the controls cover. */
   room: (right: number, bottom: number) => void;
   calm: (on: boolean) => void;
@@ -76,26 +103,44 @@ export type Scene = Guest & {
   head: (id: string) => { x: number; y: number; near: number } | null;
   people: () => string[];
 };
-export type Listeners = { near: (key: StationKey | null) => void; heading: () => void; arrived: (key: StationKey) => void; sound: (name: "step" | "jump" | "land" | "tick" | "stop" | "card" | "dice" | "ball" | "drop") => void; frame: () => void };
+export type Listeners = { near: (key: StationKey | null) => void; heading: () => void; arrived: (key: StationKey) => void; sound: (name: "step" | "jump" | "land" | "tick" | "stop" | "card" | "dice" | "ball" | "drop" | "peg", n?: number) => void; boom: (at: V3, power: number) => void; frame: () => void; fight: { send: (b: Blow) => void; sound: Sounds; out: (who: string, by: string, w: WeaponKey) => void; met: (n: number) => void } };
 
 export function createScene(me: string, mine: Look, on: Listeners): Scene {
-  const shapes = makeShapes(), people = new Map<string, Body>(), bits: Bit[] = [], MOST = 1400;
-  const born = (id: string, look: Look, x: number, z: number): Body => ({ id, look, x, z, y: 0, vy: 0, a: Math.PI, vx: 0, vz: 0, tx: x, tz: z, heard: 0, seat: null, hop: null, squash: 0, spring: 0, phase: Math.random() * 9, blink: 2 + Math.random() * 3, wave: 0, joy: 0, born: 0, gone: 0, trailed: 0, seed: Math.random() * 60 });
+  const shapes = makeShapes(), people = new Map<string, Body>(), bits: Bit[] = [], MOST = 2400;
+  const born = newBody;
   const self = born(me, mine, ...SPAWN); people.set(me, self);
-  const dealer = born("dealer", { name: "Dealer", aura: "eclipse", hat: "tophat", trail: null }, BJ[0], BJ[1] - 1.35); dealer.a = 0; dealer.born = 1; dealer.y = 0.62;
+  const dealer = born("dealer", { name: "Dealer", aura: "eclipse", hat: "tophat", trail: null }, BJ[0], BJ[1] - 1.35); dealer.a = 0; dealer.born = 1; dealer.peace = true;
   let gl: WebGL2RenderingContext | null = null, thing: Program, stain: Program, bit: Program, vao: WebGLVertexArrayObject | null = null, bitsVao: WebGLVertexArrayObject | null = null, bitsBuffer: WebGLBuffer | null = null;
-  let art = {} as Record<"reels" | "wheel" | "cards" | "dice" | "sign", WebGLTexture | null>, pot = 0, painted = -1;
+  let art = {} as Record<"reels" | "wheel" | "cards" | "dice" | "sign" | "stars" | "lucky", WebGLTexture | null>, pot = 0, painted = -1;
   const cloud = new Float32Array(MOST * 10);
   let time = 0, still = false, offset = 0, pushX = 0, pushY = 0, yaw = 0, pitch = 0.24, reach = 7.6, reachTo = 7.6, handled = 0, goal: { x: number; z: number; key: StationKey | null; t: number; stuck: number } | null = null;
-  let near: StationKey | null = null, stepped = 0, shape = { tanX: 1, tanY: 0.577, width: 1, height: 1 }, roomX = 0, roomY = 0, wantX = 0, wantY = 0, shake = 0, falling = -1, here = 0;
+  let near: StationKey | null = null, stepped = 0, shape = { tanX: 1, tanY: 0.577, width: 1, height: 1 }, roomX = 0, roomY = 0, wantX = 0, wantY = 0, shake = 0, falling = -1, tilt = 0, strolling = false, posing = false, shows = false, lean = 0, glow = 0, gloom = 0, here = 0;
   const eye: V3 = [0, 3.8, 15.8], look: V3 = [0, 1, 9];
   const guestEye: V3 = [0, 0, 0], guestLook: V3 = [0, 0, 0];
+
+  // ───── what the lens does
+  const recoil: Recoil = { x: 0, y: 0, vx: 0, vy: 0 };
+  /** A hit: how hard it trembles, and where it throws the camera. */
+  const jolt = (hard: number, x = 0, y = 0) => { shake = Math.max(shake, hard); recoil.vx += x; recoil.vy += y; };
+  let ripple: { at: V3; t: number; power: number } | null = null;
+  const stir = (x: number, y: number, z: number, power: number) => { ripple = { at: [x + ISLAND[0], y + ISLAND[1], z + ISLAND[2]], t: 0, power }; };
 
   // ───── the games
   let round: RouletteRound | null = null, table: Table | null = null, spin = { angle: 0, ball: 0, out: 1.33, up: 1.03, known: -1, from: 0, d: 0, t0: 0, rolling: false }, thrown: Throw | null = null;
   const laid: Card[] = [];
   const machines: Machine[] = [0, 1, 2, 3, 4].map((m) => ({ reels: [0, 1, 2].map((r) => ({ at: (m * 7 + r * 5) % 24, v: 0, to: null, stopAt: 0 })), lever: 0, pulled: 0, lit: 0, glow: 0, stops: null, done: null, t: 0 }));
   const faces = [0, 1, 2, 3, 4].map((m) => { const [x, z] = STATIONS[`slots${m}` as StationKey].at, l = Math.hypot(x, z); return { x, z, fx: -x / l, fz: -z / l, h: Math.atan2(-x, -z) }; });
+
+  const stand = (at: XZ) => { const h = Math.atan2(-at[0], -at[1]); return { at, h, m: place(at[0], 0, at[1], h) }; };
+  const pad = stand(ROCKET), fortune = stand(LUCKY), board = stand(STARS), cavern = stand(CAVE);
+  /** A place near a stand, seen from its front: to the right, up, forwards. */
+  const from = (s: { at: XZ }, x: number, y: number, z: number): V3 => { const [a, b] = before(s.at, z, -x); return [a, y, b]; };
+  const fallen: Star[] = []; let risk = 1, paintedRisk = -1, cups = new Float32Array(13);
+  const luck = { angle: 0, from: 0, to: 0, t: 0, for: 0, own: false, done: null as (() => void) | null };
+  let cave: Cave | null = null, caveT = 0, ride: Rocket | null = null, flown = 0, wrecked = 0;
+  const clock = () => Date.now() + offset;
+  /** The comet's way through the sky, `ms` after it took off. */
+  function cometAt(ms: number): V3 { const s = Math.max(0, ms / 1000), y = 0.3 + (3.1 * s * s) / (s + 1.3), r = Math.min(3.2, s * 0.32), a = s * 1.3; return [ROCKET[0] + Math.cos(a) * r - r, y, ROCKET[1] + Math.sin(a) * r]; }
 
   // ───── bits of light and gold
   function spark(b: Partial<Bit> & { x: number; y: number; z: number; c: RGB }) {
@@ -115,7 +160,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     const d = Math.hypot(x - b.x, z - b.z);
     b.hop = { from: [b.x, b.y, b.z], to: [x, y, z], t: 0, for: clamp(0.34 + d * 0.05, 0.36, 0.9), high: high + d * 0.08 }; b.vx = b.vz = b.vy = 0; b.squash = 0.12;
   }
-  function takeSeat(b: Body, key: StationKey, i: number) { const s = seatOf(key, i); b.seat = { key, i }; hopTo(b, s.at[0], s.y, s.at[1]); }
+  function takeSeat(b: Body, key: StationKey, i: number) { const s = seatOf(key, i); b.seat = { key, i, high: s.y > 0.5 }; b.ready = 0; b.strike = null; hopTo(b, s.at[0], s.y, s.at[1]); }
   function leaveSeat(b: Body) {
     if (!b.seat) return;
     const s = seatOf(b.seat.key, b.seat.i), c = STATIONS[b.seat.key].at; let dx = s.at[0] - c[0], dz = s.at[1] - c[1]; const l = Math.hypot(dx, dz) || 1; dx /= l; dz /= l;
@@ -125,9 +170,15 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     for (const [x, z, r] of SOLID) { const dx = b.x - x, dz = b.z - z, d = Math.hypot(dx, dz), m = r + 0.42; if (d < m) { b.x = x + (dx / (d || 1)) * m; b.z = z + ((dz || 0.01) / (d || 1)) * m; } }
     const d = Math.hypot(b.x, b.z); if (d > FLOOR - 0.5) { b.x *= (FLOOR - 0.5) / d; b.z *= (FLOOR - 0.5) / d; }
   }
+  const fight = createFight({
+    self, people, time: () => time, still: () => still, tame: () => tame, spark: (b) => spark(b), some: (n) => some(n), ring: (x, z, c, n, v) => ring(x, z, c, n, v), clear: (b) => clear(b), jolt, stir,
+    wave: (x, y, z, r, long, c, tilt = 0) => void waves.push({ x, y, z, r, t: 0, for: long, c, tilt }), punch: (n) => { knock = Math.min(1, Math.max(knock, n)); },
+    ready: () => falling < 0 && !posing && !self.seat && here > 0.95 && !nova, ...on.fight,
+  });
   function walk(dt: number) {
     const b = self; let x = 0, z = 0;
     if (b.seat || falling >= 0) { pushX = b.seat ? pushX : 0; return; }
+    if (fight.bound()) { goal = null; return; }
     const l = Math.hypot(pushX, pushY);
     if (l > 0.08) {
       goal = null; const k = Math.min(1, l) / l, fx = -Math.sin(yaw), fz = -Math.cos(yaw);
@@ -148,33 +199,31 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       }
     }
     if (b.hop) return;
-    const k = 1 - Math.exp(-dt * (x || z ? 11 : 14)); b.vx += (x * SPEED - b.vx) * k; b.vz += (z * SPEED - b.vz) * k;
+    const k = 1 - Math.exp(-dt * (x || z ? 11 : 14)); const fast = SPEED * (strolling ? 0.4 : 1); b.vx += (x * fast - b.vx) * k; b.vz += (z * fast - b.vz) * k;
     if (!x && !z && Math.hypot(b.vx, b.vz) < 0.05) b.vx = b.vz = 0;
     b.x += b.vx * dt; b.z += b.vz * dt; clear(b);
   }
   function live(b: Body, dt: number) {
     const own = b === self;
     b.born = Math.min(1, b.born + dt * 2.2); if (b.gone) b.gone += dt;
+    const busy = !!b.down || !!b.held || !!b.strike || b.dash > 0; b.heavy = Math.max(0, b.heavy - dt); if (busy) { b.blink -= dt; b.spring += (-b.squash * 210 - b.spring * 13) * dt; b.squash += b.spring * dt; if (b.blink < -0.13) b.blink = 2; return; }
     if (!own && b !== dealer && !b.seat && !b.hop) {
       // where they should be by now, had they kept their course
       if (time - b.heard > 3.2) b.vx = b.vz = 0;
       const p = { x: b.tx + b.vx * dt, z: b.tz + b.vz * dt }; clear(p); b.tx = p.x; b.tz = p.z;
       const k = 1 - Math.exp(-dt * 9); if (Math.hypot(b.tx - b.x, b.tz - b.z) > 7) hopTo(b, b.tx, 0, b.tz, 2); else { b.x += (b.tx - b.x) * k; b.z += (b.tz - b.z) * k; }
     }
-    const v = Math.hypot(b.vx, b.vz);
+    const v = speed(b);
     if (b.hop) {
       const h = b.hop; h.t += dt; const k = Math.min(1, h.t / h.for), e = ease(k); b.x = mix(h.from[0], h.to[0], e); b.z = mix(h.from[2], h.to[2], e); b.y = mix(h.from[1], h.to[1], e) + Math.sin(Math.PI * k) * h.high;
       if (h.to[0] !== h.from[0] && !b.seat) b.a = turnTo(b.a, Math.atan2(h.to[0] - h.from[0], h.to[2] - h.from[2]), 0.2);
       if (k >= 1) { b.hop = null; b.y = h.to[1]; thump(b, 0.22); if (own) on.sound("land"); }
     } else if (falling >= 0 && own) { /* the fall moves it */ }
-    else if (b.y > 0 && !b.seat && b !== dealer || b.vy > 0) { b.vy -= 19 * dt; b.y += b.vy * dt; if (b.y <= 0) { b.y = 0; thump(b, clamp(-b.vy * 0.045, 0.1, 0.5)); b.vy = 0; if (own) on.sound("land"); } }
+    else if (b.y > 0 && !b.seat || b.vy > 0) { b.vy -= 19 * dt; b.y += b.vy * dt; if (b.y <= 0) { b.y = 0; thump(b, clamp(-b.vy * 0.045, 0.1, 0.5)); b.vy = 0; if (own) on.sound("land"); } }
     if (b.seat && !b.hop) { const c = STATIONS[b.seat.key].at; const away = b.seat.key === "shop" ? Math.PI : 0; b.a = turnTo(b.a, Math.atan2(c[0] - b.x, c[1] - b.z) + away + (away ? Math.sin(time * 0.9 + b.seed) * 0.35 : 0), 1 - Math.exp(-dt * 8)); }
     else if (v > 0.4) b.a = turnTo(b.a, Math.atan2(b.vx, b.vz), 1 - Math.exp(-dt * 12));
     b.spring += (-b.squash * 210 - b.spring * 13) * dt; b.squash += b.spring * dt;
-    const was = b.phase; if (v > 0.4 && b.y <= 0.01) { b.phase += dt * v * 1.75; if (own && Math.floor(b.phase / Math.PI) !== Math.floor(was / Math.PI)) on.sound("step"); }
     if ((b.blink -= dt) < -0.13) b.blink = 1.8 + Math.random() * 4;
-    b.wave = Math.max(0, b.wave - dt); b.joy = Math.max(0, b.joy - dt);
-    if (b.joy > 0 && b.y <= 0.01 && !b.seat && !b.hop) { b.vy = 4.4; b.y = 0.011; }
     // what they leave behind
     const t = own && tried.trail !== undefined ? tried.trail : b.look.trail;
     if (t && (v > 1 || b.hop) && !b.gone) {
@@ -189,38 +238,150 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       }
     }
   }
+  /** Lays out the skeleton, and hears the own feet. */
+  function pose(b: Body, dt: number) { const was = b.phase, runs = speed(b) > RUNS, beat = (p: number) => Math.floor(p * 2 - (runs ? 0.2 : 0)); moveBody(b, dt, time, b === self && falling >= 0); if (b === self && beat(b.phase) !== beat(was)) { on.sound("step"); if (runs && !still) for (let i = 0; i < 3; i++) spark({ x: b.x, y: 0.08, z: b.z, vx: (Math.random() - 0.5) * 1.6 - b.vx * 0.12, vy: 0.5 + Math.random() * 0.8, vz: (Math.random() - 0.5) * 1.6 - b.vz * 0.12, for: 0.35, size: 0.2, c: colours(b.look.aura).edge }); } }
   let tried: { hat?: HatKey | null; trail?: TrailKey | null } = {};
 
+  // ───── great wins
+  let nova: Nova | null = null, tame = false, lens = 0, knock = 0; const waves: { x: number; y: number; z: number; t: number; for: number; r: number; c: RGB; tilt: number }[] = [];
+  let shot: { t: number; for: number; move: (k: number) => { turn?: number; zoom?: number; lift?: number } } | null = null;
+  const film1 = (long: number, move: NonNullable<typeof shot>["move"]) => { if (!still && !tame) shot = { t: 0, for: long, move }; };
+  function burstOut(n: Nova) {
+    const [x, y, z] = n.at, great = n.tier === 3; n.blown = true; on.boom([x + ISLAND[0], y + ISLAND[1], z + ISLAND[2]], great ? 1 : 0.5); jolt(great ? 1.7 : 1.15, (Math.random() - 0.5) * 5, great ? 9 : 5); lens = great ? 1 : 0.55;
+    for (let i = 0; i < (great ? 5 : 2); i++) waves.push({ x, y: 0.25 + i * 0.5, z, t: -i * 0.13, for: 1.25, r: 19 - i * 1.5, c: HAZE[i]!, tilt: i ? (Math.random() - 0.5) * 0.5 : 0 });
+    // a ball of sparks in all directions, gold thrown high, and after that it rains
+    for (let i = 0; i < some(great ? 620 : 240); i++) { const a = Math.random() * TAU, u = Math.random() * 2 - 0.75, h = Math.sqrt(Math.max(0.05, 1 - Math.min(1, u * u))), v = (great ? 15 : 10) * (0.35 + Math.random() * 0.75); spark({ x, y: y + 0.6, z, vx: Math.cos(a) * h * v, vy: u * v * 0.8, vz: Math.sin(a) * h * v, for: 0.9 + Math.random() * 1.3, size: 0.2 + Math.random() * 0.3, c: HAZE[i % 5]!, fall: 3 }); }
+    fountain(x, y + 0.8, z, great ? 260 : 120, great ? 10 : 7.5, great ? 6 : 4);
+    if (great) for (let i = 0; i < some(420); i++) spark({ x: (Math.random() - 0.5) * 32, y: 9 + Math.random() * 26, z: (Math.random() - 0.5) * 32, vy: -2, for: 5 + Math.random() * 2.5, size: 0.17, c: GOLD, kind: 1, fall: 1.5, spin: 7, floor: true });
+    // it lifts everyone off their feet
+    for (const b of people.values()) { feels(b, b.id === n.id ? "party" : "cheer"); if (!b.seat && !b.hop && b.y <= 0.01 && !still) { b.vy = great ? 9 : 6; b.y = 0.011; } b.squash = 0.3; }
+  }
+  function glory(dt: number) {
+    lens = Math.max(0, lens - dt * (0.35 + lens * 1.1)); knock = Math.max(0, knock - dt * (0.6 + knock * 5));
+    for (let i = waves.length - 1; i >= 0; i--) if ((waves[i]!.t += dt) > waves[i]!.for) waves.splice(i, 1);
+    if (shot && (shot.t += dt) > shot.for) shot = null;
+    if (!nova) return;
+    const n = nova, b = people.get(n.id); n.t += dt; if (b && !n.blown) n.at = [b.x, b.y + 1, b.z];
+    if (!n.blown) {
+      shake = Math.max(shake, 0.85 * (n.t / n.wait) ** 2);
+      if (b) b.squash = 0.06 + Math.sin(time * 60) * 0.05 * (n.t / n.wait);
+      for (let i = 0, m = still ? 1 : Math.ceil(dt * (200 + 500 * (n.t / n.wait))); i < m; i++) { const a = Math.random() * TAU, u = Math.random() * 1.6 - 0.5, r = 4 + Math.random() * 5, f = 0.35 + Math.random() * 0.2, x = Math.cos(a) * r, z = Math.sin(a) * r, y = u * r * 0.7; spark({ x: n.at[0] + x, y: n.at[1] + y, z: n.at[2] + z, vx: -x / f, vy: -y / f, vz: -z / f, for: f, size: 0.2, c: HAZE[i % 5]! }); }
+      if (n.t >= n.wait) burstOut(n);
+    } else if (n.t > n.wait + (n.tier === 3 ? 7 : 3.4)) nova = null;
+  }
+
+  // ───── the newer games
+  function starAt(s: Star): V3 {
+    const at = (r: number) => { let n = 0; for (let i = 0; i < r; i++) n += s.way[i]!; return (n - r / 2) * PEG.wide; }, y = (r: number) => (r > 11 ? PEG.cups + 0.02 : PEG.top - r * PEG.tall + 0.075);
+    const u = (s.t - 0.3) / DROP; if (u < 0) return [0, y(0) + (1 - (s.t / 0.3) ** 2) * 0.42, 0.24];
+    const r = Math.min(11, Math.floor(u)), k = Math.min(1, u - r); return [mix(at(r), at(r + 1), k), mix(y(r), y(r + 1), k * k) + 0.32 * k * (1 - k), 0.24];
+  }
+  const aboard = () => !!ride?.rides.some((x) => x.user === self.id && x.out === null);
+  function newer(dt: number) {
+    for (let i = fallen.length - 1; i >= 0; i--) {
+      const s = fallen[i]!; s.t += dt; const row = Math.min(12, Math.floor((s.t - 0.3) / DROP));
+      if (row > s.row) { s.row = row; const [x, y] = starAt(s), p = from(board, x, y + 0.35, 0.3); if (row < 12) { if (s.own) on.sound("peg", row); if (!still) for (let j = 0; j < 3; j++) spark({ x: p[0], y: p[1], z: p[2], vx: (Math.random() - 0.5) * 1.6, vy: Math.random() * 1.2, vz: (Math.random() - 0.5) * 1.6, for: 0.35, size: 0.1, c: s.c }); } }
+      if (s.t >= DROPS && s.done !== undefined && s.row < 99) { s.row = 99; const cup = s.way.reduce((a, b) => a + b, 0); cups[cup] = 1; if (s.own) { knock = Math.max(knock, 0.25); jolt(0.35, 0, -1.6); } const f = s.done; s.done = null; f?.(); }
+      if (s.t > DROPS + 0.7) fallen.splice(i, 1);
+    }
+    for (let i = 0; i < 13; i++) cups[i] = Math.max(0, cups[i]! - dt * 1.1);
+    if (luck.for) {
+      luck.t += dt; const k = Math.min(1, luck.t / luck.for), was = Math.floor((luck.angle / TAU) * 49 + 0.5); luck.angle = mix(luck.from, luck.to, 1 - (1 - k) ** 3.4);
+      if (luck.own && Math.floor((luck.angle / TAU) * 49 + 0.5) !== was) on.sound("tick");
+      if (k >= 1) { luck.for = 0; const f = luck.done; luck.done = null; f?.(); }
+    } else if (!still && self.seat?.key !== "wheel") luck.angle += dt * 0.12;
+    caveT += dt;
+    // the comet: flames while it flies, a wreck once we hear it has burst
+    if (ride) {
+      const t = clock() - ride.flies_at;
+      if (ride.crash !== null) { wrecked += dt; }
+      else if (t > 0 && t < 29500) {
+        const p = cometAt(t); flown += dt * (still ? 20 : 95); if (self.seat?.key === "rocket") shake = Math.max(shake, t < 900 ? 0.95 : aboard() ? 0.3 + Math.min(0.32, p[1] * 0.012) : 0); // it rumbles for those on board
+        while (flown > 1) { flown--; const r = () => Math.random() - 0.5; spark({ x: p[0] + r() * 0.3, y: p[1] + 0.1, z: p[2] + r() * 0.3, vx: r() * 2.4, vy: -5 - Math.random() * 3, vz: r() * 2.4, for: 0.7 + Math.random() * 0.7, size: 0.3 + Math.random() * 0.45, c: Math.random() < 0.3 ? WHITE : HAZE[Math.floor(Math.random() * 2)]! }); }
+      }
+    }
+  }
+
+  // ───── the lens: colours for what is played and what happens, and the warps that go with it
+  function focus(dt: number) {
+    const key = self.seat?.key ?? null, g = scene.glass!, mine = nova && falling < 0 && (nova.id === self.id || !self.seat) ? nova : null, u = mine && !mine.blown ? clamp(mine.t / mine.wait, 0, 1) : 0, after = mine?.blown ? mine.t - mine.wait : -1, great = mine?.tier === 3;
+    glow = Math.max(0, glow - dt * 0.6); gloom = Math.max(0, gloom - dt * 0.42);
+    if (ripple && (ripple.t += dt) > 0.9) ripple = null;
+    const t = ride && key === "rocket" && ride.crash === null ? clock() - ride.flies_at : -1, high = t > 0 ? clamp(cometAt(t)[1] / 24, 0, 1) : 0, riding = high && aboard() ? high : 0;
+    g.mood = mood({ at: key, height: high, drawn: u * u, blaze: after < 0 ? 0 : (great ? 1 : 0.75) * (1 - ease((after - 0.5) / (great ? 4.6 : 2.2))), glow, gloom });
+    g.haste = after >= 0 && after < 0.4 ? 22 : u ? 9 : glow > 0.4 || gloom > 0.5 ? 10 : 2.6;
+    g.free = !still && !tame; g.roll = tilt;
+    // everything bends about the winner, or about what the camera looks at
+    const c = mine ? mine.at : look; for (let i = 0; i < 3; i++) g.at[i] = c[i]! + ISLAND[i]!;
+    const turning = key === "wheel" && luck.for ? luck.t / luck.for : 1, fall = falling > 0 ? clamp(falling * 0.6, 0.15, 0.6) : 0;
+    g.pinch = u * u * 0.5 - (after >= 0 ? (great ? 0.42 : 0.26) * Math.exp(-after * 3.6) * Math.cos(after * 11) : 0);
+    g.swirl = u * u * u * 0.9 + 0.34 * Math.min(1, turning * 9) * (1 - turning) ** 2.2;
+    g.rush = clamp(lens * 0.9 + knock * 0.5 + fall + riding * 0.55 + u * 0.35, 0, 1.4); g.split = clamp(lens * 1.4 + force(shake) * 0.55 + knock * 0.6 + riding * 0.6 + u * 0.8, 0, 2.4);
+    const m = fight.bend(); if (m) { for (let i = 0; i < 3; i++) g.at[i] = m.at[i]! + ISLAND[i]!; g.pinch += m.pinch; g.swirl += m.swirl; g.rush = Math.max(g.rush, m.rush); g.split = Math.max(g.split, m.split); }
+    g.keep = self.seat || falling >= 0 ? null : { at: [self.x + ISLAND[0], self.y + 0.85 + ISLAND[1], self.z + ISLAND[2]], r: 1.05 };
+    g.ripple = ripple ? { at: ripple.at, r: ripple.t * 8, power: ripple.power * (1 - ripple.t / 0.9) ** 1.5 } : null;
+  }
+
   // ───── the camera
+  /** Turns the eye about what it looks at. */
+  function about(e: V3, l: V3, turn = 0, zoom = 1, lift = 0): V3 { const x = e[0] - l[0], z = e[2] - l[2], c = Math.cos(turn), s = Math.sin(turn); return [l[0] + (x * c - z * s) * zoom, l[1] + (e[1] - l[1]) * zoom + lift, l[2] + (x * s + z * c) * zoom]; }
   function film(dt: number) {
-    const s = self.seat ? STATIONS[self.seat.key] : null, k = still ? 1 : 1 - Math.exp(-dt * (s || self.hop ? 3.4 : 7));
-    roomX += ((s ? wantX : 0) - roomX) * k; roomY += (wantY * (s ? 1 : 0.55) - roomY) * k; reach += (reachTo - reach) * k; handled += dt;
+    let quick = 0; const free = !still && !tame, s = self.seat ? STATIONS[self.seat.key] : null, k0 = still ? 1 : 1 - Math.exp(-dt * (s || self.hop ? 3.4 : 7));
+    roomX += ((s || posing ? wantX : 0) - roomX) * k0; roomY += (wantY * (s || posing ? 1 : 0.55) - roomY) * k0; reach += (reachTo - reach) * k0; handled += dt;
     let e: V3, l: V3;
     if (s) {
       const back = clamp(0.62 / shape.tanX, 1, 1.7) * (1 + roomX * 0.5 + roomY * 0.18); l = s.look; e = [0, 1, 2].map((i) => mix(s.look[i]!, s.eye[i]!, back)) as V3;
       // at the fountain, you and the water share the picture
       if (self.seat!.key === "fountain") { const mx = (self.x - l[0]) * 0.55, mz = (self.z - l[2]) * 0.55; l = [l[0] + mx, l[1], l[2] + mz]; e = [e[0] + mx * 1.7, e[1] + 0.3, e[2] + mz * 1.7]; }
       // the shop is a mirror: you see yourself, the stall behind you
-      if (self.seat!.key === "shop") { const h = Math.hypot(SHOP[0], SHOP[1]), dx = -SHOP[0] / h, dz = -SHOP[1] / h, m = 4.1 * clamp(0.55 / shape.tanX, 1, 1.5); l = [self.x, 1.25, self.z]; e = [self.x + dx * m, 1.95, self.z + dz * m]; }
+      if (self.seat!.key === "shop") { const h = Math.hypot(SHOP[0], SHOP[1]), dx = -SHOP[0] / h, dz = -SHOP[1] / h, m = 3.5 * clamp(0.55 / shape.tanX, 1, 1.5); l = [self.x, 1.12, self.z]; e = [self.x + dx * m, 1.55, self.z + dz * m]; }
       // everyone leans in while the ball rolls
-      const at = (Date.now() + offset) % ROUND; if (self.seat!.key === "roulette" && at > BETS_CLOSE && at < ROUND - 900 && !still) { l = [0, 0.95, 0]; e = [0, 0.95 + 3.3 * back, 1.75 * back]; }
+      const at = clock() % ROUND, key = self.seat!.key; if (key === "roulette" && at > BETS_CLOSE && at < ROUND - 900 && !still) {
+        l = [0, 0.95, 0]; e = [0, 0.95 + 3.3 * back, 1.75 * back];
+        // it circles the wheel, sinks lower with the ball, and ends right over the pocket
+        if (free) { const u = clamp((at - BETS_CLOSE) / 6500, 0, 1); if (u < 1) e = about([0, 0.95 + mix(3.4, 2.0, ease(u)) * back, mix(1.9, 2.5, ease(u)) * back], l, u * u * 3.6 + u * 1.2); else { const a = spin.angle + spin.ball; l = [Math.cos(a) * 0.5, 0.95, WHEEL_AT[1] + Math.sin(a) * 0.5]; e = [l[0] * 1.5, 0.95 + 2.1 * back, WHEEL_AT[1] + (l[2] - WHEEL_AT[1]) * 1.5 + 0.75 * back]; } }
+      }
+      if (free && key === "dice" && thrown && thrown.t < LONG + 0.5) { const u = ease(thrown.t / LONG); l = [DICE[0], 0.5, DICE[1]]; e = about([DICE[0], 0.5 + mix(1.5, 4.4, u) * back, DICE[1] + mix(4.6, 2.2, u) * back], l, (1 - u) * 1.7); quick = 6; }
+      if (free && key === "plinko") { const f = fallen.findLast((x) => x.own && x.row < 99); if (f) { const [x, y] = starAt(f); l = from(board, x * 0.7, y + 0.35, 0.2); e = from(board, x * 0.7 + Math.sin(f.t * 1.3) * 0.7, y + 0.75, 3.1 * Math.max(1, back * 0.9)); quick = 9; } }
+      if (free && key === "wheel" && luck.for) { const u = luck.t / luck.for, v = ease((u - 0.35) / 0.4); l = from(fortune, 0, mix(2.5, 3.6, v), 0.3); e = from(fortune, mix(Math.sin(u * 5) * 1.6, 0.25, v), mix(2.0, 3.75, v), mix(4.4, 2.3, v) * back); quick = 4; }
+      if (key === "rocket" && ride) {
+        const t = clock() - ride.flies_at, up = ride.crash !== null ? cometAt(climb(ride.crash)) : t > 0 ? cometAt(t) : null;
+        if (up && !(ride.crash !== null && wrecked > 1.6)) { const u = Math.min(1, up[1] / 9), side = free ? up[1] * 0.012 : 0; l = [mix(l[0], up[0], u), mix(l[1], up[1] + 0.9, Math.min(1, u * 3)), mix(l[2], up[2], u)]; const [ex, ez] = before(ROCKET, 7.4, 2.4); e = about([ex, l[1] + mix(1, -1.6, u), ez], [up[0], l[1], up[2]], side, 1 + u * 0.15 * back); quick = 7; }
+      }
+      if (free && key === "blackjack" && table?.phase === "play" && table.hands.some((h) => h.user === self.id && h.state === "play")) e = about(e, l, Math.sin(time * 0.35) * 0.22, 0.86);
+    } else if (posing && falling < 0) {
+      const a = self.a + 0.42 + (still ? 0 : Math.sin(time * 0.35) * 0.16), m = 3.9 * clamp(0.62 / shape.tanX, 1, 1.35); l = [self.x, self.y + 0.86, self.z]; e = [self.x + Math.sin(a) * m, self.y + 0.92, self.z + Math.cos(a) * m]; quick = 4.5; if (shows) self.ready = Math.max(self.ready, 0.4);
     } else {
       const v = Math.hypot(self.vx, self.vz);
       // it drifts round behind those who walk, unless they just turned it themselves
       if (v > 1 && handled > 1.2 && !still) { const to = Math.atan2(-self.vx, -self.vz), d = turnTo(0, to - yaw, 1); if (Math.abs(d) < 2.5) yaw += d * (1 - Math.exp(-dt * 0.85)); }
-      const y = falling >= 0 ? 0.9 : self.y * 0.5 + 0.95; l = [self.x, y + reach * 0.135 * clamp(1.2 - pitch, 0, 1), self.z]; // the player stands in the lower third
+      const y = falling >= 0 ? 0.9 : self.y * 0.5 + 1.12; l = [self.x, y + reach * 0.135 * clamp(1.2 - pitch, 0, 1), self.z]; // the player stands in the lower third
       let d = reach * (shape.tanX < 0.6 ? 1.18 : 1); const dx = Math.sin(yaw), dz = Math.cos(yaw), c = Math.cos(pitch);
       // the camera stays on the island
       for (let i = 0; i < 12 && Math.hypot(self.x + dx * d * c, self.z + dz * d * c) > 15.9; i++) d *= 0.93;
+      // and out of whatever stands taller than it
+      if (falling < 0) for (let i = 0; i < 14 && SOLID.some(([x, z, r]) => Math.hypot(x, z) > 8 && Math.hypot(self.x + dx * d * c - x, self.z + dz * d * c - z) < r + 0.55); i++) d *= 0.9;
       const lift = pitch + (1 - d / (reach || 1)) * 0.35; e = [self.x + dx * d * Math.cos(lift), y + 0.35 + Math.sin(lift) * Math.max(d, 4), self.z + dz * d * Math.cos(lift)];
     }
+    if (free && shot) { const m = shot.move(clamp(shot.t / shot.for, 0, 1)); e = about(e, l, m.turn, m.zoom, m.lift); quick = Math.max(quick, 9); }
+    if (free && knock) e = about(e, l, 0, 1 - knock * 0.2);
+    // a great win: in close while the air is drawn in, then flung out over the island, and back in a wide turn
+    if (free && nova && (nova.id === self.id || !self.seat) && falling < 0) {
+      const n = nova, [x, y, z] = n.at, great = n.tier === 3, long = great ? 6 : 2.8, from0 = Math.atan2(e[0] - x, e[2] - z);
+      if (!n.blown) { const u = ease(n.t / n.wait), a = from0 + u * 2.6, d = mix(6, 2.5, u); l = [x, y + 0.1, z]; e = [x + Math.sin(a) * d, y + 0.5 + (1 - u) * 1.4, z + Math.cos(a) * d]; quick = 5; }
+      else { const u = clamp((n.t - n.wait) / long, 0, 1), away = Math.sin(Math.PI * Math.min(1, u * 1.04) ** 0.62), w = 1 - ease((u - 0.66) / 0.34), a = from0 + 2.6 + ease(u) * (TAU - 2.6), d = 2.5 + (great ? 33 : 10) * away; if (w > 0) { const f: V3 = [x + Math.sin(a) * d, y + 1.2 + (great ? 19 : 6) * away, z + Math.cos(a) * d], g: V3 = [x * (1 - away * 0.6), y + (great ? 5 : 2) * away, z * (1 - away * 0.6)]; e = [0, 1, 2].map((i) => mix(e[i]!, f[i]!, w)) as V3; l = [0, 1, 2].map((i) => mix(l[i]!, g[i]!, w)) as V3; quick = u < 0.12 ? 14 : 6; } }
+    }
+    // a great move is a film of its own
+    const act = fight.film(clamp(0.62 / shape.tanX, 1, 1.6)); if (act) { e = act.e; l = act.l; quick = act.quick; } lean += ((act?.roll ?? 0) - lean) * (1 - Math.exp(-dt * 5));
+    const k = quick && !still ? 1 - Math.exp(-dt * quick) : k0;
     for (let i = 0; i < 3; i++) { eye[i]! += (e[i]! - eye[i]!) * k; look[i]! += (l[i]! - look[i]!) * k; }
-    shake = Math.max(0, shake - dt * 1.6);
+    shake = Math.max(0, shake - dt * 1.6); settle(recoil, dt); const loose = still || tame ? 0 : 1, hit = force(shake) * loose; tilt = hit * 0.019 * tremble(time, 7) - recoil.x * 0.05 * loose + lean;
     // leave the middle of what is not covered by controls to the game
-    const f = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]], d = Math.hypot(...f), h = Math.hypot(f[0]!, f[2]!) || 1, rx = -f[2]! / h, rz = f[0]! / h, a = roomX * shape.tanX * d, b = -roomY * shape.tanY * d, j = still ? 0 : shake * shake * 0.16;
-    const wob = (n: number) => Math.sin(time * 47 + n * 9) * j;
+    const f = [look[0] - eye[0], look[1] - eye[1], look[2] - eye[2]], d = Math.hypot(...f), h = Math.hypot(f[0]!, f[2]!) || 1, rx = -f[2]! / h, rz = f[0]! / h, a = roomX * shape.tanX * d, b = -roomY * shape.tanY * d;
+    // the hand that holds the camera: it moves, turns and tilts, each for itself
+    const wob = (n: number) => tremble(time, n) * hit * 0.13, push = (i: number) => ((i === 0 ? rx : i === 2 ? rz : 0) * recoil.x + (i === 1 ? recoil.y : 0)) * loose;
     // it slides aside instead of turning, so tables stay straight
-    for (let i = 0; i < 3; i++) { const aside = i === 0 ? rx * a : i === 2 ? rz * a : 0; guestEye[i] = eye[i]! + ISLAND[i]! + aside + wob(i); guestLook[i] = look[i]! + ISLAND[i]! + aside + (i === 1 ? b : 0) + wob(i); }
+    for (let i = 0; i < 3; i++) { const aside = i === 0 ? rx * a : i === 2 ? rz * a : 0; guestEye[i] = eye[i]! + ISLAND[i]! + aside + wob(i) + push(i); guestLook[i] = look[i]! + ISLAND[i]! + aside + (i === 1 ? b : 0) + wob(i + 3) * 0.55 * Math.min(1.6, d / 6) + push(i) * 0.45; }
   }
   function project(x: number, y: number, z: number) {
     const e = guestEye, f = [0, 1, 2].map((i) => guestLook[i]! - e[i]!), l = Math.hypot(...f), n = f.map((v) => v / l), h = Math.hypot(n[0]!, n[2]!) || 1, r = [-n[2]! / h, 0, n[0]! / h], u = [-r[2]! * n[1]! * -1 * -1, 0, 0];
@@ -242,7 +403,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     if (spin.known === k) {
       const u = clamp((s - spin.t0) / Math.max(1, T - spin.t0), 0, 1); spin.ball = spin.from + spin.d * (1 - u) ** 2.1;
       const drop = ease((u - 0.66) / 0.3), bounce = Math.abs(Math.sin(u * 40)) * (1 - u) * (u > 0.7 ? 1.1 : 0); spin.out = mix(1.33, 0.69, drop) + bounce * 0.12; spin.up = mix(1.03, 0.955, drop) + bounce * 0.32;
-      if (u < 1 && !spin.rolling) { spin.rolling = true; on.sound("ball"); } if (u >= 1 && spin.rolling) { spin.rolling = false; on.sound("drop"); }
+      if (u < 1 && !spin.rolling) { spin.rolling = true; on.sound("ball"); } if (u >= 1 && spin.rolling) { spin.rolling = false; on.sound("drop"); if (self.seat?.key === "roulette") jolt(0.5, 0, -2.2); }
     } else { spin.ball -= dt * 9.5; spin.out = Math.min(1.33, spin.out + dt * 2); spin.up = 1.03; }
   }
   function turnReels(dt: number) {
@@ -265,7 +426,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
   const LONG = 1.7, REST = 1.3;
   function roll(dt: number) {
     if (!thrown) return;
-    const was = thrown.t; thrown.t += dt; if (was < 0.35 && thrown.t >= 0.35) on.sound("dice");
+    const was = thrown.t; thrown.t += dt; if (was < 0.35 && thrown.t >= 0.35) { on.sound("dice"); if (self.seat?.key === "dice") { jolt(0.55, 0, -2.6); stir(DICE[0], 0.4, DICE[1], 0.6); } }
     const sets = thrown.duel.rolls!.length / 4;
     if (thrown.t > LONG && !thrown.told && thrown.round === sets - 1) { thrown.told = true; thrown.done(); }
     if (thrown.t > LONG + REST) { if (thrown.round < sets - 1) toss(thrown.duel, thrown.round + 1, thrown.done); else if (thrown.t > 7) thrown = null; }
@@ -278,12 +439,13 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     shape = s; here = arrived; time += dt;
     if (falling >= 0) {
       falling -= dt;
-      if (falling < 0) { self.y = 0; falling = -1; thump(self, 0.62); shake = 1; const c = AURAS[self.look.aura]; ring(self.x, self.z, lin(c.edge)); ring(self.x, self.z, GOLD, 30, 3.4); fountain(self.x, 0.3, self.z, 26, 5.5, 3); on.sound("land"); on.heading(); }
+      if (falling < 0) { self.y = 0; falling = -1; thump(self, 0.4); self.heavy = still ? 0 : 0.75; jolt(1.1, 0, -5); stir(self.x, 0.3, self.z, 1); const c = AURAS[self.look.aura]; ring(self.x, self.z, lin(c.edge)); ring(self.x, self.z, GOLD, 30, 3.4); fountain(self.x, 0.3, self.z, 26, 5.5, 3); on.sound("land"); on.heading(); }
       else self.y = falling * falling * 9 + falling * 11;
     }
     walk(dt); live(dealer, dt);
-    for (const b of people.values()) { live(b, dt); if (b.gone > 0.5) people.delete(b.id); }
-    turnWheel(dt); turnReels(dt); deal(dt); roll(dt); film(dt);
+    fight.step(dt); for (const b of people.values()) { live(b, dt); pose(b, dt); if (b.gone > 0.5) { fight.leave(b); people.delete(b.id); } }
+    pose(dealer, dt); for (const b of fight.dolls) pose(b, dt);
+    turnWheel(dt); turnReels(dt); deal(dt); roll(dt); newer(dt); glory(dt); film(dt); scene.lens = still || tame ? 0 : lens; focus(dt);
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i]!; b.t += dt; if (b.t > b.for) { bits.splice(i, 1); continue; }
       b.vy -= b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.turn += b.spin * dt;
@@ -303,7 +465,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
 
   // ───── drawing
   function build(g: WebGL2RenderingContext, program: (vs: string, fs: string) => Program) {
-    gl = g; thing = program(THING_VERT, THING_FRAG); stain = program(STAIN_VERT, STAIN_FRAG); bit = program(BIT_VERT, BIT_FRAG);
+    gl = g; thing = program(THING_VERT, THING_FRAG); stain = program(STAIN_VERT, STAIN_FRAG); bit = program(BIT_VERT, BIT_FRAG); fight.build(g, program);
     g.bindVertexArray((vao = g.createVertexArray())); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, shapes.data, g.STATIC_DRAW);
     for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]] as const) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 32, at); }
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, shapes.index, g.STATIC_DRAW);
@@ -315,12 +477,13 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, tall ? g.REPEAT : g.CLAMP_TO_EDGE);
       const x = g.getExtension("EXT_texture_filter_anisotropic"); if (x) g.texParameterf(g.TEXTURE_2D, x.TEXTURE_MAX_ANISOTROPY_EXT, 4); return t;
     };
-    art = { reels: paint(reels(), true), wheel: paint(wheel()), cards: paint(cards()), dice: paint(dice()), sign: paint(sign(pot)) }; painted = pot; g.activeTexture(g.TEXTURE0);
+    art = { reels: paint(reels(), true), wheel: paint(wheel()), cards: paint(cards()), dice: paint(dice()), sign: paint(sign(pot)), stars: paint(stars(risk)), lucky: paint(lucky()) }; painted = pot; paintedRisk = risk; g.activeTexture(g.TEXTURE0);
   }
   const NONE = [0, 0, 0, 0] as const;
-  type Stuff = { kind?: number; c?: RGB; a?: number; made?: readonly number[]; mid?: RGB; edge?: RGB; art?: WebGLTexture | null; cut?: readonly number[] };
+  /** Set while the shadows are drawn upside down, as the black floor shows them. */
+  let mirrored = false;
   function show(key: ShapeKey, m: Mat, { kind = 0, c = WHITE, a = 0, made = NONE, mid, edge, art: t, cut }: Stuff) {
-    const g = gl!, r = shapes.ranges[key]; m = m.slice(); m[12]! += ISLAND[0]; m[13]! += ISLAND[1]; m[14]! += ISLAND[2];
+    const g = gl!, r = shapes.ranges[key]; m = m.slice(); if (mirrored) for (const i of [1, 5, 9, 13]) m[i]! *= -1; m[12]! += ISLAND[0]; m[13]! += ISLAND[1]; m[14]! += ISLAND[2];
     g.uniformMatrix4fv(thing.at("uModel"), false, m); g.uniform4f(thing.at("uColor"), c[0], c[1], c[2], a); g.uniform4f(thing.at("uMade"), kind, made[0]!, made[1]!, made[2]!);
     if (mid) g.uniform3fv(thing.at("uMid"), mid); if (edge) g.uniform3fv(thing.at("uEdge"), edge); if (cut) g.uniform4fv(thing.at("uCut"), cut as number[]); if (t) g.bindTexture(g.TEXTURE_2D, t);
     g.drawElements(g.TRIANGLES, r.count, g.UNSIGNED_SHORT, r.from * 2);
@@ -328,7 +491,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
   const plain = (c: RGB, gloss = 0.5): Stuff => ({ kind: STUFF.plain, c, made: [gloss, 0, 0] }), gold: Stuff = { kind: STUFF.gold, c: GOLD }, glowing = (c: RGB, a = 2): Stuff => ({ kind: STUFF.light, c, a });
 
   /** A hat on top of a body of size 1; `m` is that body. */
-  function wear(hat: HatKey, m: Mat, seed: number, c: { core: RGB; mid: RGB; edge: RGB }) {
+  function wear(hat: HatKey, m: Mat, seed: number, c: Colours) {
     const on = (key: ShapeKey, x: number, y: number, z: number, s: number | V3, stuff: Stuff, ry = 0, rx = 0, rz = 0) => { const [a, b, d] = typeof s === "number" ? [s, s, s] : s; show(key, times(m, place(x, y, z, ry, a, b, d, rx, rz)), stuff); };
     const bob = Math.sin(time * 2.2 + seed) * 0.04;
     switch (hat) {
@@ -346,25 +509,14 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       case "crown": on("crown", 0, 0.76, 0, [0.6, 0.8, 0.6], gold); for (let i = 0; i < 5; i++) { const a = (i / 5) * TAU + Math.PI / 5 * 0; on("bead", Math.cos(a) * 0.67, 1.35, Math.sin(a) * 0.67, 0.075, glowing(i % 2 ? lin("#ff5cb8") : lin("#8fe4ff"), 1.1)); } break;
     }
   }
-  function body(b: Body) {
-    const a = AURAS[b.look.aura] ?? AURAS.violet, c = { core: lin(a.core), mid: lin(a.mid), edge: lin(a.edge) }, v = Math.hypot(b.vx, b.vz), walking = v > 0.4 && b.y <= 0.01 && !b.hop;
-    const grow = b.gone ? Math.max(0, 1 - b.gone * 2) : b.born < 1 ? 1 + 2.7 * (b.born - 1) ** 3 + 1.7 * (b.born - 1) ** 2 : 1, air = clamp(Math.abs(b.hop ? 0.12 : b.vy * 0.022), 0, 0.2), fall = falling >= 0 && b === self ? 0.38 : 0;
-    const step = walking ? Math.abs(Math.sin(b.phase)) : 0, q = b.squash + (walking ? (step - 0.55) * 0.1 : Math.sin(time * 2.1 + b.seed) * 0.018) + air + fall, sy = SIZE * (1 + q) * grow, sw = (SIZE * grow) / Math.sqrt(Math.max(0.3, 1 + q));
-    const y = b.y + sy * 0.86 + step * 0.1, m = place(b.x, y, b.z, b.a, sw, sy, sw, clamp(v * 0.022, 0, 0.13), walking ? Math.sin(b.phase) * 0.06 : 0);
-    show("ball", m, { kind: STUFF.jelly, c: c.core, a: b === self ? 0.1 : 0.04, made: [b.seed, 0.016 + (b.joy ? 0.02 : 0), 0], mid: c.mid, edge: c.edge });
-    const shut = b.blink < 0 && !still ? 0.12 : 1, on = (key: ShapeKey, x: number, y2: number, z: number, s: V3, stuff: Stuff) => show(key, times(m, place(x, y2, z, 0, ...s)), stuff), side = Math.sin(time * 0.6 + b.seed * 3) * 0.02, happy = b.joy > 0;
-    for (const s of [-1, 1]) { on("bead", s * 0.3, 0.24, 0.86, [0.155, 0.215 * shut, 0.12], plain(WHITE, 1)); on("bead", s * 0.29 + side, 0.225, 0.95, [0.085, 0.135 * shut, 0.06], plain(INK, 2)); if (shut === 1) on("bead", s * 0.29 + side + 0.03, 0.29, 1.0, [0.026, 0.036, 0.02], glowing(WHITE, 1)); }
-    on("bead", 0, -0.06, 0.965, happy ? [0.13, 0.12, 0.06] : [0.075, 0.03, 0.04], plain(INK, 0.4));
-    for (const s of [-1, 1]) { const w = walking ? Math.sin(b.phase + (s > 0 ? 0 : Math.PI)) * 0.4 : 0, up = happy ? 0.8 + Math.sin(time * 14 + s) * 0.12 : b.wave > 0 && s > 0 ? 0.72 : 0; show("bead", times(m, place(s * (1.03 + (b.wave > 0 && s > 0 ? 0.1 + Math.sin(time * 13) * 0.16 : 0)), -0.18 + up, 0.16 + w, 0, 0.2)), { kind: STUFF.jelly, c: c.core, made: [b.seed + s, 0, 0], mid: c.mid, edge: c.edge }); }
-    const hat = b === self && tried.hat !== undefined ? tried.hat : b.look.hat; if (hat) wear(hat, m, b.seed, c);
-  }
+  const body = (b: Body) => drawBody(b, { show, time, still, wear, hat: b === self && tried.hat !== undefined ? tried.hat : b.look.hat, armed: !b.peace });
   /** A stack of chips worth about `coins`. */
   function chips(x: number, y: number, z: number, coins: number, hue: number) { const n = clamp(Math.ceil(Math.log2(coins / 5 + 1) * 1.3), 1, 11); for (let i = 0; i < n; i++) { const j = ((i * 37) % 7 - 3) * 0.003; show("tube", place(x + j, y + i * 0.042, z - j, i, 0.115, 0.036, 0.115), plain(i % 3 === 2 ? CHIP[5]! : CHIP[(hue + (i >> 2)) % 5]!, 0.7)); } }
   const hueOf = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
 
   function solid(common: (p: Program) => void) {
     if (!gl || !vao) return;
-    const g = gl; common(thing); g.activeTexture(g.TEXTURE2); g.uniform1i(thing.at("uArt"), 2); g.bindVertexArray(vao); g.uniform3fv(thing.at("uMid"), WHITE); g.uniform3fv(thing.at("uEdge"), WHITE);
+    const g = gl; common(thing); g.uniform4f(thing.at("uShade"), 0, 0, 0, 0); g.activeTexture(g.TEXTURE2); g.uniform1i(thing.at("uArt"), 2); g.bindVertexArray(vao); g.uniform3fv(thing.at("uMid"), WHITE); g.uniform3fv(thing.at("uEdge"), WHITE);
     if (painted !== pot && art.sign) { painted = pot; g.bindTexture(g.TEXTURE_2D, art.sign); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, sign(pot)); g.generateMipmap(g.TEXTURE_2D); }
     // the wheel
     const [wx, wz] = WHEEL_AT, W = 1.2; show("disc", place(wx, 0.905, wz, -spin.angle, W, 1, W), { kind: STUFF.picture, art: art.wheel, cut: [0, 0, 1, 1], made: [0.6, 0.35, 0] });
@@ -388,12 +540,51 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       show("quad", place(x + fx * 0.2, 2.87, z + fz * 0.2, h, 1.2, 0.375, 1), { kind: STUFF.picture, art: art.sign, cut: [0, 0, 1, 1], made: [0, 0.4, 0] });
       const l = times(place(x + fx * 0.05 + fz * 1.02, 1.35, z + fz * 0.05 - fx * 1.02, h), place(0, 0, 0, 0, 1, 1, 1, m.lever * 1.75 - 0.15)); show("tube", times(l, place(0, 0, 0, 0, 0.035, 0.78, 0.035)), gold); show("bead", times(l, place(0, 0.84, 0, 0, 0.115)), plain(PAINT.red, 2));
     });
+    newGames();
     // hats on the shop's counter, the way home
     const [sx, sz] = SHOP, sl = Math.hypot(sx, sz), dx = -sx / sl, dz = -sz / sl, plainAura = { core: lin("#8a3dff"), mid: lin("#c22bff"), edge: lin("#ffc0ff") };
     (["wizard", "crown", "cap"] as const).forEach((k, i) => { const s = (i - 1) * 1.05, w = 0.36; wear(k, times(place(sx + dx * 2.35 + dz * s, 1.39 + Math.sin(time * 1.6 + i) * 0.035, sz + dz * 2.35 - dx * s, time * 0.7 + i, w), place(0, -0.72, 0)), i, plainAura); });
     show("quad", place(HOME[0], 2.1, HOME[1], Math.PI, 3.66, 3.66, 1), { kind: STUFF.swirl });
-    if (here > 0.15) { for (const b of people.values()) body(b); body(dealer); }
+    if (here > 0.15) { for (const b of people.values()) body(b); for (const b of fight.dolls) body(b); body(dealer); }
     g.activeTexture(g.TEXTURE0); g.bindVertexArray(null);
+  }
+
+  function newGames() {
+    const g = gl!, at = (s: { m: Mat }, key: ShapeKey, x: number, y: number, z: number, size: number | V3, stuff: Stuff, ry = 0, rx = 0, rz = 0) => { const [a, b, c] = typeof size === "number" ? [size, size, size] : size; show(key, times(s.m, place(x, y, z, ry, a, b, c, rx, rz)), stuff); };
+    const blink = (i: number, c = lin("#ffe2a0")) => glowing(c, 0.8 + 1.5 * Math.max(0, Math.sin(time * 3.2 + i * 1.3))), wood = plain(lin("#6e2f58"), 0.5), velvet = plain(lin("#8d1f7a"), 0.4), strip = glowing(lin("#e2b0ff"), 1.7);
+    // star drop
+    if (paintedRisk !== risk && art.stars) { paintedRisk = risk; g.bindTexture(g.TEXTURE_2D, art.stars); g.texImage2D(g.TEXTURE_2D, 0, g.RGBA, g.RGBA, g.UNSIGNED_BYTE, stars(risk)); g.generateMipmap(g.TEXTURE_2D); }
+    at(board, "box", 0, 0.18, 0, [3.9, 0.36, 1.1], wood); at(board, "box", 0, 2.5, -0.05, [3.74, 4.5, 0.2], velvet); at(board, "quad", 0, 2.475, 0.07, [3.4, 4.25, 1], { kind: STUFF.picture, art: art.stars, cut: [0, 0, 1, 1], made: [0.3, 0.62, 0] });
+    for (const s of [-1, 1]) { at(board, "tube", s * 1.8, 0.3, 0.05, [0.1, 4.45, 0.1], gold); at(board, "bead", s * 1.8, 4.85, 0.05, 0.17, blink(s)); for (let i = 0; i < 6; i++) at(board, "bead", s * 1.8, 0.8 + i * 0.7, 0.17, 0.06, blink(i + (s > 0 ? 3 : 0))); }
+    at(board, "box", 0, 4.72, 0, [3.9, 0.14, 0.32], gold); at(board, "crown", 0, 4.78, 0, [0.42, 0.62, 0.42], gold);
+    cups.forEach((v, i) => { if (v > 0) for (const y of [0.19, -0.23]) at(board, "box", (i - 6) * PEG.wide, 0.35 + PEG.cups + y, 0.1 + v * 0.05, [PEG.wide * (0.94 + v * 0.3), 0.07 + v * 0.05, 0.1], glowing(lin(CUP_COLOURS[Math.min(i, 12 - i)]!), 0.8 + v * 2.4)); });
+    for (const s of fallen) { const [x, y, z] = starAt(s); at(board, "bead", x, y + 0.35, z, 0.085, glowing(s.c, 1.7)); at(board, "band", x, y + 0.35, z, 0.13, glowing(WHITE, 1.1), 0, Math.PI / 2 + s.t * 5, s.t * 3); }
+    // lucky wheel
+    at(fortune, "tube", 0, 0, 0, [1.25, 0.24, 1.25], wood); at(fortune, "ring", 0, 0.24, 0, [1.15, 0.5, 1.15], strip); for (const s of [-1, 1]) at(fortune, "tube", s * 0.95, 0.1, -0.12, [0.1, 2.7, 0.1], gold, 0, 0, s * 0.36);
+    const up = times(fortune.m, place(0, 2.5, 0.1, 0, 1, 1, 1, Math.PI / 2)); show("tube", times(up, place(0, -0.18, 0, 0, 1.82, 0.15, 1.82)), wood); show("disc", times(up, place(0, 0.02, 0, luck.angle, 1.72, 1, 1.72)), { kind: STUFF.picture, art: art.lucky, cut: [0, 0, 1, 1], made: [0.9, 0.6, 0] }); show("band", times(up, place(0, 0, 0, 0, 1.79, 2.2, 1.79)), gold);
+    for (let i = 0; i < 16; i++) { const a = (i / 16) * TAU; at(fortune, "bead", Math.cos(a) * 1.83, 2.5 + Math.sin(a) * 1.83, 0.16, 0.07, luck.for ? glowing(HAZE[i % 5]!, (i + Math.floor(time * 12)) % 4 ? 0.6 : 2.4) : blink(i)); }
+    at(fortune, "bead", 0, 2.5, 0.2, 0.16, gold); at(fortune, "cone", 0, 4.5, 0.26, [0.16, 0.5, 0.1], plain(PAINT.red, 2), 0, 0, Math.PI);
+    // crystal cave
+    at(cavern, "tube", 0, 0, 0, [1.0, 0.72, 1.0], wood); at(cavern, "band", 0, 0.1, 0, [1.05, 1, 1.05], strip); at(cavern, "box", 0, 0.78, 0, [2.46, 0.14, 2.46], plain(PAINT.night, 0.8)); at(cavern, "box", 0, 0.72, 0, [2.56, 0.08, 2.56], gold);
+    for (let i = 0; i < 25; i++) {
+      const x = ((i % 5) - 2) * 0.46, z = (Math.floor(i / 5) - 2) * 0.46, got = cave?.found.includes(i), bomb = cave?.lie?.includes(i), last = cave?.found.at(-1) === i, k = last ? ease(caveT * 4) : 1;
+      if (got && !bomb) { at(cavern, "box", x, 0.86, z, [0.4, 0.04, 0.4], glowing(PAINT.ice, 0.5)); at(cavern, "cone", x, 0.9 + (last ? (1 - k) * 0.5 : 0) + Math.sin(time * 2 + i) * 0.02, z, [0.13 * k, 0.36 * k, 0.13 * k], glowing(PAINT.ice, 1.05 + (last ? Math.max(0, 1 - caveT) * 2 : 0)), time * 0.7 + i); }
+      else if (bomb) { at(cavern, "box", x, 0.86, z, [0.4, 0.04, 0.4], plain(got ? PAINT.red : PAINT.black, 0.6)); at(cavern, "bead", x, 1.0, z, got ? 0.17 + Math.max(0, 0.6 - caveT) * 0.3 : 0.12, plain(PAINT.black, 2)); at(cavern, "bead", x + 0.06, 1.0 + (got ? 0.19 : 0.13), z, 0.035, glowing(lin("#ffb13d"), 2)); }
+      else at(cavern, "box", x, 0.9 + (cave && !cave.lie ? Math.sin(time * 2.4 + x * 3 + z * 2) * 0.015 : 0), z, [0.4, 0.12, 0.4], plain(cave?.lie ? lin("#3a2a6e") : (i % 2 ? lin("#8a4be0") : lin("#7436cc")), 1.3));
+    }
+    // the comet on its pad
+    at(pad, "tube", 0, 0, 0, [1.75, 0.2, 1.75], wood); at(pad, "ring", 0, 0.2, 0, [1.6, 0.5, 1.6], strip); at(pad, "tube", 0, 0.2, 0, [0.7, 0.06, 0.7], gold); for (const s of [-1, 1]) { at(pad, "tube", s * 1.45, 0.1, -0.7, [0.07, 3.6, 0.07], gold); at(pad, "bead", s * 1.45, 3.75, -0.7, 0.14, blink(s * 2, lin("#ff7ab8"))); } at(pad, "box", 0, 3.4, -0.7, [2.9, 0.1, 0.1], gold);
+    const t = ride ? clock() - ride.flies_at : -9e9, gone = !!ride && ride.crash !== null, flying = !!ride && !gone && t > 0 && t < 29500, idle = !flying && !(gone && wrecked < 2.6);
+    if (flying || idle) {
+      const p = flying ? cometAt(t) : [ROCKET[0], 0.3, ROCKET[1]] as V3, w = idle && t > -1500 && t < 0 && !still ? Math.sin(time * 70) * 0.025 : 0, grow = gone ? ease((wrecked - 2.6) * 2.5) : 1, m = { m: place(p[0] + w, p[1], p[2], pad.h + (flying ? t / 900 : 0), grow, grow, grow, flying ? Math.sin(t / 700) * 0.12 : 0, flying ? Math.cos(t / 900) * 0.12 : 0) };
+      at(m, "ball", 0, 1.15, 0, [0.46, 0.95, 0.46], { kind: STUFF.jelly, c: lin("#ff4fa3"), a: 0.12, made: [3, 0.012, 0], mid: lin("#ff8a4d"), edge: lin("#ffe0f4") }); at(m, "cone", 0, 1.78, 0, [0.27, 0.52, 0.27], gold); at(m, "band", 0, 1.78, 0, 0.29, gold);
+      at(m, "ring", 0, 1.32, 0.4, [0.17, 0.16, 0.17], gold, 0, Math.PI / 2); at(m, "bead", 0, 1.32, 0.38, [0.16, 0.16, 0.09], glowing(PAINT.ice, 1)); for (let i = 0; i < 3; i++) at(m, "horn", Math.cos((i / 3) * TAU + 0.5) * 0.3, 0.75, Math.sin((i / 3) * TAU + 0.5) * 0.3, [0.9, -0.8, 1.2], plain(PAINT.purple, 1.2), -(i / 3) * TAU - 0.5);
+      if (flying) { const f = 1 + Math.sin(time * 53) * 0.16; at(m, "cone", 0, 0.42, 0, [0.3, 1.5 * f, 0.3], glowing(lin("#ff9a3d"), 2), 0, Math.PI); at(m, "cone", 0, 0.42, 0, [0.17, 0.95 * f, 0.17], glowing(lin("#fff3c8"), 3), 0, Math.PI); }
+    }
+    // the rings and the pillar of a great win
+    for (const w of waves) { if (w.t < 0) continue; const k = w.t / w.for, r = 0.6 + w.r * (1 - (1 - k) ** 2.2); show("band", place(w.x, w.y, w.z, 0, r, (1 - k) * 5 + 0.3, r, w.tilt), glowing(w.c, 0.5 + 2.6 * (1 - k))); }
+    if (nova?.blown && nova.tier === 3) { const u = nova.t - nova.wait, r = Math.max(0, 1.1 * Math.min(1, u * 9) * (1 - u / 2.6)) * (1 + Math.sin(time * 40) * 0.05); if (r > 0.01) { show("tube", place(nova.at[0], -0.2, nova.at[2], 0, r, 90, r), glowing(lin("#ffd9ff"), 2.6)); show("tube", place(nova.at[0], -0.2, nova.at[2], time * 3, r * 1.6, 1.4 * Math.max(0, 1 - u), r * 1.6), glowing(GOLD, 2.4)); } }
+    else if (nova && !nova.blown) { const u = nova.t / nova.wait; for (let i = 0; i < 3; i++) show("band", place(nova.at[0], nova.at[1], nova.at[2], time * 5 + i, (1 - u) * 5 + 1.1, 0.5, (1 - u) * 5 + 1.1, i * 1.1 + time * 2, i), glowing(HAZE[i]!, 1.2 + u * 2)); }
   }
 
   function light(common: (p: Program) => void, tall: number) {
@@ -401,26 +592,41 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     const g = gl; g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false);
     common(stain); g.bindVertexArray(vao); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(-2, -2);
     const lay = (x: number, y: number, z: number, r: number, c: RGB, a: number, made: [number, number, number, number]) => { const m = place(x + ISLAND[0], y + ISLAND[1], z + ISLAND[2], 0, r, 1, r); g.uniformMatrix4fv(stain.at("uModel"), false, m); g.uniform4f(stain.at("uColor"), c[0], c[1], c[2], a); g.uniform4f(stain.at("uMade"), ...made); const q = shapes.ranges.disc; g.drawElements(g.TRIANGLES, q.count, g.UNSIGNED_SHORT, q.from * 2); };
-    for (const b of [...people.values(), dealer]) {
+    for (const b of [...people.values(), ...fight.dolls, dealer]) {
+      if (b.id === "dealer" || b.gone > 0.4) continue;
       const lift = b.seat && !b.hop ? seatOf(b.seat.key, b.seat.i).y : 0, up = Math.max(0, b.y - lift), s = 1 / (1 + up * 0.35), c = lin((AURAS[b.look.aura] ?? AURAS.violet).mid);
-      lay(b.x, lift + 0.025, b.z, (lift ? 0.5 : 0.95) * (1 + up * 0.12), [0, 0, 0], 0.62 * s, [0, 0, 0, 1]);
-      if (!lift) lay(b.x, 0.03, b.z, 1.7, c, 0.3 * s, [0, 0, 0, 0]);
+      lay(b.x, lift + 0.025, b.z, (lift ? 0.45 : 0.72) * (1 + up * 0.12), [0, 0, 0], 0.62 * s, [0, 0, 0, 1]);
+      if (!lift && !b.doll) lay(b.x, 0.03, b.z, 1.5, c, 0.26 * s, [0, 0, 0, 0]);
       if (b === self && !lift) lay(b.x, 0.035, b.z, 0.95, lin((AURAS[b.look.aura] ?? AURAS.violet).edge), 0.5 * s, [1, 0.8, 0.05, 0]);
     }
-    if (near && !self.seat) { const [x, z] = STATIONS[near].at; lay(x, 0.04, z, near.startsWith("slots") ? 1.75 : near === "home" ? 2.2 : 3.4, GOLD, 0.55 + Math.sin(time * 4) * 0.2, [1, 0.93, 0.022, 0]); }
+    for (const [x, z] of [STARS, LUCKY, CAVE, ROCKET]) lay(x, 0.022, z, 2.9, [0, 0, 0], 0.6, [0, 0, 0, 1]);
+    lay(RING[0], 0.024, RING[1], RING[2], lin("#ff4f8e"), 0.5, [1, 0.95, 0.018, 0]); lay(RING[0], 0.024, RING[1], RING[2] * 0.62, lin("#ff4f8e"), 0.3, [1, 0.95, 0.02, 0]);
+    if (near && !self.seat) { const [x, z] = STATIONS[near].at; lay(x, 0.04, z, near.startsWith("slots") ? 1.75 : ["home", "wheel", "plinko", "mines", "rocket"].includes(near) ? 2.3 : 3.4, GOLD, 0.55 + Math.sin(time * 4) * 0.2, [1, 0.93, 0.022, 0]); }
     if (goal && !goal.key) lay(goal.x, 0.04, goal.z, 0.5 + Math.sin(time * 7) * 0.05, WHITE, 0.8, [1, 0.78, 0.08, 0]);
     g.disable(g.POLYGON_OFFSET_FILL);
+    if (fight.dark > 0.003) {
+      // the world goes out; what is left of people are shadows, and what the black floor shows of them
+      fight.drawVoid(g, common, false); g.depthMask(true); g.clear(g.DEPTH_BUFFER_BIT); common(thing); const lamp = fight.lamp(), few = fight.everyone().filter((b) => !b.seat && !b.gone);
+      g.uniform3f(thing.at("uLamp"), lamp.at[0] + ISLAND[0], lamp.at[1] + ISLAND[1], lamp.at[2] + ISLAND[2]); g.activeTexture(g.TEXTURE2); g.uniform1i(thing.at("uArt"), 2); g.uniform3fv(thing.at("uMid"), WHITE); g.uniform3fv(thing.at("uEdge"), WHITE); g.bindVertexArray(vao);
+      g.uniform4f(thing.at("uShade"), lamp.c[0] * 0.4, lamp.c[1] * 0.4, lamp.c[2] * 0.4, fight.dark * 0.6); mirrored = true; for (const b of few) body(b); mirrored = false;
+      g.uniform4f(thing.at("uShade"), ...lamp.c, fight.dark); for (const b of few) body(b);
+      g.activeTexture(g.TEXTURE0); g.depthMask(false); fight.drawVoid(g, common, true);
+    }
+    fight.drawTrails(g, common);
     let n = 0; for (const b of bits) { const k = b.t / b.for, a = Math.min(1, k * 9) * (1 - Math.max(0, k - 0.55) / 0.45); cloud.set([b.x + ISLAND[0], b.y + ISLAND[1], b.z + ISLAND[2], b.size, ...b.c, a, b.kind, b.turn], n++ * 10); }
     if (n) { common(bit); g.uniform1f(bit.at("uHeight"), tall); g.bindVertexArray(bitsVao); g.bindBuffer(g.ARRAY_BUFFER, bitsBuffer); g.bufferSubData(g.ARRAY_BUFFER, 0, cloud.subarray(0, n * 10)); g.drawArrays(g.POINTS, 0, n); }
     g.depthMask(true); g.disable(g.BLEND); g.bindVertexArray(null);
   }
 
   const shoe: V3 = [BJ[0] - 2.1, 1.25, BJ[1] + 0.35];
+  /** How long after take-off the comet reaches this height. */
+  const climb = (h: number) => (Math.log(h / 100) / 0.16) * 1000;
   const scene: Scene = {
-    eye: guestEye, look: guestLook, build, step, solid, light,
-    push(x, y) { pushX = x; pushY = y; },
-    jump() { if (self.y <= 0.01 && !self.hop && !self.seat && falling < 0) { self.vy = 7; self.y = 0.011; self.squash = 0.2; on.sound("jump"); } },
-    turn(dx, dy) { yaw += dx; pitch = clamp(pitch + dy, 0.08, 1.15); handled = 0; },
+    glass: { mood: mood({ at: null, height: 0, drawn: 0, blaze: 0, glow: 0, gloom: 0 }), haste: 2.6, free: true, roll: 0, at: [...ISLAND], pinch: 0, swirl: 0, rush: 0, split: 0, ripple: null },
+    lens: 0, eye: guestEye, look: guestLook, build, step, solid, light,
+    push(x, y) { pushX = x; pushY = y; if ((x || y) && nova?.blown && nova.t > nova.wait + 1.2) nova = null; },
+    jump() { if (!fight.bound() && self.y <= 0.01 && !self.hop && !self.seat && falling < 0) { self.vy = 7; self.y = 0.011; self.squash = 0.2; on.sound("jump"); } },
+    turn(dx, dy) { if (nova?.blown && nova.t > nova.wait + 1.2) nova = null; yaw += dx; pitch = clamp(pitch + dy, 0.08, 1.15); handled = 0; },
     zoom(by) { reachTo = clamp(reachTo * by, 4, 11); },
     tap(x, y) {
       if (self.seat || falling >= 0) return;
@@ -434,7 +640,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       clear(at); goal = { ...at, key: null, t: 0, stuck: 0 };
     },
     travel(key) { if (self.seat) leaveSeat(self); const s = STATIONS[key].seats[Math.max(0, scene.freeSeat(key))]!; const c = STATIONS[key].at, dx = s.at[0] - c[0], dz = s.at[1] - c[1], l = Math.hypot(dx, dz) || 1; const at = { x: s.at[0] + (dx / l) * 0.5, z: s.at[1] + (dz / l) * 0.5 }; clear(at); goal = { ...at, key, t: 0, stuck: 0 }; },
-    sit(key, i) { goal = null; takeSeat(self, key, i); near = null; on.near(null); on.heading(); },
+    sit(key, i) { goal = null; self.down = null; self.hurt = null; takeSeat(self, key, i); film1(1.5, (k) => ({ turn: (1 - k) ** 3 * 1.7, zoom: 1 + (1 - k) ** 2 * 0.55, lift: (1 - k) ** 2 * 1.6 })); near = null; on.near(null); on.heading(); },
     rise() { leaveSeat(self); yaw = Math.atan2(eye[0] - self.x, eye[2] - self.z); handled = 0; on.heading(); },
     seated: () => self.seat,
     freeSeat(key) { const taken = new Set([...people.values()].filter((b) => b !== self && b.seat?.key === key).map((b) => b.seat!.i)); const all = STATIONS[key].seats.map((s, i) => ({ i, d: Math.hypot(s.at[0] - self.x, s.at[1] - self.z) })).filter((s) => !taken.has(s.i)).sort((a, b) => (key === "blackjack" ? Math.abs(a.i - 2) - Math.abs(b.i - 2) : 0) || a.d - b.d); return all[0]?.i ?? -1; },
@@ -442,20 +648,40 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     leap() { if (self.seat) leaveSeat(self); goal = null; self.hop = null; self.squash = 0.4; hopTo(self, self.x, 26, self.z, 0); self.hop!.for = 0.9; ring(self.x, self.z, lin(AURAS[self.look.aura].edge)); },
     person(id, l, at) {
       const b = people.get(id); if (b) { b.look = l; b.gone = 0; return; }
-      const n = born(id, l, at?.x ?? SPAWN[0], at?.z ?? SPAWN[1]); n.heard = time; if (at?.a !== undefined) n.a = at.a; people.set(id, n); if (at?.s) scene.moved(id, { x: n.x, z: n.z, a: n.a, vx: 0, vz: 0, s: at.s }); ring(n.x, n.z, lin((AURAS[l.aura] ?? AURAS.violet).edge), 22, 2.4);
+      const n = born(id, l, at?.x ?? SPAWN[0], at?.z ?? SPAWN[1]); n.arms = WEAPON_KEYS[at?.w ?? 1] ?? "katana"; n.peace = !!at?.p; n.heard = time; if (at?.a !== undefined) n.a = at.a; people.set(id, n); if (at?.s) scene.moved(id, { x: n.x, z: n.z, a: n.a, vx: 0, vz: 0, s: at.s }); ring(n.x, n.z, lin((AURAS[l.aura] ?? AURAS.violet).edge), 22, 2.4);
     },
     gone(id) { const b = people.get(id); if (b && b !== self && !b.gone) { b.gone = 0.001; ring(b.x, b.z, lin((AURAS[b.look.aura] ?? AURAS.violet).edge), 22, 2); } },
     moved(id, s) {
       const b = people.get(id); if (!b || b === self) return;
       b.heard = time; const [key, i] = (s.s ?? "").split(":"), seat = key && key in STATIONS ? { key: key as StationKey, i: Math.abs(Number(i) || 0) % STATIONS[key as StationKey].seats.length } : null;
-      if (seat) { if (b.seat?.key !== seat.key || b.seat.i !== seat.i) takeSeat(b, seat.key, seat.i); return; }
-      if (b.seat) leaveSeat(b);
+      if (!b.strike) b.arms = WEAPON_KEYS[s.w ?? 1] ?? "katana"; b.peace = !!s.p;
+      if (seat) { b.down = null; if (b.seat?.key !== seat.key || b.seat.i !== seat.i) takeSeat(b, seat.key, seat.i); return; }
+      if (b.seat) leaveSeat(b); if (b.down || b.held) return;
       const v = Math.hypot(s.vx, s.vz), k = v > SPEED ? SPEED / v : 1, at = { x: s.x, z: s.z }; clear(at); b.tx = at.x; b.tz = at.z; b.vx = s.vx * k; b.vz = s.vz * k; if (!v) b.a = s.a;
     },
-    mine: () => ({ x: self.x, z: self.z, a: self.a, vx: self.vx, vz: self.vz, s: self.seat ? `${self.seat.key}:${self.seat.i}` : null }),
-    wave(id, joy) { const b = people.get(id); if (!b) return; if (joy) b.joy = 1.6; else b.wave = 1.8; b.squash = 0.14; },
-    burst(id, coins) { const b = people.get(id); if (!b) return; b.joy = 1.4; fountain(b.x, b.y + 1.1, b.z, clamp(Math.round(6 + Math.sqrt(coins) * 1.3), 8, 90), 5 + Math.min(3, coins / 1500)); },
-    jackpot(id) { const b = people.get(id); if (!b) return; b.joy = 6; shake = 1.2; for (let i = 0; i < 7; i++) setTimeout(() => fountain(b.x, b.y + 1.1, b.z, 90, 7.5, 4.5), i * 420); for (let i = 0; i < some(260); i++) spark({ x: (Math.random() - 0.5) * 30, y: 7 + Math.random() * 9, z: (Math.random() - 0.5) * 30, vy: -1, for: 4 + Math.random() * 2, size: 0.16, c: GOLD, kind: 1, fall: 1.4, spin: 7, floor: true }); },
+    mine: () => ({ x: self.x, z: self.z, a: self.a, vx: self.vx, vz: self.vz, s: self.seat ? `${self.seat.key}:${self.seat.i}` : null, w: WEAPON_KEYS.indexOf(self.arms), p: self.peace ? 1 : 0 }),
+    feel(id, k) { const b = people.get(id); if (b && !b.strike && !b.down) { feels(b, k); b.ready = 0; b.squash = 0.1; } },
+    pose(on, armed = false) { posing = on; shows = armed; if (on) { goal = null; pushX = pushY = 0; } },
+    stroll(on) { strolling = on; },
+    strike: () => { goal = null; fight.strike(); }, great: () => { goal = null; return fight.great(); }, heard(id, b) { if (fitsBlow(b)) fight.heard(id, b); },
+    dodge() { const l = Math.hypot(pushX, pushY), fx = -Math.sin(yaw), fz = -Math.cos(yaw); fight.dodge(l ? fx * pushY - fz * pushX : 0, l ? fz * pushY + fx * pushX : 0); },
+    arm(w) { fight.choose(w); on.heading(); }, peace(p) { self.peace = p; on.heading(); },
+    fighter: () => ({ hp: self.hp, power: fight.power, arms: self.arms, peace: self.peace, down: !!self.down, busy: fight.busy() }),
+    health(id) { const b = people.get(id) ?? fight.dolls.find((d) => d.id === id); return !b || b.gone || (b.hp >= 100 && b.since > 2) || b.seat ? null : b.hp / 100; },
+    burst(id, coins) { const b = people.get(id); if (!b) return; feels(b, "cheer"); fountain(b.x, b.y + 1.1, b.z, clamp(Math.round(6 + Math.sqrt(coins) * 1.3), 8, 90), 5 + Math.min(3, coins / 1500)); },
+    nova(id, tier) { const b = people.get(id); if (!b || (nova && nova.tier > tier)) return; shot = null; nova = { id, tier, t: 0, wait: still ? 0.1 : tier === 3 ? 1.15 : 0.6, at: [b.x, b.y + 1, b.z], blown: false }; },
+    punch(n) { knock = Math.min(1, Math.max(knock, n)); jolt(n > 0.3 ? n : n * 1.6, 0, n * 3); if (n > 0.3) glow = Math.max(glow, Math.min(1, n + 0.35)); },
+    wild(on) { tame = !on; if (tame) shot = null; },
+    star(way, r, own, done) { fallen.push({ way, risk: r, own, t: still ? DROPS - 0.05 : 0, row: still ? 98 : -1, done: done ?? null, c: own ? lin(AURAS[self.look.aura].edge) : HAZE[fallen.length % 5]! }); },
+    risk(r) { risk = r; },
+    lucky(i, own, done) { luck.done?.(); luck.own = own; luck.from = luck.angle % TAU; const to = ((i + (Math.random() - 0.5) * 0.7) / 49) * TAU; luck.to = to + (Math.ceil((luck.from - to) / TAU) + 5) * TAU; luck.t = 0; luck.for = still ? 0.05 : 4.8; luck.done = done ?? null; },
+    cave(c) { if (c && c.found.length !== cave?.found.length) { caveT = 0; const i = c.found.at(-1); if (i !== undefined) { const p = from(cavern, ((i % 5) - 2) * 0.46, 1.1, -(Math.floor(i / 5) - 2) * -0.46), bad = c.lie?.includes(i); for (let j = 0; j < some(bad ? 130 : 22); j++) spark({ x: p[0], y: p[1], z: p[2], vx: (Math.random() - 0.5) * (bad ? 9 : 3), vy: Math.random() * (bad ? 8 : 3.4), vz: (Math.random() - 0.5) * (bad ? 9 : 3), for: 0.5 + Math.random() * 0.6, size: bad ? 0.4 : 0.16, c: bad ? HAZE[j % 2]! : PAINT.ice, fall: 5 }); if (bad) { jolt(1.5, (Math.random() - 0.5) * 6, 5); stir(p[0], p[1], p[2], 1.3); gloom = 1; } } } cave = c; },
+    rocket(r) {
+      const burst = r && r.crash !== null && ride?.round === r.round && ride.crash === null; if (!r || r.crash === null) wrecked = 0; else if (ride?.round !== r.round) wrecked = 9; ride = r; if (!burst) return;
+      wrecked = 0; const p = cometAt(climb(r.crash!)), mine = self.seat?.key === "rocket"; if (mine) { jolt(1.35, (Math.random() - 0.5) * 5, 4); lens = Math.max(lens, 0.45); if (r!.rides.some((x) => x.user === self.id && !x.won)) gloom = 0.9; } on.boom([p[0] + ISLAND[0], p[1] + ISLAND[1], p[2] + ISLAND[2]], 0.28);
+      for (let i = 0; i < some(260); i++) { const a = Math.random() * TAU, u = Math.random() * 2 - 1, h = Math.sqrt(1 - u * u), v = 3 + Math.random() * 8; spark({ x: p[0], y: p[1] + 1, z: p[2], vx: Math.cos(a) * h * v, vy: u * v, vz: Math.sin(a) * h * v, for: 0.8 + Math.random() * 1.2, size: 0.3 + Math.random() * 0.4, c: HAZE[i % 5]!, fall: 3 }); }
+    },
+    jackpot(id) { const b = people.get(id); if (!b) return; feels(b, "party"); jolt(1.3, 0, 4); for (let i = 0; i < 7; i++) setTimeout(() => fountain(b.x, b.y + 1.1, b.z, 90, 7.5, 4.5), i * 420); for (let i = 0; i < some(260); i++) spark({ x: (Math.random() - 0.5) * 30, y: 7 + Math.random() * 9, z: (Math.random() - 0.5) * 30, vy: -1, for: 4 + Math.random() * 2, size: 0.16, c: GOLD, kind: 1, fall: 1.4, spin: 7, floor: true }); },
     fitting(hat, trail) { tried = { hat, trail }; self.squash = 0.16; },
     clock(o) { offset = o; },
     roulette(r) { round = r; },
@@ -482,12 +708,12 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       for (let i = laid.length - 1; i >= 0; i--) if (!seen.has(laid[i]!.key)) laid.splice(i, 1);
     },
     duel(d, done) { if (d.rolls?.length) { if (still) { toss(d, d.rolls.length / 4 - 1, done); thrown!.t = LONG; } else toss(d, 0, done); } },
-    pull(i) { const m = machines[i]!; m.pulled = 1; m.lit = 0; m.glow = 0; m.t = 0; m.stops = null; m.done = null; m.reels.forEach((r) => { r.to = null; r.v = still ? 0 : 12; }); },
+    pull(i) { const m = machines[i]!; if (self.seat?.key === `slots${i}`) jolt(0.3, 0, -2.4); if (self.seat?.key === `slots${i}`) film1(2.4, (k) => ({ zoom: 1 - 0.3 * Math.sin(Math.PI * k ** 0.7), turn: Math.sin(Math.PI * k) * 0.16 })); m.pulled = 1; m.lit = 0; m.glow = 0; m.t = 0; m.stops = null; m.done = null; m.reels.forEach((r) => { r.to = null; r.v = still ? 0 : 12; }); },
     halt(i, stops, quick, done) {
       const m = machines[i]!; m.stops = stops; m.done = done ?? null; const t = Math.max(m.t + 0.12, quick ? 0.3 : 0.75);
       m.reels.forEach((r, k) => {
         const to = stops[k]! + 1; if (still) { r.at = to; r.v = 0; r.to = to; r.stopAt = 0; return; }
-        r.stopAt = t + k * (quick ? 0.12 : 0.42); setTimeout(() => { if (m.stops === stops && i !== 5) on.sound("stop"); }, Math.max(0, (r.stopAt - m.t) * 1000 + 90));
+        r.stopAt = t + k * (quick ? 0.12 : 0.42); setTimeout(() => { if (m.stops === stops) { on.sound("stop"); if (self.seat?.key === `slots${i}`) { knock = Math.max(knock, 0.22); jolt(0.34 + k * 0.08, 0, -1.7 - k * 0.5); } } }, Math.max(0, (r.stopAt - m.t) * 1000 + 90));
         // aim a little ahead of where the reel will be when it starts to brake
         const then = r.at + 27 * (r.stopAt - m.t) + 1.2; r.to = to + Math.ceil((then - to) / 24) * 24; r.at = r.to - 27 * (r.stopAt - m.t) - 1.2; r.v = 27;
       });
@@ -496,10 +722,9 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     pot(n) { pot = n; },
     room(x, y) { wantX = x; wantY = y; },
     calm(v) { still = v; },
-    head(id) { if (id === "wheel") { const p = project(WHEEL_AT[0], 1.75, WHEEL_AT[1]); return p.d < 0.6 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(7 / p.d, 0.4, 1.2) }; } const b = id === "dealer" ? dealer : people.get(id); if (!b || b.gone) return null; const p = project(b.x, b.y + SIZE * 2.05 + (b.look.hat ? 0.42 : 0), b.z); return p.d < 0.6 || Math.abs(p.x) > 1.15 || Math.abs(p.y) > 1.15 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(9 / p.d, 0.5, 1.2) }; },
+    head(id) { if (id === "rocket") { if (!ride || clock() < ride.flies_at || (ride.crash !== null && wrecked > 2.6) || self.seat?.key === "rocket") return null; const c = cometAt(ride.crash !== null ? climb(ride.crash) : clock() - ride.flies_at), p = project(c[0], c[1] + 2.3, c[2]); return p.d < 0.6 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(14 / p.d, 0.5, 1.1) }; } if (id === "wheel") { const p = project(WHEEL_AT[0], 1.75, WHEEL_AT[1]); return p.d < 0.6 || Math.abs(p.x) > 1.05 || Math.abs(p.y) > 1.05 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(7 / p.d, 0.4, 1.2) }; } if (fight.dark > 0.4) return null; const b = id === "dealer" ? dealer : people.get(id) ?? fight.dolls.find((d) => d.id === id); if (!b?.frame || b.gone) return null; const top = point(b.frame.head, 0, 0.3, 0), p = project(top[0], top[1] + 0.2 + (b.look.hat ? 0.28 : 0), top[2]); return p.d < 0.6 || Math.abs(p.x) > 1.15 || Math.abs(p.y) > 1.15 ? null : { x: ((p.x + 1) / 2) * shape.width, y: ((1 - p.y) / 2) * shape.height, near: clamp(9 / p.d, 0.5, 1.2) }; },
     people: () => [...people.keys()],
   };
   return scene;
 }
-export { UP };
 export type { StationKey, XZ };

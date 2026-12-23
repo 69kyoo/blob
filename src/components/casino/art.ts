@@ -1,4 +1,4 @@
-import { colourOf, REELS, WHEEL } from "@/lib/casino/rules";
+import { colourOf, CUPS, FIELDS, REELS, times, WHEEL } from "@/lib/casino/rules";
 // Pictures for the wheel, the reels, the cards, the dice and the sign, painted once when the casino opens.
 type C = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
@@ -75,4 +75,32 @@ export function dice() {
 const board = typeof document === "undefined" ? null : sheet(512, 160);
 export function sign(pot: number) {
   const [el, c] = board!; c.clearRect(0, 0, 512, 160); c.textAlign = "center"; c.textBaseline = "middle"; c.fillStyle = "#5a0f4a"; c.font = font(50, 700); c.fillText("Jackpot", 256, 42); c.font = font(92, 860); c.fillText(pot.toLocaleString("en"), 256, 112, 480); return el;
+}
+
+// The star drop, painted flat: 1024 pixels are 3.4 across, 1280 are 4.25 up. scene.ts knows the same places.
+const star13 = typeof document === "undefined" ? null : sheet(1024, 1280);
+export const PEG = { wide: 0.238, tall: 0.245, top: 3.62, cups: 0.5 } as const; // between two pegs, between two rows, the first row, the cups
+export const CUP_COLOURS = ["#ffd35c", "#ff9a3d", "#ff5c8a", "#e23dff", "#8a5cff", "#4c7dff", "#3a4fb0"];
+export function stars(risk: number) {
+  const [el, c] = star13!, u = 1024 / 3.4, X = (x: number) => 512 + x * u, Y = (y: number) => 1280 - y * u; c.setTransform(1, 0, 0, 1, 0, 0);
+  const g = c.createLinearGradient(0, 0, 0, 1280); g.addColorStop(0, "#1a0b4a"); g.addColorStop(0.6, "#3a1180"); g.addColorStop(1, "#5a1a94"); c.fillStyle = g; c.fillRect(0, 0, 1024, 1280);
+  for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(255,235,255,${0.12 + ((i * 37) % 10) / 26})`; c.beginPath(); c.arc((i * 397) % 1024, (i * 631) % 1280, 1 + (i % 3), 0, TAU); c.fill(); }
+  c.fillStyle = "#ffdf8a"; c.font = font(76, 840); c.textAlign = "center"; c.textBaseline = "middle"; c.fillText("Star drop", 512, 74);
+  for (let r = 0; r < 12; r++) for (let i = 0; i <= r + 2; i++) { const x = X((i - (r + 2) / 2) * PEG.wide), y = Y(PEG.top - r * PEG.tall); c.fillStyle = "rgba(10,0,40,.5)"; c.beginPath(); c.arc(x + 4, y + 7, 12, 0, TAU); c.fill(); c.fillStyle = ball(c, x, y, 11, ["#ffffff", "#ffc9f6", "#c26bff"]); c.beginPath(); c.arc(x, y, 11, 0, TAU); c.fill(); }
+  for (let i = 0; i <= 12; i++) {
+    const x = X((i - 6) * PEG.wide), w = PEG.wide * u - 6, k = Math.min(i, 12 - i), p = CUPS[risk]![k]!; c.fillStyle = CUP_COLOURS[k]!; c.beginPath(); c.roundRect(x - w / 2, Y(PEG.cups + 0.14), w, 100, 16); c.fill();
+    c.fillStyle = k < 2 ? "#4a2100" : "#fff"; c.font = font(p >= 10000 ? 30 : 34, 820); c.fillText(times(p).replace(".00", "").replace(/(\.\d)0×/, "$1×"), x, Y(PEG.cups + 0.14) + 52, w - 6);
+  }
+  return el;
+}
+export const FIELD_COLOURS: Record<number, [string, string]> = { 6: ["#1fae7e", "#168462"], 1: ["#5a49e0", "#4334b4"], 2: ["#ff9d2e", "#d97a14"], 3: ["#22b4e8", "#1688b8"], 0: ["#e23dff", "#b414d6"], 9: ["#221040", "#170a2e"] };
+export function lucky() {
+  const s = 1024, [el, c] = sheet(s, s), m = s / 2, w = TAU / 98; c.translate(m, m);
+  [...FIELDS].forEach((f, i) => {
+    const a = (i / 49) * TAU - TAU / 4, k = Number(f), g = c.createRadialGradient(0, 0, m * 0.3, 0, 0, m); g.addColorStop(0, FIELD_COLOURS[k]![1]); g.addColorStop(1, FIELD_COLOURS[k]![0]);
+    c.fillStyle = g; c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, m * 0.985, a - w, a + w); c.fill(); c.strokeStyle = "rgba(255,226,150,.75)"; c.lineWidth = 3; c.stroke();
+    if (k < 9) { c.save(); c.rotate(a + TAU / 4); symbol(c, k, 0, -m * 0.87, k === 6 ? 24 : 27); c.restore(); }
+  });
+  c.strokeStyle = "#ffcf73"; c.lineWidth = 16; c.beginPath(); c.arc(0, 0, m * 0.98, 0, TAU); c.stroke(); c.fillStyle = "#3a1180"; c.beginPath(); c.arc(0, 0, m * 0.34, 0, TAU); c.fill(); c.lineWidth = 10; c.stroke(); symbol(c, 0, 0, 0, m * 0.25);
+  return el;
 }

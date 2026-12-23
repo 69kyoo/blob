@@ -12,6 +12,15 @@ uniform vec4 uHead[${METEORS}], uTail[${METEORS}];
 uniform sampler2D uNoise;
 vec3 horizon(){ return mix(mix(vec3(1.,.56,.76), vec3(1.,.30,.34), uDusk), mix(vec3(.040,.017,.125), uOwn * .085, .35), uNight); }
 vec3 tone(vec3 c){ c = max(mix(vec3(dot(c, vec3(.3,.55,.15))), c, mix(1.34, 1.08, uNight)), 0.); c = c / (1. + c * .32); return pow(clamp(c, 0., 1.), vec3(1. / 2.2)); }
+// A blast somewhere in the world: a shell of light that runs outwards, split into its colours.
+uniform vec4 uBoom; uniform float uBoomPow;
+vec3 hue(float a){ return mix(mix(vec3(1.,.78,.32), uOwn2 * 1.6, smoothstep(-.2, .7, sin(a))), vec3(.35,.85,1.), smoothstep(.55, 1., sin(a * 2. + 2.)) * .7); }
+vec3 shock(vec3 at){
+  if (uBoomPow < .002) return vec3(0.);
+  vec3 q = at - uBoom.xyz; float d = length(q), w = 2.2 + uBoom.w * .085;
+  vec3 e = (vec3(d) - uBoom.w + vec3(0., w * .7, w * 1.4)) / w, shell = exp(-e * e);
+  return (shell * hue(atan(q.z, q.x) + d * .02) * 1.9 + hue(1.) * exp(-d / 60.) * .35) * uBoomPow;
+}
 float h21(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 `;
 
@@ -22,7 +31,7 @@ out vec3 vDir;
 void main(){ vec2 p = P[gl_VertexID]; vDir = uRay * vec3(p * uTan, -1.); gl_Position = vec4(p, 1., 1.); }`;
 
 export const SKY_FRAG = head + shared + `
-uniform mat3 uRay;
+uniform mat3 uRay; uniform vec3 uEye;
 in vec3 vDir; out vec4 o;
 uniform float uFlip;
 float fbm(vec2 p){ return texture(uNoise, p).r * .5 + texture(uNoise, p * 2.03 + .17).g * .27 + texture(uNoise, p * 4.1 + .41).b * .15 + texture(uNoise, p * 8.3 + .73).a * .08; }
@@ -106,6 +115,13 @@ void main(){
     }
     c += mix(vec3(.62,.52,1.), uOwn2, .35) * (exp(-max(l - 1., 0.) * 1.5) * .30 + .10 / (1. + l * l * .22)) * uNight * (1. - disc);
   }
+  // The blast, seen against the sky: a ring where the eye looks along its shell.
+  if (uBoomPow > .002) {
+    vec3 q = uBoom.xyz - uEye; float b = dot(q, d), m = length(q - d * b), w = 1.6 + uBoom.w * .05; if (b < 0.) m = 1e4;
+    vec3 rim = exp(-abs(vec3(m) - uBoom.w + vec3(0., w * .8, w * 1.6)) / w) + .12 * exp(-max(uBoom.w - m, 0.) / (uBoom.w * .6 + 1.)) * step(m, uBoom.w);
+    float a = atan(d.z, d.x), rays = pow(.5 + .5 * sin(a * 23. + 4. * sin(a * 5.)), 6.) * exp(-m / 26.);
+    c += (rim * 1.5 + vec3(1.,.93,.86) * exp(-m / 5.) * 1.7 + rays * .8) * hue(a * 2. + uBoom.w * .03) * uBoomPow;
+  }
   // Shooting stars: a white head and a tail that burns out.
   for (int i = 0; i < ${METEORS}; i++) if (uTail[i].w > 0.) {
     vec3 h = uHead[i].xyz, ab = uTail[i].xyz - h; float k = clamp(dot(d - h, ab) / max(dot(ab, ab), 1e-6), 0., 1.);
@@ -119,13 +135,16 @@ void main(){
 
 export const LAND_VERT = head + `
 layout(location=0) in vec4 aPos; layout(location=1) in vec4 aDay; layout(location=2) in vec4 aNight;
-uniform mat4 uView, uProj; uniform float uScale, uTime, uFlip; uniform vec3 uShift;
+uniform mat4 uView, uProj; uniform float uScale, uTime, uFlip, uLift; uniform vec3 uShift; uniform vec4 uBoom;
 out vec4 vNight; out vec3 vDay, vAt;
 void main(){
   vec3 p = aPos.xyz * uScale; float g = aPos.w;
   if (g > 39.5) { p.y += .09 * sin(uTime * 1.1 + g * 2.1) ; p.x += .8 * sin(uTime * .07 + g * 1.7); p.z += .7 * cos(uTime * .06 + g * 2.9); }
   else if (g > .5) { p.y += .75 * sin(uTime * (.26 + g * .017) + g * 1.9); p.x += .35 * sin(uTime * .17 + g * 2.7); }
-  p += uShift; vAt = p; vDay = pow(aDay.rgb, vec3(2.2)); vNight = vec4(pow(aNight.rgb, vec3(2.2)), pow(aNight.a, 2.2));
+  p += uShift;
+  // the ground heaves as the blast passes; the casino itself stands firm
+  if (uLift > .001) { float d = length(p - uBoom.xyz), e = (d - uBoom.w) / 7.; p.y += uLift * 3.2 * exp(-e * e) * smoothstep(24., 40., d); }
+  vAt = p; vDay = pow(aDay.rgb, vec3(2.2)); vNight = vec4(pow(aNight.rgb, vec3(2.2)), pow(aNight.a, 2.2));
   p.y *= uFlip; gl_Position = uProj * uView * vec4(p, 1.);
 }`;
 export const LAND_FRAG = head + shared + `
@@ -139,7 +158,7 @@ void main(){
   vec3 nightc = vNight.rgb * 1.15 + own;
   // Light from the sky lies on whatever is high and open.
   nightc += mix(vec3(.05,.5,.36), uOwn2, .5) * uAurora * .035 * smoothstep(4., 40., vAt.y);
-  vec3 c = mix(dayc, nightc, uNight);
+  vec3 c = mix(dayc, nightc, uNight); c += shock(vAt) * (.25 + 1.6 * c);
   float air = 1. - exp(-pow(far / mix(290., 230., uNight), 1.6)), mist = exp(-max(vAt.y, 0.) * .30) * (1. - exp(-max(far - 14., 0.) / 95.));
   vec3 hz = horizon();
   c = mix(c, hz * mix(.92, 1.15, uNight), clamp(air + mist * mix(.30, .55, uNight), 0., .94));
@@ -170,6 +189,7 @@ void main(){
   vec3 c = mix(deep, r, fres * .92);
   float glint = pow(clamp(n2.x * 1.4 + .30, 0., 1.), 16.) * exp(-far / 60.) * smoothstep(8., 30., far); c += mix(vec3(1.), uOwn2, .4) * glint * mix(.5, .55, uNight);
   float mist = 1. - exp(-max(far - 18., 0.) / 120.); c = mix(c, horizon(), mist * .5);
+  c += shock(vAt) * .5;
   o = vec4(tone(c), 1.);
 }`;
 
@@ -198,14 +218,15 @@ void main(){
 /** The halo round every lamp, mushroom and crystal. */
 export const GLOW_VERT = head + `
 layout(location=0) in vec4 aPos; layout(location=1) in vec2 aSize;
-uniform mat4 uView, uProj; uniform float uTime, uHeight, uFlip; uniform vec3 uShift; out float vWarm; out float vA;
+uniform mat4 uView, uProj; uniform float uTime, uHeight, uFlip, uLift; uniform vec3 uShift; uniform vec4 uBoom; out float vWarm; out float vA;
 void main(){
   vec3 p = aPos.xyz; float g = aPos.w;
   if (g > 39.5) { p.y += .09 * sin(uTime * 1.1 + g * 2.1); p.x += .8 * sin(uTime * .07 + g * 1.7); p.z += .7 * cos(uTime * .06 + g * 2.9); }
   else if (g > .5) { p.y += .75 * sin(uTime * (.26 + g * .017) + g * 1.9); p.x += .35 * sin(uTime * .17 + g * 2.7); }
-  p += uShift; p.y *= uFlip; vec4 v = uView * vec4(p, 1.); float far = -v.z; v.xyz *= max(.6, 1. - aSize.x * .55 / max(far, .1));
+  p += uShift; float gone = 0.; if (uLift > .001) { float d = length(p - uBoom.xyz), e = (d - uBoom.w) / 7.; gone = uLift * exp(-e * e); p.y += 3.2 * gone * smoothstep(24., 40., d); }
+  p.y *= uFlip; vec4 v = uView * vec4(p, 1.); float far = -v.z; v.xyz *= max(.6, 1. - aSize.x * .55 / max(far, .1));
   gl_Position = uProj * v; vWarm = aSize.y;
-  vA = (.86 + .14 * sin(uTime * (1.3 + aSize.y * 3.) + p.x * 3.7 + p.z)) * exp(-far / 260.) * smoothstep(.4, 3., far);
+  vA = (.86 + .14 * sin(uTime * (1.3 + aSize.y * 3.) + p.x * 3.7 + p.z)) * exp(-far / 260.) * smoothstep(.4, 3., far) * (1. + 2.2 * gone);
   gl_PointSize = min(uHeight * aSize.x / max(far, .5) * uProj[1][1], 420.);
 }`;
 export const GLOW_FRAG = head + `

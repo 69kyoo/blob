@@ -1,15 +1,16 @@
 "use client";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { AnimatePresence, motion } from "motion/react";
+import { motion } from "motion/react";
 import { LogOut, Undo2 } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { Button, cx, flow, IconButton } from "@/components/ui";
+import { Button, cx, IconButton } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { BETS_CLOSE, betName, cardName, canSplit, colourOf, handValue, isRed, LINE_PAYS, RETURNS, ROUND, SLOT_BETS, SYMBOLS } from "@/lib/casino/rules";
 import { THING_NAMES, isHat, type HatKey, type TrailKey } from "@/lib/casino/things";
 import { usePeople } from "@/lib/people";
 import { ChipRow, Coins, n, Note, STAKES, Symbol, useTick } from "./bits";
 import { nameOf, now, useFloor, useGame } from "./game";
+import { Bar, Comet, CrystalCave, Go, LuckyWheel, Outcome, StarDrop, Stepper } from "./games";
 
 /** What the place one sits at has to offer. */
 export function Panel({ onWallet }: { onWallet: (tab: string) => void }) {
@@ -22,7 +23,7 @@ export function Panel({ onWallet }: { onWallet: (tab: string) => void }) {
         <button type="button" onClick={() => g.rise()} className="flex min-h-11 items-center gap-2 rounded-full px-4 text-soft transition-colors hover:bg-press hover:text-ink"><LogOut aria-hidden className="size-4.5" />Leave<kbd className="hidden rounded-md bg-press px-1.5 text-xs md:pointer-fine:inline">Esc</kbd></button>
       </header>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] md:px-6 md:pb-6">
-        {resting && k !== "shop" && k !== "fountain" ? <Resting until={resting} /> : k === "roulette" ? <Roulette /> : k === "blackjack" ? <Blackjack /> : k === "dice" ? <Dice /> : k === "shop" ? <Shop /> : k === "fountain" ? <Fountain onWallet={onWallet} /> : <Slots />}
+        {resting && k !== "shop" && k !== "fountain" ? <Resting until={resting} /> : k === "roulette" ? <Roulette /> : k === "blackjack" ? <Blackjack /> : k === "dice" ? <Dice /> : k === "shop" ? <Shop /> : k === "plinko" ? <StarDrop /> : k === "wheel" ? <LuckyWheel /> : k === "mines" ? <CrystalCave /> : k === "rocket" ? <Comet /> : k === "fountain" ? <Fountain onWallet={onWallet} /> : <Slots />}
       </div>
     </section>
   );
@@ -32,42 +33,15 @@ const Resting = ({ until }: { until: number }) => (
   <div className="grid justify-items-center gap-3 py-6 text-center"><p className="wide text-2xl">You're taking a break</p><Note>The games open for you again {new Date(until).toLocaleString(undefined, { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}. You can still walk around, dress up and trade.</Note></div>
 );
 
-/** How the last game ended. A return smaller than the stake is never dressed up as a win. */
-function Outcome({ game, idle }: { game: string[]; idle: ReactNode }) {
-  const r = useFloor((s) => s.result), on = r && game.includes(r.game) ? r : null, net = on ? on.won - on.staked : 0;
-  return (
-    <div role="status" className="grid min-h-14 place-items-center text-center">
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.div key={on?.key ?? "idle"} initial={{ opacity: 0, scale: 0.7, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.9 }} transition={{ duration: 0.4, ease: flow }}>
-          {!on ? <div className="text-soft">{idle}</div> : on.game === "jackpot" ? <p className="wide text-3xl">Jackpot! {n(on.won)}</p>
-            : net > 0 ? <p className="wide text-2xl">You won <Coins className="text-good">{net}</Coins></p>
-            : net === 0 ? <p className="text-lg">Your {n(on.staked)} came back</p>
-            : <p className="text-soft">{on.won ? `${n(on.won)} back, ${n(-net)} lost` : `${n(on.staked)} lost`}</p>}
-        </motion.div>
-      </AnimatePresence>
-    </div>
-  );
-}
-function Bar({ left, of, label, hurry }: { left: number; of: number; label: string; hurry?: boolean }) {
-  return (
-    <div className="grid gap-1.5"><p className="flex justify-between text-sm text-soft"><span>{label}</span><span className="tabular-nums">{Math.max(0, Math.ceil(left / 1000))} s</span></p>
-      <div className="well h-2 overflow-hidden rounded-full bg-veil"><div className={cx("h-full origin-left rounded-full transition-transform duration-300 ease-linear", hurry && left < 5000 ? "bg-bad" : "bg-accent")} style={{ transform: `scaleX(${Math.min(1, Math.max(0, left / of))})` }} /></div></div>
-  );
-}
-
 // ───────── slots
 function Slots() {
   const g = useGame(), { spinning, slotBet: bet, pot, coins } = useAll();
-  const [pays, setPays] = useState(false), i = SLOT_BETS.indexOf(bet as never);
+  const [pays, setPays] = useState(false);
   return (
     <div className="grid gap-4">
       <Outcome game={["slots", "jackpot"]} idle={spinning ? "Round they go…" : "Five lines. Three of a kind pays."} />
-      <div className="well flex items-center justify-between rounded-full bg-veil p-1.5">
-        <IconButton label="Smaller bet" disabled={spinning || i <= 0} onClick={() => g.bet(SLOT_BETS[i - 1]!)}><span aria-hidden className="text-2xl leading-none">−</span></IconButton>
-        <p className="flex items-center justify-center gap-2"><span className="text-soft">Bet</span><Coins className="text-lg font-medium">{bet}</Coins></p>
-        <IconButton label="Bigger bet" disabled={spinning || i >= SLOT_BETS.length - 1} onClick={() => g.bet(SLOT_BETS[i + 1]!)}><span aria-hidden className="text-2xl leading-none">+</span></IconButton>
-      </div>
-      <Button data-autofocus aria-disabled={spinning} className={cx("w-full text-lg!", spinning && "opacity-60")} onClick={() => void g.spin()}>{coins < bet ? "Not enough coins" : "Spin"}</Button>
+      <Stepper value={bet} of={SLOT_BETS} onChange={(x) => g.bet(x)} disabled={spinning} />
+      <Go waiting={spinning} onClick={() => void g.spin()}>{coins < bet ? "Not enough coins" : "Spin"}</Go>
       <p className="text-center text-sm text-soft">The pot holds <Coins className="font-medium text-ink">{pot}</Coins>. Three blobs in the middle take {bet === 500 ? "all of it" : `${bet / 5} % of it`} at this bet.</p>
       <button type="button" aria-expanded={pays} onClick={() => setPays(!pays)} className="min-h-11 rounded-full text-sm text-accent hover:bg-press">{pays ? "Hide what pays" : "What pays"}</button>
       {pays && (

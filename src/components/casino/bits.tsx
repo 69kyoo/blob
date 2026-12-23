@@ -23,7 +23,7 @@ export function Counting({ to }: { to: number }) {
   const el = useRef<HTMLSpanElement>(null), at = useRef(to);
   useEffect(() => {
     if (calm || at.current === to) { at.current = to; el.current!.textContent = n(to); return; }
-    const run = animate(at.current, to, { duration: Math.min(1.4, 0.35 + Math.abs(to - at.current) / 2500), ease: "easeOut", onUpdate: (v) => { at.current = v; el.current!.textContent = n(Math.round(v)); } });
+    const run = animate(at.current, to, { duration: Math.min(1.4, 0.35 + Math.abs(to - at.current) / 2500), ease: "easeOut", onUpdate: (v) => { at.current = v; if (el.current) el.current.textContent = n(Math.round(v)); } });
     return () => run.stop();
   }, [to, calm]);
   return <span ref={el} aria-hidden className="tabular-nums">{n(to)}</span>;

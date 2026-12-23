@@ -31,6 +31,8 @@ export function explain(error: unknown): string {
     case "casino_table_limit": return `The most this table takes is ${Number(detail).toLocaleString("en")} coins.`;
     case "casino_wait": return "A round is being played. You're in for the next one.";
     case "casino_late": return "Too late, the table has moved on.";
+    case "casino_early": return "Your next prize isn't ready yet.";
+    case "casino_open": return "Finish your game in the crystal cave first.";
     case "casino_full": return "All five seats are taken this round.";
     case "casino_taken": return "Every place here is taken. Wait a moment or try another.";
     case "casino_gone": return "That offer is no longer there.";

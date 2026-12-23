@@ -1,7 +1,7 @@
 import { head, shared } from "../world/shaders";
 
 /** What a thing is made of. */
-export const STUFF = { plain: 0, jelly: 1, gold: 2, picture: 3, reels: 4, swirl: 5, light: 6, card: 7 } as const;
+export const STUFF = { plain: 0, jelly: 1, gold: 2, picture: 3, reels: 4, swirl: 5, light: 6, card: 7, torn: 8 } as const;
 
 export const THING_VERT = head + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aUv;
@@ -20,7 +20,14 @@ void main(){
 }`;
 export const THING_FRAG = head + shared + `
 in vec3 vAt, vNor, vLocal; in vec2 vUv; out vec4 o;
-uniform vec3 uEye; uniform vec4 uColor, uMade; uniform vec3 uMid, uEdge, uReel, uReelFast; uniform vec4 uCut; uniform sampler2D uArt;
+uniform vec3 uEye; uniform vec4 uColor, uMade; uniform vec3 uMid, uEdge, uReel, uReelFast; uniform vec4 uCut, uShade; uniform vec3 uLamp; uniform sampler2D uArt;
+// While a great move is on, people are shadows with a line of light round them. uShade: its colour, and how far it has come.
+vec4 shade(vec3 c, vec3 n, vec3 v){
+  if (uShade.a <= 0.) return vec4(tone(c), 1.);
+  vec3 to = normalize(uLamp - vAt); float rim = pow(1. - max(dot(n, v), 0.), 2.6), lamp = max(dot(n, to), 0.), near = 1. / (1. + dot(uLamp - vAt, uLamp - vAt) * .05), glow = uMade.x > 5.5 && uMade.x < 6.5 ? .8 : 0.;
+  vec3 s = uShade.rgb * (rim * (.35 + lamp * 2.6) + pow(lamp, 3.) * .34 * near) + c * glow;
+  return vec4(tone(s) * uShade.a, uShade.a);
+}
 vec3 lit(vec3 c, vec3 n, vec3 v, float gloss){
   float top = max(dot(n, normalize(vec3(.25, .9, .42))), 0.), side = max(dot(n, normalize(vec3(-.7, .15, -.6))), 0.);
   vec3 night = vec3(.36,.28,.60) + vec3(1.05,.78,.62) * top + uOwn2 * .32 * side, day = vec3(.74,.64,.86) + vec3(.72,.56,.44) * top + vec3(.2,.1,.2) * side;
@@ -39,8 +46,8 @@ void main(){
     vec3 body = mix(deep, mix(c, uMid, .5), pow(f, 1.4)) + mix(uMid, uEdge, .5) * bounce * .34 + uEdge * pow(f, 4.) * .55;
     vec3 h = normalize(v + normalize(vec3(-.35, .85, .45))); float s = max(dot(n, h), 0.);
     float window = smoothstep(.975, .985, s), soft = pow(s, 14.) * .22;
-    c = body * mix(1.35, 1.12, uNight) + vec3(1.,.97,1.) * (window * .85 + soft) + c * uColor.a;
-    o = vec4(tone(c), 1.); return;
+    c = body * mix(1.35, 1.12, uNight) + vec3(1.,.97,1.) * (window * .85 + soft) + c * uColor.a + shock(vAt) * (.15 + c);
+    o = shade(c, n, v); return;
   }
   else if (kind < 2.5) { // gold mirrors a sky of its own
     vec3 r = reflect(-v, n); float band = .5 + .5 * sin(r.y * 7. + r.x * 2.4 + 1.);
@@ -63,9 +70,15 @@ void main(){
     float w = texture(uNoise, vec2(a / 6.2832 + l * .35 - uTime * .03, l * .5 - uTime * .11)).r, w2 = texture(uNoise, vec2(a / 3.1416 - l * .5 + uTime * .05, l * .9 - uTime * .19)).g;
     c = mix(uOwn * .35, uOwn2 * 1.5, w * w * 1.5) + vec3(1.) * pow(w2, 5.) * 1.4 + vec3(1.,.9,1.) * smoothstep(.45, 0., l) * .55; c *= smoothstep(1., .8, l) * .75 + .25;
   }
+  else if (kind > 7.5) { // torn streaks where the limbs were
+    float a = vUv.x + uMade.y, n1 = texture(uNoise, vec2(a * 1.5, vUv.y * .35 + uMade.y)).r, n2 = texture(uNoise, vec2(a * 2.5 + .3, vUv.y * 2.6 + uMade.y * 3.)).g, band = sin((vUv.y + n1 * .22) * 26.) * .5 + .5;
+    if (n2 * .62 + band * .5 < 1.12 - uMade.z * .62 || sin(vUv.x * 12.566 + uMade.y * 9.) < -.72) discard;
+    c = c * 1.7;
+  }
   else if (kind < 6.5) c = c * uColor.a + pow(1. - max(dot(n, v), 0.), 2.) * c * .5;
   else { bool back = vUv.x > 1.5; vec2 u = back ? vec2(vUv.x - 2., vUv.y) : vUv; vec4 t = texture(uArt, (back ? vec2(12., 4.) + u : uCut.xy + u) / vec2(13., 5.)); if (t.a < .3) discard; c = pow(t.rgb, vec3(2.2)) * mix(1.12, .98, uNight); }
-  o = vec4(tone(c), 1.);
+  c += shock(vAt) * (.12 + c);
+  o = shade(c, n, v);
 }`;
 
 /** Soft shapes lying on the floor: shadows, rings, spots of light. */

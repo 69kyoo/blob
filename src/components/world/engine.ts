@@ -1,4 +1,5 @@
 import { GLOW_FRAG, GLOW_VERT, LAND_FRAG, LAND_VERT, METEORS, SKY_FRAG, SKY_VERT, SPARKS, SPARK_FRAG, SPARK_VERT, WATER_FRAG, WATER_VERT } from "./shaders";
+import { blend, LENS_FRAG, LENS_VERT, PLAIN, strength, type Grade, type Lens } from "./lens";
 import { CASINO, ISLAND, PLACES, SKIES, type Sky, type Stop } from "./places";
 
 export type Program = { id: WebGLProgram; at: (name: string) => WebGLUniformLocation | null };
@@ -11,8 +12,12 @@ export type Guest = {
   step: (dt: number, arrived: number, shape: { tanX: number; tanY: number; width: number; height: number }) => void;
   solid: (common: (p: Program) => void) => void;
   light: (common: (p: Program) => void, tall: number) => void;
+  /** Opens the lens wider, 0 to 1. */
+  lens?: number;
+  /** Colours, warps and streaks over the finished picture. */
+  glass?: Lens;
 };
-export type WorldEngine = { host: (g: Guest | null) => void; hurry: () => void; visit: (p: Stop, s: Sky | null) => void; tint: (own: string, own2: string) => void; meteor: (n?: number) => void; still: (on: boolean) => void; stop: () => void };
+export type WorldEngine = { host: (g: Guest | null) => void; hurry: () => void; visit: (p: Stop, s: Sky | null) => void; tint: (own: string, own2: string) => void; meteor: (n?: number) => void; boom: (at: V3, power: number) => void; still: (on: boolean) => void; stop: () => void };
 export type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -61,8 +66,10 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   if (!valley) return null;
   const lands = [valley], grain = noise(256);
 
-  let sky: Program, land: Program, water: Program, spark: Program, glow: Program, bare: WebGLVertexArrayObject | null;
+  let sky: Program, land: Program, water: Program, spark: Program, glow: Program, glass: Program, bare: WebGLVertexArrayObject | null;
   let mirror: WebGLFramebuffer | null = null, mirrorTex: WebGLTexture | null = null, mirrorDepth: WebGLRenderbuffer | null = null, mw = 0, mh = 0, ok = false;
+  // The picture before the lens: drawn with soft edges, then laid flat into a texture.
+  let film: { edge: WebGLFramebuffer; flat: WebGLFramebuffer; pic: WebGLTexture; w: number; h: number; drop: () => void } | null = null, blind = false;
   function program(vs: string, fs: string): Program {
     const id = gl.createProgram()!;
     for (const [type, source] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
@@ -76,14 +83,14 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   }
   function build() {
     try {
-      sky = program(SKY_VERT, SKY_FRAG); land = program(LAND_VERT, LAND_FRAG); water = program(WATER_VERT, WATER_FRAG); spark = program(SPARK_VERT, SPARK_FRAG); glow = program(GLOW_VERT, GLOW_FRAG);
+      sky = program(SKY_VERT, SKY_FRAG); land = program(LAND_VERT, LAND_FRAG); water = program(WATER_VERT, WATER_FRAG); spark = program(SPARK_VERT, SPARK_FRAG); glow = program(GLOW_VERT, GLOW_FRAG); glass = program(LENS_VERT, LENS_FRAG);
     } catch (e) { if (!gl.isContextLost()) console.warn("World:", e); return false; }
     bare = gl.createVertexArray();
     lands.forEach(lay);
     gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 256, 0, gl.RGBA, gl.UNSIGNED_BYTE, grain); gl.generateMipmap(gl.TEXTURE_2D);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    mirror = null; mw = mh = 0; ok = true;
+    mirror = null; mw = mh = 0; film = null; blind = false; ok = true;
     guest?.build(gl, program);
     return true;
   }
@@ -123,6 +130,10 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   const later = setTimeout(() => { if (!(navigator as { connection?: { saveData?: boolean } }).connection?.saveData) void raise(); }, 2500);
   const spot = (p: Stop): { eye: V3; look: V3 } => (p === "casino" ? guest ?? CASINO : PLACES[p]);
   let warp = 0;
+  let grade: Grade = PLAIN, frameTime = 1 / 60;
+  const past = { eye: [0, 0, 0] as V3, r: [1, 0, 0] as V3, u: [0, 1, 0] as V3, f: [0, 0, -1] as V3 };
+  // One blast at a time; a stronger one takes over.
+  const boom = { at: [0, 0, 0] as V3, t: 9, power: 0 }, LASTS = 3.6;
 
   const mode = () => SKIES[wish ?? (dark ? "starlight" : "day")];
   function shoot() {
@@ -140,11 +151,14 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
     now.night += (m.night - now.night) * soft; now.dusk += (m.dusk - now.dusk) * soft; now.aurora += (m.aurora - now.aurora) * soft; now.milky += (m.milky - now.milky) * soft; now.size += (m.size - now.size) * soft;
     for (let i = 0; i < 3; i++) { now.moon[i]! += (m.moon[i]! - now.moon[i]!) * soft; own[i]! += (ownTo[i]! - own[i]!) * soft * 1.4; own2[i]! += (own2To[i]! - own2[i]!) * soft * 1.4; }
     if (flight < 1) flight = Math.min(1, flight + dt / length);
+    boom.t += dt; if (boom.t > LASTS) boom.power = 0;
     const lag = 1 - Math.exp(-dt * 2.4);
     leanX += (toX - leanX) * lag; leanY += (toY - leanY) * lag;
     if (now.night > 0.5) { due -= dt; if (due < 0) { shoot(); due = m.every * (0.35 + Math.random() * 1.3); } }
     for (let i = meteors.length - 1; i >= 0; i--) if ((meteors[i]!.t += dt / meteors[i]!.for) > 1.35) meteors.splice(i, 1);
     guest?.step(dt, place === "casino" ? flight : 1 - flight, { tanX, tanY, width, height });
+    const g = guest?.glass, on = place === "casino" ? smooth(flight) : 0;
+    grade = blend(grade, g ? blend(PLAIN, g.mood, on * (0.6 + 0.4 * now.night)) : PLAIN, 1 - Math.exp(-dt * (g ? g.haste : 2.2))); frameTime = dt;
     settleCamera();
   }
   function settleCamera() {
@@ -166,7 +180,9 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   let tanX = 1, tanY = 1;
   function common(p: Program) {
     gl.useProgram(p.id);
-    gl.uniform1f(p.at("uTime"), time); gl.uniform1f(p.at("uNight"), now.night); gl.uniform1f(p.at("uDusk"), now.dusk); gl.uniform1f(p.at("uAurora"), now.aurora); gl.uniform1f(p.at("uMilky"), now.milky);
+    const k = boom.power && Math.min(1, boom.t * 14) * Math.max(0, 1 - boom.t / LASTS) ** 1.6 * boom.power;
+    gl.uniform4f(p.at("uBoom"), ...boom.at, boom.t * 34 + boom.t * boom.t * 12); gl.uniform1f(p.at("uBoomPow"), k); gl.uniform1f(p.at("uLift"), still ? 0 : k);
+    gl.uniform1f(p.at("uTime"), time); gl.uniform1f(p.at("uNight"), now.night); gl.uniform1f(p.at("uDusk"), now.dusk); gl.uniform1f(p.at("uAurora"), now.aurora + k * 1.6); gl.uniform1f(p.at("uMilky"), now.milky);
     gl.uniform3fv(p.at("uOwn"), own); gl.uniform3fv(p.at("uOwn2"), own2); gl.uniform3fv(p.at("uMoon"), ahead(now.moon)); gl.uniform3fv(p.at("uSun"), ahead([-0.5, 0.3, -0.8])); gl.uniform1f(p.at("uMoonSize"), now.size);
     gl.uniform4fv(p.at("uHead"), heads); gl.uniform4fv(p.at("uTail"), tails);
     gl.uniformMatrix4fv(p.at("uView"), false, view); gl.uniformMatrix4fv(p.at("uProj"), false, proj); gl.uniform3fv(p.at("uEye"), eye); gl.uniform1i(p.at("uNoise"), 0);
@@ -196,7 +212,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   function draw() {
     if (!ok || gl.isContextLost()) return;
     const w = canvas.width, h = canvas.height, aspect = w / h, near = 0.3, far = 420;
-    tanY = Math.tan((((aspect < 1 ? 74 : 60) + warp * 34) * Math.PI) / 360); tanX = tanY * aspect;
+    tanY = Math.tan((((aspect < 1 ? 74 : 60) + warp * 34 + (guest && place === "casino" ? (guest.lens ?? 0) * 34 : 0)) * Math.PI) / 360); tanX = tanY * aspect;
     const f = norm(sub(look, eye)), r = norm(cross(f, [0, 1, 0])), u = cross(r, f);
     view.set([r[0], u[0], -f[0], 0, r[1], u[1], -f[1], 0, r[2], u[2], -f[2], 0, -dot(r, eye), -dot(u, eye), dot(f, eye), 1]);
     proj.set([1 / tanX, 0, 0, 0, 0, 1 / tanY, 0, 0, 0, 0, -(far + near) / (far - near), -1, 0, 0, (-2 * far * near) / (far - near), 0]);
@@ -226,6 +242,9 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, mirrorTex); gl.activeTexture(gl.TEXTURE0);
     }
+    // The lens only stands there when it has something to do; the quiet valley is drawn straight to the screen.
+    const reeled = strength(grade) > 0.004 || (!still && (warp > 0.001 || !!guest)) ? reel(w, h) : null;
+    if (reeled) gl.bindFramebuffer(gl.FRAMEBUFFER, reeled.edge);
     gl.viewport(0, 0, w, h); gl.clear(gl.DEPTH_BUFFER_BIT); scene(1, h);
     common(water); gl.uniform2f(water.at("uSize"), w, h); gl.uniform1i(water.at("uMirror"), 1); gl.uniform1f(water.at("uHasMirror"), mirrored ? 1 : 0);
     gl.bindVertexArray(bare); gl.drawArrays(gl.TRIANGLES, 0, 6);
@@ -237,7 +256,53 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
       gl.depthMask(true); gl.disable(gl.BLEND);
     }
     guest?.light(common, h);
+    if (reeled) develop(reeled, w, h, aspect, r, u, f);
+    past.eye = [...eye]; past.r = r; past.u = u; past.f = f;
     if (!seen) { seen = true; onReady(); }
+  }
+  function reel(w: number, h: number) {
+    if (blind) return null;
+    if (film && film.w === w && film.h === h) return film;
+    film?.drop();
+    const edge = gl.createFramebuffer()!, flat = gl.createFramebuffer()!, pic = gl.createTexture()!, colour = gl.createRenderbuffer()!, depth = gl.createRenderbuffer()!, soft = Math.min(4, gl.getParameter(gl.MAX_SAMPLES) as number);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, edge);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, colour); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, soft, gl.RGBA8, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.RENDERBUFFER, colour);
+    gl.bindRenderbuffer(gl.RENDERBUFFER, depth); gl.renderbufferStorageMultisample(gl.RENDERBUFFER, soft, gl.DEPTH_COMPONENT24, w, h); gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, depth);
+    let fine = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, pic); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const) gl.texParameteri(gl.TEXTURE_2D, k, v);
+    gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, flat); gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, pic, 0);
+    fine &&= gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const drop = () => { gl.deleteFramebuffer(edge); gl.deleteFramebuffer(flat); gl.deleteTexture(pic); gl.deleteRenderbuffer(colour); gl.deleteRenderbuffer(depth); };
+    if (!fine) { drop(); film = null; blind = true; return null; } // then it goes on without a lens
+    return (film = { edge, flat, pic, w, h, drop });
+  }
+  /** Lays the picture flat and looks at it through the lens. */
+  function develop(p: NonNullable<typeof film>, w: number, h: number, aspect: number, r: V3, u: V3, f: V3) {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, p.edge); gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, p.flat);
+    gl.blitFramebuffer(0, 0, w, h, 0, 0, w, h, gl.COLOR_BUFFER_BIT, gl.NEAREST); gl.invalidateFramebuffer(gl.READ_FRAMEBUFFER, [gl.COLOR_ATTACHMENT0, gl.DEPTH_ATTACHMENT]);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    const g = guest?.glass, on = place === "casino" ? flight : 0, free = !still && (g?.free ?? true), k = free && g ? on : 0, id = glass.at;
+    /** Where a point of the world stands on the screen, or null behind the camera. */
+    const seenAt = (q: V3): { x: number; y: number; d: number } | null => { const v = sub(q, eye), d = dot(v, f); return d < 0.2 ? null : { x: dot(v, r) / d / tanY, y: dot(v, u) / d / tanY, d }; };
+    gl.useProgram(glass.id); gl.disable(gl.DEPTH_TEST); gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, p.pic); gl.activeTexture(gl.TEXTURE0);
+    gl.uniform1i(id("uPic"), 3); gl.uniform2f(id("uSize"), w, h); gl.uniform1f(id("uTan"), tanY);
+    // from this camera to the last one
+    const a = [r, u, [-f[0], -f[1], -f[2]] as V3], b = [past.r, past.u, [-past.f[0], -past.f[1], -past.f[2]] as V3], far = Math.max(1, Math.hypot(...sub(look, eye))), gone = sub(eye, past.eye), cut = Math.hypot(...gone) > 6;
+    gl.uniformMatrix3fv(id("uTurn"), false, a.flatMap((x) => b.map((y) => dot(x, y)))); gl.uniform3f(id("uMove"), dot(gone, b[0]!) / far, dot(gone, b[1]!) / far, dot(gone, b[2]!) / far);
+    gl.uniform1f(id("uBlur"), free && !cut ? 1 / 85 / Math.max(frameTime, 1 / 240) : 0);
+    const mid = (k && g && seenAt(g.at)) || { x: 0, y: 0 }, inside = (x: number, m: number) => Math.min(m, Math.max(-m, x));
+    gl.uniform2f(id("uMid"), inside(mid.x, aspect), inside(mid.y, 1)); gl.uniform1f(id("uRoll"), (g?.roll ?? 0) * k); gl.uniform1f(id("uPinch"), (g?.pinch ?? 0) * k); gl.uniform1f(id("uSwirl"), (g?.swirl ?? 0) * k);
+    gl.uniform1f(id("uRush"), (g?.rush ?? 0) * k + (free ? warp * 0.55 : 0)); gl.uniform1f(id("uSplit"), (g?.split ?? 0) * k + (free ? warp * 0.7 : 0));
+    const waves = new Float32Array(8), blast = free && boom.power ? seenAt(boom.at) : null, s = g?.ripple && k ? seenAt(g.ripple.at) : null;
+    if (blast) waves.set([blast.x, blast.y, (boom.t * 34 + boom.t * boom.t * 12) / blast.d / tanY * 0.55, 0.2 * boom.power * Math.max(0, 1 - boom.t / 1.5) ** 1.5]);
+    if (s) waves.set([s.x, s.y, g!.ripple!.r / s.d / tanY, g!.ripple!.power * 0.1 * Math.min(1, 9 / s.d)], 4);
+    gl.uniform4fv(id("uWave"), waves); const own = g?.keep ? seenAt(g.keep.at) : null; gl.uniform3f(id("uKeep"), own?.x ?? 0, own?.y ?? 0, own ? g!.keep!.r / own.d / tanY : 0);
+    gl.uniform4f(id("uLook"), grade.exp, grade.sat, grade.con, grade.vig); gl.uniform3fv(id("uLow"), grade.lo); gl.uniform3fv(id("uHigh"), grade.hi);
+    gl.bindVertexArray(bare); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.enable(gl.DEPTH_TEST);
+    gl.activeTexture(gl.TEXTURE3); gl.bindTexture(gl.TEXTURE_2D, null); gl.activeTexture(gl.TEXTURE0);
   }
   function resize() {
     width = Math.max(1, canvas.clientWidth); height = Math.max(1, canvas.clientHeight);
@@ -300,6 +365,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
     },
     tint(a, b) { ownTo.splice(0, 3, ...linear(a)); own2To.splice(0, 3, ...linear(b)); wake(); },
     meteor(n = 1) { if (!still && now.night > 0.5) for (let i = 0; i < n; i++) setTimeout(shoot, i * 130); },
+    boom(at, power) { if (power < boom.power * Math.max(0, 1 - boom.t / LASTS)) return; Object.assign(boom, { at: [...at], t: 0, power: still ? power * 0.2 : power }); wake(); },
     still(on) { still = on; run(); },
     stop() {
       clearTimeout(later); cancelAnimationFrame(frame); sizes.disconnect(); themes.disconnect(); device.removeEventListener("change", theme);

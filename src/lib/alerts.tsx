@@ -7,6 +7,7 @@ import { go, pathOf } from "./chat/nav";
 import { conversationsNow, isInView } from "./chat/store";
 import { usePeople } from "./people";
 import { useLiveEvent } from "./realtime";
+import { loudness } from "./volume";
 
 // Sound and pop-ups are a choice for each device, so they live there and not in the account.
 export type Alerts = { sound: boolean; popups: boolean };
@@ -30,6 +31,8 @@ export const canPopUp = () => typeof window !== "undefined" && "Notification" in
 let audio: AudioContext | null = null;
 /** Two soft drops. Browsers allow sound only after the page was touched once. */
 export function plop() {
+  const loud = loudness();
+  if (!loud) return;
   try {
     audio ??= new AudioContext();
     if (audio.state === "suspended") void audio.resume();
@@ -39,7 +42,7 @@ export function plop() {
       o.frequency.setValueAtTime(from, t + at);
       o.frequency.exponentialRampToValueAtTime(to, t + at + 0.07);
       g.gain.setValueAtTime(0.0001, t + at);
-      g.gain.exponentialRampToValueAtTime(0.09, t + at + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.16 * loud, t + at + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + at + 0.2);
       o.connect(g).connect(audio.destination);
       o.start(t + at);
