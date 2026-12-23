@@ -22,26 +22,16 @@ export function Overview() {
   );
 }
 
-/** A number held by the light, like the word in the reference. */
-const Held = ({ children }: { children: ReactNode }) => (
-  <span className="relative isolate mx-[0.35em] inline-block px-[0.45em] text-white">
-    <motion.span aria-hidden initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 1.2, ease: flow }}
-      className="absolute -inset-x-[0.15em] -inset-y-[0.08em] -z-10 rounded-full" style={{
-        background: "radial-gradient(34% 26% at 30% 17%, rgb(255 255 255 / 0.75), transparent), radial-gradient(70% 90% at 42% 26%, #C22BFF, #A800EE 60%, #7A00B4)",
-        boxShadow: "inset 0 -0.09em 0.16em rgb(50 0 90 / 0.5), inset 0 0.02em 0.04em rgb(255 255 255 / 0.6), 0 0.22em 0.5em -0.08em rgb(var(--glow) / 0.65)" }} />
-    {children}
-  </span>
-);
 const N = ({ children }: { children: ReactNode }) => <strong className="font-medium text-ink">{children}</strong>;
 
 function Scene({ o, reports }: { o: Numbers; reports: Report[] | null }) {
   return (
-    <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: flow }} className="grid gap-20">
-      <section className="grid gap-8 pt-4">
-        <p className="wide text-[clamp(2.25rem,8vw,4.75rem)] leading-[1.15]!">
-          <Held>{o.members.toLocaleString()}</Held>{o.members === 1 ? "person is" : "people are"} in Blob.
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="grid gap-12">
+      <section className="grid gap-2">
+        <p className="wide text-2xl">
+          {o.members.toLocaleString()} {o.members === 1 ? "person is" : "people are"} in Blob.
         </p>
-        <p className="max-w-2xl text-xl leading-relaxed text-soft sm:text-2xl sm:leading-relaxed">
+        <p className="max-w-2xl leading-relaxed text-soft">
           <N>{o.joined_week.toLocaleString()}</N> joined in the last week. <N>{count(o.writers_week, "person", "people")}</N> wrote something. <N>{count(o.messages_day, "message")}</N> went out in the last 24 hours.
           There {o.groups === 1 ? "is" : "are"} <N>{count(o.groups, "group")}</N>.
         </p>
@@ -49,7 +39,7 @@ function Scene({ o, reports }: { o: Numbers; reports: Report[] | null }) {
       <Attention o={o} reports={reports} />
       <Days daily={o.daily ?? []} />
       <section aria-labelledby="plan" className="grid gap-8">
-        <h2 id="plan" className="text-xl font-medium">Room left on the free plan</h2>
+        <h2 id="plan" className="font-semibold">Room left on the free plan</h2>
         <Meter name="Database" used={o.database_bytes} limit={500 * 1024 ** 2} of="500 MB" risk="When it's full, nobody can send messages." />
         <Meter name="Pictures" used={o.storage_bytes} limit={1024 ** 3} of="1 GB" risk="When it's full, new pictures can't be uploaded." />
       </section>
@@ -66,7 +56,7 @@ function Attention({ o, reports }: { o: Numbers; reports: Report[] | null }) {
     : <p className={line}>{children}</p>;
   return (
     <section aria-labelledby="attention" className="grid gap-3">
-      <h2 id="attention" className="text-xl font-medium text-soft">Needs attention</h2>
+      <h2 id="attention" className="font-semibold">Needs attention</h2>
       <Line to="reports">{o.open_reports ? `${count(o.open_reports, "open report")}` : "No open reports"}</Line>
       {!!reports?.length && (
         <ul className="mb-2 grid gap-1 text-soft">
@@ -104,21 +94,20 @@ function Days({ daily }: { daily: Numbers["daily"] }) {
     <section aria-labelledby="days" className="grid gap-6">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
         <div>
-          <h2 id="days" className="text-xl font-medium">Messages over 14 days</h2>
+          <h2 id="days" className="font-semibold">Messages over 14 days</h2>
           <p className="text-soft">{sum ? `${count(sum, "message")} in total` : "Nobody has written anything in this time"}</p>
         </div>
         <p aria-hidden className="text-soft sm:text-right"><span className="block text-2xl font-medium text-ink">{now.count.toLocaleString()}</span>{at === last ? "Today so far" : dayText(now.day, long)}</p>
       </div>
       <div>
-        <div ref={bars} role="group" aria-label="Messages per day. Use the arrow keys to move between days." onKeyDown={move} onPointerLeave={() => setPicked(null)} className="flex h-52 border-b border-line">
+        <div ref={bars} role="group" aria-label="Messages per day. Use the arrow keys to move between days." onKeyDown={move} onPointerLeave={() => setPicked(null)} className="flex h-40 border-b border-line">
           {daily.map((d, i) => (
             <button key={d.day} type="button" tabIndex={i === at ? 0 : -1} aria-label={`${dayText(d.day, long)}${i === last ? ", so far" : ""}: ${count(d.count, "message")}`}
               onPointerEnter={() => setPicked(i)} onClick={() => setPicked(i)} onFocus={() => setPicked(i)}
               className="relative flex h-full min-w-0 flex-1 items-end justify-center rounded-t-lg">
-              {i === at && <span aria-hidden className="pool absolute inset-x-[-60%] bottom-0 top-0" />}
               {d.count > 0 && (
-                <motion.span aria-hidden initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.9, delay: i * 0.035, ease: flow }}
-                  className={cx("relative w-[calc(100%-6px)] max-w-6 origin-bottom rounded-t-full bg-[linear-gradient(to_right,rgb(255_255_255/0.32),transparent_38%,rgb(50_0_90/0.38)),linear-gradient(to_bottom,var(--fill),color-mix(in_oklab,var(--fill)_55%,var(--paper)))] transition-[filter,box-shadow] duration-300", i === at && "glow brightness-115")}
+                <motion.span aria-hidden initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.4, delay: i * 0.015, ease: flow }}
+                  className={cx("relative w-[calc(100%-6px)] max-w-6 origin-bottom rounded-t transition-colors duration-200", i === at ? "bg-fill" : "bg-[color-mix(in_oklab,var(--fill)_38%,var(--raised))]")}
                   style={{ height: `${Math.max(2, (d.count / most) * 96)}%` }} />
               )}
             </button>
@@ -147,8 +136,8 @@ function Meter({ name, used, limit, of, risk }: { name: string; used: number; li
   return (
     <div className="grid max-w-2xl gap-2.5">
       <p className="flex flex-wrap justify-between gap-x-6"><span>{name}</span><span className="text-soft">{size(used)} of {of}</span></p>
-      <div role="meter" aria-label={`${name} space used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={`${size(used)} of ${of}`} className="well h-3 rounded-full bg-press">
-        <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.1, ease: flow }} className={cx("h-full min-w-2.5 origin-left rounded-full", high ? "bg-bad" : "lit glow")} style={{ width: `${share * 100}%` }} />
+      <div role="meter" aria-label={`${name} space used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={`${size(used)} of ${of}`} className="h-1.5 rounded-full bg-press">
+        <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.1, ease: flow }} className={cx("h-full min-w-1.5 origin-left rounded-full", high ? "bg-bad" : "bg-fill")} style={{ width: `${share * 100}%` }} />
       </div>
       {high && <p className="flex gap-2 text-sm text-bad"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />{Math.round(share * 100)}% used. {risk}</p>}
     </div>

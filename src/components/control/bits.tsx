@@ -72,7 +72,7 @@ function Waiting({ what }: { what: string }) {
     <div role="status" aria-label={`Loading ${what}`} className="grid gap-8 py-4">
       {[70, 52, 61, 40].map((w, i) => (
         <div key={i} aria-hidden className="flex animate-pulse items-center gap-5" style={{ animationDelay: `${i * 160}ms` }}>
-          <span className="pool size-14 shrink-0" />
+          <span className="size-10 shrink-0 rounded-full bg-press" />
           <span className="h-3 rounded-full bg-press" style={{ width: `${w}%` }} />
         </div>
       ))}
@@ -81,9 +81,8 @@ function Waiting({ what }: { what: string }) {
 }
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="relative isolate grid max-w-md gap-2 py-12">
-      <span aria-hidden className="pool absolute -left-16 top-0 -z-10 h-full w-72" />
-      <p className="text-xl font-medium">{title}</p>
+    <div className="grid max-w-md gap-1.5 py-8">
+      <p className="font-semibold">{title}</p>
       {children && <p className="text-soft">{children}</p>}
     </div>
   );
@@ -93,9 +92,9 @@ export function Empty({ title, children }: { title: string; children?: ReactNode
 export function Section({ title, lead, action, children }: { title: string; lead?: ReactNode; action?: ReactNode; children: ReactNode }) {
   return (
     <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: flow }}>
-      <header className="mb-10 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
-        <div className="grid max-w-xl gap-3">
-          <h1 className="wide text-4xl sm:text-5xl">{title}</h1>
+      <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div className="grid max-w-xl gap-1.5">
+          <h1 className="wide text-2xl">{title}</h1>
           {lead && <p className="text-soft">{lead}</p>}
         </div>
         {action}
@@ -110,12 +109,12 @@ export function Choices<T extends string>({ label, value, onChange, options, sho
   const id = useId();
   return (
     <fieldset className="grid min-w-0 gap-1.5">
-      <legend className={showLabel ? "mb-1.5 px-5 text-sm text-soft" : "sr-only"}>{label}</legend>
+      <legend className={showLabel ? "mb-1.5 text-sm font-medium text-soft" : "sr-only"}>{label}</legend>
       <div className="flex flex-wrap gap-1">
         {options.map((o) => (
-          <label key={o.value} className={cx("relative isolate grid min-h-11 min-w-11 place-items-center rounded-full px-4 text-sm font-medium transition-colors duration-300 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent", value === o.value ? "text-on-fill" : "text-soft hover:bg-press hover:text-ink")}>
+          <label key={o.value} className={cx("relative isolate grid min-h-9 min-w-9 place-items-center rounded-lg px-3 text-sm pointer-coarse:min-h-11 font-medium transition-colors duration-300 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent", value === o.value ? "text-ink" : "text-soft hover:bg-press hover:text-ink")}>
             <input type="radio" name={id} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
-            {value === o.value && <motion.span aria-hidden layoutId={id} transition={springy} className="lit glow absolute inset-0 -z-10 rounded-full" />}
+            {value === o.value && <motion.span aria-hidden layoutId={id} transition={springy} className="absolute inset-0 -z-10 rounded-lg bg-press" />}
             {o.label}
           </label>
         ))}

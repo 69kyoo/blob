@@ -31,7 +31,7 @@ function Form({ target, onClose }: { target: ReportTarget; onClose: () => void }
   };
   return (
     <form className="grid gap-5" onSubmit={(e) => { e.preventDefault(); if (!busy) void send(); }}>
-      {target.message && <blockquote className="line-clamp-3 rounded-3xl bg-veil px-5 py-3 text-soft [overflow-wrap:anywhere]">{target.message.body}</blockquote>}
+      {target.message && <blockquote className="line-clamp-3 rounded-xl bg-veil px-5 py-3 text-soft [overflow-wrap:anywhere]">{target.message.body}</blockquote>}
       <p className="text-soft">
         {target.message ? `A copy of this message is shared with moderators, along with your name. They can't see anything else in this conversation. ${target.name} isn't told.`
           : `Moderators see your name and what you write here, but none of your messages. To show them a message, report that message instead. ${target.name} isn't told.`}
@@ -39,7 +39,7 @@ function Form({ target, onClose }: { target: ReportTarget; onClose: () => void }
       <fieldset className="grid gap-1">
         <legend className="mb-1 px-5 text-sm text-soft">What is wrong?</legend>
         {(Object.keys(LABELS) as ReportCategory[]).map((key) => (
-          <label key={key} className={cx("flex min-h-12 items-center gap-4 rounded-full px-5 transition-[background-color,box-shadow] duration-300 ease-flow has-focus-visible:outline-2 has-focus-visible:outline-accent", category === key ? "bg-press glow" : "hover:bg-veil")}>
+          <label key={key} className={cx("flex min-h-12 items-center gap-3 rounded-lg px-3 transition-[background-color,box-shadow] duration-300 ease-flow has-focus-visible:outline-2 has-focus-visible:outline-accent", category === key ? "bg-press" : "hover:bg-veil")}>
             <input type="radio" name="category" className="sr-only" checked={category === key} onChange={() => { setCategory(key); setError(null); }} />
             <span aria-hidden className={cx("size-4 rounded-full transition-[scale] duration-300", category === key ? "lit" : "scale-75 bg-line")} />{LABELS[key]}
           </label>

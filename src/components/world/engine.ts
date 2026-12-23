@@ -17,7 +17,7 @@ export type Guest = {
   /** Colours, warps and streaks over the finished picture. */
   glass?: Lens;
 };
-export type WorldEngine = { host: (g: Guest | null) => void; hurry: () => void; visit: (p: Stop, s: Sky | null) => void; tint: (own: string, own2: string) => void; meteor: (n?: number) => void; boom: (at: V3, power: number) => void; still: (on: boolean) => void; stop: () => void };
+export type WorldEngine = { host: (g: Guest | null) => void; hurry: () => void; visit: (p: Stop, s: Sky | null) => void; tint: (own: string, own2: string) => void; rest: (on: boolean) => void; meteor: (n?: number) => void; boom: (at: V3, power: number) => void; still: (on: boolean) => void; stop: () => void };
 export type V3 = [number, number, number];
 const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -112,7 +112,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   if (!build()) return null;
 
   // ───── state
-  let width = 1, height = 1, quality = 1, still = false, frame = 0, last = 0, slow = 0, seen = false, time = 40 + Math.random() * 200, busy = 0;
+  let width = 1, height = 1, quality = 1, still = false, resting = false, frame = 0, last = 0, slow = 0, seen = false, time = 40 + Math.random() * 200, busy = 0;
   let place: Stop = "pier", wish: Sky | null = null, dark = false;
   const eye: V3 = [...PLACES.pier.eye], look: V3 = [...PLACES.pier.look];
   let from = { eye: [...eye] as V3, look: [...look] as V3 }, flight = 1, length = 1;
@@ -333,7 +333,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
   }
   function run() {
     cancelAnimationFrame(frame); frame = 0;
-    if (document.hidden || gl.isContextLost()) return;
+    if (document.hidden || resting || gl.isContextLost()) return;
     last = performance.now(); frame = requestAnimationFrame(tick);
   }
   const wake = () => { busy = performance.now() + 1600; if (still) run(); };
@@ -341,7 +341,7 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
 
   const onPointer = (e: PointerEvent) => { if (e.pointerType === "touch") return; toX = (e.clientX / innerWidth) * 2 - 1; toY = (e.clientY / innerHeight) * 2 - 1; };
   // A touch of the open sky lets a star fall.
-  const onDown = (e: PointerEvent) => { if (!still && !guest && !(e.target as Element | null)?.closest?.("[data-cell], [role=dialog]")) shoot(); };
+  const onDown = (e: PointerEvent) => { if (!still && !resting && !guest && !(e.target as Element | null)?.closest?.("[data-sheet], [role=dialog]")) shoot(); };
   const onLost = (e: Event) => { e.preventDefault(); ok = false; cancelAnimationFrame(frame); };
   const onBack = () => { if (build()) { resize(); run(); } };
   const device = matchMedia("(prefers-color-scheme: dark)"), themes = new MutationObserver(theme), sizes = new ResizeObserver(resize);
@@ -364,7 +364,9 @@ export async function createWorld(canvas: HTMLCanvasElement, onReady: () => void
       wake();
     },
     tint(a, b) { ownTo.splice(0, 3, ...linear(a)); own2To.splice(0, 3, ...linear(b)); wake(); },
-    meteor(n = 1) { if (!still && now.night > 0.5) for (let i = 0; i < n; i++) setTimeout(shoot, i * 130); },
+    /** Nobody can see it: nothing is drawn until it is woken. */
+    rest(on) { if (on !== resting) { resting = on; run(); } },
+    meteor(n = 1) { if (!still && !resting && now.night > 0.5) for (let i = 0; i < n; i++) setTimeout(shoot, i * 130); },
     boom(at, power) { if (power < boom.power * Math.max(0, 1 - boom.t / LASTS)) return; Object.assign(boom, { at: [...at], t: 0, power: still ? power * 0.2 : power }); wake(); },
     still(on) { still = on; run(); },
     stop() {

@@ -33,7 +33,7 @@ export function EmojiPicker({ onPick, className }: { onPick: (e: string) => void
         <Search aria-hidden className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-faint" />
         <input ref={search} type="search" value={term} onChange={(e) => setTerm(e.target.value)} aria-label="Search emoji" placeholder="Search emoji" autoComplete="off" spellCheck={false}
           onKeyDown={(e) => { if (e.key === "ArrowDown") { e.preventDefault(); grid.current?.querySelector<HTMLElement>("button")?.focus(); } if (e.key === "Enter") { e.preventDefault(); if (term.trim() && list[0]) pick(list[0].e); } }}
-          className="well h-11 w-full rounded-full bg-veil pl-11 pr-4 text-base outline-none placeholder:text-faint focus:shadow-[0_0_0_2px_var(--accent)]" />
+          className="h-10 w-full rounded-lg bg-veil pl-11 pr-4 text-base outline-none placeholder:text-faint focus:shadow-[inset_0_0_0_1px_var(--accent)]" />
       </div>
       <div role="group" aria-label="Kinds of emoji" className="grid grid-cols-8">
         {[{ name: "Recent", icon: "🕘" }, ...EMOJI].map((s, i) => (

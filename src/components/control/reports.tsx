@@ -34,7 +34,7 @@ export function Reports() {
       <div className="mt-10">
         <Loaded of={load} what="reports">{([list, acts]) => list.length ? (
           <>
-            <ul className="grid gap-16">
+            <ul className="grid gap-10">
               {list.map((r) => {
                 const did = acts.filter((a) => a.report_id === r.id);
                 return (
@@ -71,15 +71,15 @@ function Item({ r, name, did, removed, self, below, ranked, act }: {
     <li>
       <article className="grid gap-4">
         <header>
-          <h2 className="wide text-2xl">{CATEGORIES[r.category]}</h2>
+          <h2 className="font-semibold">{CATEGORIES[r.category]}</h2>
           <p className="mt-1 break-words text-soft">{name(r.reporter_id, true)} reported {self ? "you" : name(r.target_id)} {when(r.created_at)}</p>
         </header>
         {r.message_snapshot !== null || shot
           ? <figure className="grid justify-items-start gap-1.5">
-              <figcaption className="px-5 text-sm text-soft">The message, as it was when reported</figcaption>
-              {shot && <Photo m={shot} square onOpen={() => setBig(true)} className="w-48 rounded-3xl" />}
+              <figcaption className="text-sm text-soft">The message, as it was when reported</figcaption>
+              {shot && <Photo m={shot} square onOpen={() => setBig(true)} className="w-48 rounded-xl" />}
               {shot && <Lightbox m={big ? shot : null} onClose={() => setBig(false)} />}
-              {r.message_snapshot && <blockquote className="max-h-72 max-w-xl overflow-y-auto well whitespace-pre-wrap rounded-3xl bg-veil px-5 py-3 [overflow-wrap:anywhere]" tabIndex={r.message_snapshot.length > 400 ? 0 : undefined}>{r.message_snapshot}</blockquote>}
+              {r.message_snapshot && <blockquote className="max-h-72 max-w-xl overflow-y-auto whitespace-pre-wrap rounded-lg bg-veil px-4 py-2.5 [overflow-wrap:anywhere]" tabIndex={r.message_snapshot.length > 400 ? 0 : undefined}>{r.message_snapshot}</blockquote>}
             </figure>
           : <p className="text-soft">About the person, not one message.</p>}
         {r.details && <p className="max-w-xl whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="text-soft">What {name(r.reporter_id)} added: </span>{r.details}</p>}

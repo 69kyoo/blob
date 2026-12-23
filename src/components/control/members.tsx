@@ -3,7 +3,6 @@ import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { ProfileButton } from "@/components/profile/stage";
-import { useBlob } from "@/components/blob/stage";
 import { Button, Dialog, Field, Switch } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app";
@@ -52,7 +51,7 @@ export function Members() {
             return rows.length ? (
               <>
                 <p role="status" className="mb-3 text-sm text-soft">{count(total, "member")}{term && ` matching "${term}"`}</p>
-                <ul className="-mx-3 grid gap-1">
+                <ul className="-mx-3 grid gap-0.5">
                   {rows.map((m) => <li key={m.id}><Row m={m} roles={roles} onOpen={() => setOpen(m)} /></li>)}
                 </ul>
                 {total > SIZE && (
@@ -81,10 +80,10 @@ function Row({ m, roles, onOpen }: { m: AdminMember; roles: Role[]; onOpen: () =
   const named = rolesOf(m, roles).filter((r) => r.key !== "user");
   return (
     <button type="button" aria-haspopup="dialog" onClick={onOpen}
-      className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-5 gap-y-1 rounded-3xl px-3 py-3 text-left transition-colors duration-300 hover:bg-veil md:grid-cols-[auto_minmax(0,1.2fr)_minmax(0,1fr)]">
+      className="grid w-full grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-1 rounded-lg px-3 py-2 text-left transition-colors duration-300 hover:bg-veil md:grid-cols-[auto_minmax(0,1.2fr)_minmax(0,1fr)]">
       <Avatar of={m} size={48} />
       <span className="grid min-w-0 grid-cols-1">
-        <span className="truncate text-lg font-medium leading-snug">{m.display_name}</span>
+        <span className="truncate font-medium leading-snug">{m.display_name}</span>
         <span className="truncate text-sm text-soft">@{m.username}</span>
         {!!named.length && <span className="text-sm text-accent">{named.map((r) => r.name).join(", ")}</span>}
       </span>
@@ -172,7 +171,6 @@ function Roles({ m, roles, given, below, reload }: { m: AdminMember; roles: Role
 
 function Transfer({ m, reload, onClose }: { m: AdminMember; reload: () => Promise<void>; onClose: () => void }) {
   const { toast, fail, refreshAccess, me } = useApp();
-  const blob = useBlob();
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const [busy, setBusy] = useState(false);
@@ -185,7 +183,6 @@ function Transfer({ m, reload, onClose }: { m: AdminMember; reload: () => Promis
     try {
       await api.transferOwnership(m.id);
       toast(`Transferred ownership to ${m.display_name}`);
-      blob.pulse(1);
       forget(m.id);
       forget(me.id);
       await refreshAccess().catch(() => {});

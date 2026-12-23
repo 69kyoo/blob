@@ -1,14 +1,19 @@
 /* The casino dresses the interface as a game: cut plates in deep violet, gold for what you do, hot pink for the fight, ice for power.
-   <html data-game> is there only while someone is on the floor, so the chat keeps its own round, soft look. */
+   <html data-game> is there only while someone is on the floor, so the chat keeps its own plain, quiet look. */
 :root[data-game], :root[data-game][data-theme] {
   color-scheme: dark;
   --plate: #1d0f38; --plate-up: #2f1a59; --cut: #120726; --rim: #7a55d6; --gold: #ffc53d; --hot: #ff3b7f; --ice: #7ff0ff;
-  --veil: rgb(8 2 24 / 0.55); --raised: #1d0f38; --press: rgb(190 150 255 / 0.17); --line: rgb(180 140 255 / 0.28);
-  --ink: #fff6ff; --soft: #cbb9ec; --faint: #ac98d3; --accent: #ffd061; --fill: #ffb21f; --fill-to: #ffe07a; --on-fill: #3d1c00;
+  --veil: rgb(8 2 24 / 0.55); --side: #1d0f38; --halo: rgb(255 208 97 / 0.3); --off: rgb(8 2 24 / 0.7); --raised: #1d0f38; --press: rgb(190 150 255 / 0.17); --line: rgb(180 140 255 / 0.28);
+  --ink: #fff6ff; --soft: #cbb9ec; --faint: #ac98d3; --accent: #ffd061; --fill: #ffb21f; --fill-to: #ffe07a; --on-fill: #3d1c00; --pick: var(--fill); --on-pick: var(--on-fill);
   --bad: #ff86a6; --good: #7dffc0; --shade: 6 0 22; --glow: 255 186 50; --gleam: 210 180 255 / 0.4; --lip: #0c0420; --edge: #a85a00; --dent: 0 0 0 / 0.6;
 }
 [data-game] .title, [data-game] .wide, [data-game] .count { font-family: var(--font-game), var(--font-flex), sans-serif; font-weight: 400; font-stretch: normal; letter-spacing: 0; line-height: 1.12; font-variation-settings: normal; }
-[data-game] body { font-variation-settings: "ROND" 0; }
+/* Everything here has a body: light on the top edge, the side below, then what it casts. */
+[data-game] :is(.lit, .picked) { background: linear-gradient(rgb(255 255 255 / 0.2), transparent 38%), radial-gradient(120% 160% at 30% 20%, var(--fill-to), var(--fill) 62%); color: var(--on-fill); }
+[data-game] .solid { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), inset 0 -6px 12px -8px rgb(var(--shade) / 0.18), 0 2px 0 var(--lip), 0 12px 22px -12px rgb(var(--shade) / 0.3); }
+[data-game] .well { background-color: var(--veil); box-shadow: inset 0 3px 7px rgb(var(--dent)), inset 0 -1px 0 rgb(var(--gleam)); }
+.pool { background: radial-gradient(closest-side, rgb(var(--glow) / 0.26), rgb(var(--glow) / 0.1) 58%, transparent); }
+[data-game] :is(.key, .key-lit, .key-bad):active { translate: 0 3px; }
 [data-game] [role="dialog"] h2 { font-family: var(--font-game), sans-serif; font-weight: 400; font-size: 1.45rem; }
 
 /* Cut corners where the browser can, small round ones where it can't. */
@@ -18,12 +23,32 @@
 [data-game] .lifted { background: var(--plate); box-shadow: inset 0 0 0 1.5px var(--rim), 0 20px 50px rgb(4 0 16 / 0.7); }
 [data-game] .plate { background: linear-gradient(170deg, rgb(58 32 110 / 0.95), rgb(24 11 48 / 0.95) 60%); box-shadow: inset 0 0 0 1.5px var(--rim), inset 0 2px 0 rgb(220 190 255 / 0.35), 0 22px 50px -10px rgb(4 0 16 / 0.75); }
 [data-game] .key { background-color: var(--plate-up); box-shadow: inset 0 0 0 1.5px rgb(170 130 255 / 0.5), 0 4px 0 var(--lip); &:hover { background-color: #41267a; } &:active { box-shadow: inset 0 0 0 1.5px rgb(170 130 255 / 0.5), 0 1px 0 var(--lip); } }
-[data-game] .key-lit, [data-game] .glow { box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.65), 0 4px 0 var(--edge), 0 12px 26px -8px rgb(255 170 30 / 0.6); }
+[data-game] :is(.key-lit, .glow, .picked) { box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.65), 0 4px 0 var(--edge), 0 12px 26px -8px rgb(255 170 30 / 0.6); }
 [data-game] .key-lit { font-weight: 700; &:hover { filter: brightness(1.08); } &:active { box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.4), 0 1px 0 var(--edge); } }
 [data-game] .go { border-radius: 1.1rem; font-family: var(--font-game), sans-serif; font-weight: 400; font-size: 1.5rem; }
 [data-game] .go:not(.go-hot) { box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.75), inset 0 -6px 0 rgb(190 90 0 / 0.45), 0 8px 0 var(--edge), 0 24px 44px -12px rgb(255 170 30 / 0.7); &:active, &.go-down { box-shadow: inset 0 3px 8px rgb(110 40 0 / 0.5), 0 1px 0 var(--edge); } }
 [data-game] .go.go-hot { --fill: #ff3b7f; --fill-to: #ff8fb5; --edge: #9c0b42; color: #fff; }
 [data-game] .slider { --accent: var(--gold); }
+
+/* The button a game is about: a thick drop of jelly that goes down under the finger. */
+.go { position: relative; isolation: isolate; overflow: hidden; min-height: 4rem; padding: 0 1.5rem 0.2rem; border-radius: 1.9rem; font-size: 1.3rem; font-weight: 650; color: var(--on-fill); translate: 0 0;
+  background: linear-gradient(rgb(255 255 255 / 0.34), transparent 44%), radial-gradient(120% 170% at 30% 10%, var(--fill-to), var(--fill) 65%);
+  box-shadow: inset 0 2px 1px rgb(255 255 255 / 0.7), inset 0 -7px 12px -5px rgb(60 0 100 / 0.55), 0 8px 0 var(--edge), 0 24px 40px -10px rgb(var(--glow) / 0.75); margin-bottom: 8px;
+  transition: translate 0.14s, box-shadow 0.14s, filter 0.3s, opacity 0.3s;
+  &::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.55) 50%, transparent 60%); translate: -100% 0; }
+  &:hover { filter: brightness(1.08); } &:hover::before { translate: 100% 0; transition: translate 0.7s ease-out; }
+  &:active, &.go-down { translate: 0 7px; box-shadow: inset 0 3px 8px rgb(60 0 100 / 0.5), 0 1px 0 var(--edge), 0 6px 14px -6px rgb(var(--glow) / 0.6); }
+  &.go-down { filter: saturate(0.75) brightness(0.94); } &:disabled { opacity: 0.55; filter: saturate(0.4); }
+  &.go-hot { color: #4a2100; --fill: #ffab1f; --fill-to: #ffe07a; --edge: #b96a00; --glow: 255 180 40; } }
+.tile { background: linear-gradient(rgb(255 255 255 / 0.3), transparent 50%), linear-gradient(#9a5cf0, #6d2fc4); box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), 0 4px 0 #471a8c; transition: translate 0.12s, box-shadow 0.12s, filter 0.2s, opacity 0.3s;
+  &:not([aria-disabled]):hover { filter: brightness(1.18); translate: 0 -2px; box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), 0 6px 0 #471a8c; } &:not([aria-disabled]):active { translate: 0 4px; box-shadow: none; }
+  &.tile-open { background: var(--press); box-shadow: inset 0 3px 7px rgb(20 0 60 / 0.35); translate: 0 3px; }
+  &.tile-gem { background: linear-gradient(#c4f6ff, #6fd8f7); color: #065a80; } &.tile-hit { background: linear-gradient(#ff9db0, #f0416c); color: #4a0016; } }
+@keyframes ready { 0%, 78%, 100% { rotate: 0deg; } 82% { rotate: -14deg; } 86% { rotate: 12deg; } 90% { rotate: -8deg; } 94% { rotate: 5deg; } }
+:root:not([data-calm]) .ready { animation: ready 2.6s infinite; }
+@keyframes blast { from { opacity: 0.85; scale: 0.2; } to { opacity: 0; scale: 1.6; } }
+.blast { background: radial-gradient(closest-side, rgb(255 246 214 / 0.95), rgb(255 150 230 / 0.5) 45%, transparent); animation: blast 1.1s ease-out both; }
+[data-calm] .blast { display: none; }
 
 .title { font-weight: 700; }
 .hint { display: inline-grid; place-items: center; min-width: 1.7rem; height: 1.7rem; padding: 0 0.4rem; background: #fff6ff; color: #2a1150; font: inherit; font-size: 0.85rem; font-weight: 800; line-height: 1; box-shadow: 0 3px 0 #a98fd8; }
@@ -53,6 +78,6 @@
 .place-mark { display: grid; place-items: center; flex: none; width: 3.4rem; height: 3.4rem; color: #fff; transition: scale 0.25s var(--ease-flow), rotate 0.25s; svg { width: 2.5rem; height: 2.5rem; stroke-width: 1.9; filter: drop-shadow(0 0 12px var(--tint)); } .place:hover & { scale: 1.18; rotate: -8deg; } }
 @media (max-width: 899px) { .place { min-height: 4rem; gap: 0.5rem; padding: 0.4rem 0.7rem 0.4rem 0.4rem; } .place-mark { width: 2.6rem; height: 2.6rem; svg { width: 1.8rem; height: 1.8rem; } } }
 [data-game] .plate h2 { font-family: var(--font-game), sans-serif; font-weight: 400; font-size: 1.2rem; }
-[data-game] .well .lit { border-radius: 0.6rem !important; corner-shape: bevel; }
+[data-game] .well .picked { border-radius: 0.6rem !important; corner-shape: bevel; }
 [data-game] kbd { font-family: inherit; }
 @media (prefers-reduced-motion: reduce) { .bar-full, .fighter-low .bar-life, .thumb.thumb-full { animation: none; } }

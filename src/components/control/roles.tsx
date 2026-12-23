@@ -26,10 +26,10 @@ export function Roles() {
     setDeleting(null);
   }
   return (
-    <Section title="Roles" lead="Highest rank first. People can only change roles and members that rank below them." action={<Button onClick={() => setCreating(true)}>Create role</Button>}>
+    <Section title="Roles" lead="Highest rank first. People can only change roles and members that rank below them." action={<Button className="w-auto!" onClick={() => setCreating(true)}>Create role</Button>}>
       <Loaded of={load} what="roles">{([roles, permissions, given]) => (
         <>
-          <ul className="grid gap-3">
+          <ul className="grid gap-1">
             {roles.map((r) => (
               <Item key={r.id} r={r} permissions={permissions} has={given.filter((g) => g.role_id === r.id).map((g) => g.permission_key)}
                 open={open === r.id} onToggle={() => setOpen(open === r.id ? null : r.id)} onDelete={() => setDeleting(r)} reload={load.reload} />
@@ -68,9 +68,9 @@ function Item({ r, permissions, has, open, onToggle, onDelete, reload }: {
     <li>
       <h2>
         <button type="button" aria-expanded={open} aria-controls={`role-${r.id}`} onClick={onToggle}
-          className="-mx-4 flex w-[calc(100%+2rem)] items-center justify-between gap-4 rounded-3xl px-4 py-3 text-left transition-colors duration-300 hover:bg-veil">
+          className="-mx-4 flex w-[calc(100%+2rem)] items-center justify-between gap-4 rounded-lg px-4 py-2.5 text-left transition-colors duration-300 hover:bg-veil">
           <span className="min-w-0">
-            <span className="wide block break-words text-2xl sm:text-3xl">{r.name}</span>
+            <span className="block break-words font-semibold">{r.name}</span>
             <span className="text-sm text-soft">Rank {r.rank}. {r.is_system ? "Built in" : "Custom"}. {all ? "Every permission" : count(has.length, "permission")}</span>
           </span>
           <ChevronDown aria-hidden className={cx("size-5 shrink-0 text-soft transition-transform duration-500 ease-flow", open && "rotate-180")} />

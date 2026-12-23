@@ -32,18 +32,17 @@ export function Portrait({ of, preview, size = 148, online, badge, joined, headi
   return (
     <div className="relative grid w-full justify-items-center text-center">
       {d.status && (
-        <p className="solid relative mb-5 max-w-[17rem] rounded-[1.4rem] bg-veil px-5 py-2.5 text-balance [overflow-wrap:anywhere]">
+        <p className="relative mb-5 max-w-[17rem] rounded-xl bg-veil px-4 py-2 text-balance [overflow-wrap:anywhere]">
           {d.status}
-          <span aria-hidden className="absolute -bottom-2.5 left-1/2 size-3.5 rounded-full bg-veil" /><span aria-hidden className="absolute -bottom-5 left-[calc(50%+0.7rem)] size-2 rounded-full bg-veil" />
         </p>
       )}
       <span className="relative" style={{ marginBlock: size * (d.ring ? 0.17 : 0.08) }}>
         <Avatar of={of} preview={preview} size={size} online={online} />
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {d.buddy && <img src={`/buddies/${d.buddy}.webp`} alt="" draggable={false} className="buddy absolute -bottom-[16%] -right-[42%] z-10 w-[74%] max-w-none drop-shadow-[0_10px_14px_rgb(20_0_40/0.55)]" />}
+        {d.buddy && <img src={`/buddies/${d.buddy}.webp`} alt="" draggable={false} className="buddy absolute -bottom-[16%] -right-[42%] z-10 w-[74%] max-w-none drop-shadow-[0_4px_6px_rgb(20_0_40/0.25)]" />}
       </span>
-      <H id={id} className="mt-3 max-w-full text-[clamp(1.75rem,6vw,2.6rem)] leading-tight [overflow-wrap:anywhere]"><Name letters={d.letters} mid={mid} light={light}>{of.display_name}</Name></H>
-      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-soft"><span>@{of.username}</span>{d.pronouns && <span className="rounded-full bg-press px-2.5 text-sm leading-6 text-ink">{d.pronouns}</span>}{badge}</p>
+      <H id={id} className="mt-3 max-w-full text-[1.75rem] leading-tight [overflow-wrap:anywhere]"><Name letters={d.letters} mid={mid} light={light}>{of.display_name}</Name></H>
+      <p className="mt-2 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-soft"><span>@{of.username}</span>{d.pronouns && <span className="rounded-md bg-press px-2 text-sm leading-6 text-ink">{d.pronouns}</span>}{badge}</p>
       {of.bio && <p className="mt-4 max-w-[34ch] whitespace-pre-wrap text-pretty [overflow-wrap:anywhere]">{of.bio}</p>}
       {(d.place || link) && (
         <ul className="mt-4 flex flex-wrap justify-center gap-x-5 gap-y-1 text-soft">

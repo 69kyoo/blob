@@ -18,14 +18,14 @@ function Options<T extends string>({ label, value, all, onChange, disabled, wide
   const name = useId();
   return (
     <fieldset className="grid min-w-0 gap-2" disabled={disabled}>
-      <legend className="mb-2 w-full text-center text-sm text-soft">{label}</legend>
+      <legend className="mb-2 w-full text-sm font-medium text-soft">{label}</legend>
       <div className={cx("grid gap-1.5", wide ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3 sm:grid-cols-5")}>
         {[undefined, ...keysOf(all)].map((k) => {
           const on = value === k, o = k && all[k];
           return (
             <label key={k ?? ""} className={cx("relative grid cursor-pointer select-none content-between justify-items-center gap-2 rounded-3xl px-1.5 pb-2.5 pt-3 text-center text-sm transition-colors duration-300 has-focus-visible:outline-2 has-focus-visible:outline-accent has-disabled:cursor-default has-disabled:opacity-50", on ? "font-medium text-ink" : "text-soft hover:bg-veil hover:text-ink")}>
               <input type="radio" name={name} className="sr-only" checked={on} onChange={() => onChange(k)} />
-              {on && <motion.span aria-hidden layoutId={name} transition={springy} className="solid absolute inset-0 rounded-3xl bg-press" />}
+              {on && <motion.span aria-hidden layoutId={name} transition={springy} className="absolute inset-0 rounded-xl shadow-[inset_0_0_0_1.5px_var(--accent)]" />}
               <span aria-hidden className={cx("relative grid w-full place-items-center", wide ? "min-h-10" : "min-h-16")}>{children(k)}</span>
               <span className="relative">{typeof o === "object" ? o.name : o || none}</span>
             </label>
@@ -55,7 +55,7 @@ export function AboutParts({ value, onChange, disabled }: Omit<Props, "of">) {
 export function LightParts({ value, onChange, disabled }: Omit<Props, "of">) {
   return (
     <Options label="Second colour, for your name and what surrounds you" none="Match" value={value.tint} all={TINTS} disabled={disabled} onChange={(tint) => onChange({ tint })}>
-      {(k) => k ? <span className="block size-11 rounded-full shadow-[inset_0_-4px_8px_rgb(40_0_70/0.35),inset_0_3px_4px_rgb(255_255_255/0.6)]" style={{ background: `radial-gradient(circle at 35% 28%, ${TINTS[k].light}, ${TINTS[k].mid} 62%)` }} /> : <Off />}
+      {(k) => k ? <span className="block size-11 rounded-full " style={{ background: TINTS[k].mid }} /> : <Off />}
     </Options>
   );
 }

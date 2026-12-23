@@ -26,14 +26,14 @@ export function Activity() {
     <Section title="Activity" lead="What moderators have done, newest first.">
       <Loaded of={load} what="moderation activity">{(list) => list.length ? (
         <>
-          <ul className="grid gap-9">
+          <ul className="grid gap-6">
             {list.map((a) => {
               const limits = a.type === "mute" || a.type === "suspend";
               const active = limits && !a.lifted_at && !isOver(a.expires_at);
               return (
                 <li key={a.id} className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
                   <div className="grid min-w-0 flex-1 basis-60 gap-0.5 [overflow-wrap:anywhere]">
-                    <h2 className="text-lg font-medium">{what(a, name)}</h2>
+                    <h2 className="font-medium">{what(a, name)}</h2>
                     <p>{a.reason}</p>
                     <p className="text-sm text-soft">
                       {capital(when(a.created_at))}.{limits && (a.lifted_at ? ` Lifted by ${name(a.lifted_by)} ${when(a.lifted_at)}.` : active ? (a.expires_at ? ` Ends ${full(a.expires_at)}.` : " No end date.") : ` Ended ${full(a.expires_at!)}.`)}

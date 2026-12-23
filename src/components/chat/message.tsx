@@ -113,21 +113,21 @@ export const Bubble = memo(function Bubble({ m, mine, first, last, group, fresh,
       onClickCapture={(e) => { if (held.current && row.current?.contains(e.target as Node)) { held.current = false; e.preventDefault(); e.stopPropagation(); } }}
       onContextMenu={(e) => { if (matchMedia("(pointer: coarse)").matches && !(e.target as Element).closest("a")) e.preventDefault(); }}
       className={cx("group/row relative flex w-full touch-pan-y items-end gap-3 px-3 outline-none pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] sm:px-5",
-        mine ? "justify-end" : "justify-start", first ? "pt-4" : "pt-1.5", !active && "drum", active && "z-10")}>
+        mine ? "justify-end" : "justify-start", first ? "pt-3.5" : "pt-0.5", active && "z-10")}>
       {canReply && <motion.span aria-hidden style={{ opacity: hint, scale: hint }} className="pointer-events-none absolute left-3 top-1/2 text-accent pointer-fine:hidden"><CornerUpLeft className="size-5" /></motion.span>}
       {!mine && group && <span className="w-8 shrink-0 self-end pb-6">{last && <Sender id={m.sender_id} />}</span>}
       <motion.div style={{ x }} className={cx("grid min-w-0 grid-cols-[minmax(0,auto)] max-w-[82%] sm:max-w-[min(74%,34rem)]", mine ? "justify-items-end" : "justify-items-start")}>
         {first && !mine && group && <Name id={m.sender_id} />}
-        <motion.div initial={fresh ? { opacity: 0, scale: 0.7, y: 34, z: -220, rotateX: -50, filter: "blur(10px)" } : false} animate={{ opacity: pending?.status === "failed" ? 0.6 : 1, scale: 1, y: 0, z: 0, rotateX: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
-          transition={{ duration: 0.55, ease: flow }} style={{ transformPerspective: 800, transformOrigin: mine ? "100% 100%" : "0% 100%" }} className="relative max-w-full">
+        <motion.div initial={fresh ? { opacity: 0, y: 8 } : false} animate={{ opacity: pending?.status === "failed" ? 0.6 : 1, y: 0 }}
+          transition={{ duration: 0.25, ease: flow }} className="relative max-w-full">
           <div data-bubble title={`${full(m.created_at)}${m.edited_at ? `, edited ${full(m.edited_at)}` : ""}`}
-            className={cx("max-w-full transition-shadow duration-700 ease-flow [overflow-wrap:anywhere] group-focus-visible/row:outline-2 group-focus-visible/row:outline-offset-2 group-focus-visible/row:outline-accent",
-              "in-data-lit:shadow-[0_0_0_3px_rgb(var(--glow)/0.35),0_0_60px_4px_rgb(var(--glow)/0.75)]",
-              large ? "rounded-3xl px-1 text-[3.25rem] leading-[1.15]" : "rounded-[1.6rem] px-4.5 py-2.5",
-              large ? "" : deleted ? "well bg-veil text-faint" : mine ? "lit glow" : "solid bg-veil",
-              mine ? [!first && "rounded-tr-lg", !last && "rounded-br-lg"].filter(Boolean).join(" ") : [!first && "rounded-tl-lg", !last && "rounded-bl-lg"].filter(Boolean).join(" "))}>
+            className={cx("max-w-full transition-shadow duration-300 [overflow-wrap:anywhere] group-focus-visible/row:outline-2 group-focus-visible/row:outline-offset-2 group-focus-visible/row:outline-accent",
+              "in-data-lit:shadow-[0_0_0_2px_var(--raised),0_0_0_4px_var(--accent)]",
+              large ? "rounded-xl px-1 text-[2.75rem] leading-[1.15]" : "rounded-[1.1rem] px-3.5 py-2",
+              large ? "" : deleted ? "text-faint shadow-[inset_0_0_0_1px_var(--line)]" : mine ? "lit" : "bg-veil",
+              mine ? [!first && "rounded-tr-md", !last && "rounded-br-md"].filter(Boolean).join(" ") : [!first && "rounded-tl-md", !last && "rounded-bl-md"].filter(Boolean).join(" "))}>
             {m.reply_to_id && !deleted && <Quote mine={mine} original={original} onJump={() => actions.jump(m.reply_to_id!)} />}
-            {picture && <Photo m={m} local={pending?.photo} onOpen={pending ? undefined : () => actions.view(m)} className={cx("-mx-2.5 max-w-[calc(100%+1.25rem)]! rounded-[1.15rem]", m.body ? "mb-2" : "-mb-0.5", !m.reply_to_id && "-mt-0.5")} />}
+            {picture && <Photo m={m} local={pending?.photo} onOpen={pending ? undefined : () => actions.view(m)} className={cx("-mx-2 max-w-[calc(100%+1rem)]! rounded-xl", m.body ? "mb-2" : "-mb-0.5", !m.reply_to_id && "-mt-0.5")} />}
             {deleted ? "Message deleted" : m.body && <p className="whitespace-pre-wrap"><Text body={m.body} people={people} /></p>}
             {m.edited_at && !deleted && <span className={cx("mt-0.5 block text-xs", mine ? "text-on-fill/80" : "text-faint")}>edited</span>}
           </div>
@@ -146,8 +146,8 @@ export const Bubble = memo(function Bubble({ m, mine, first, last, group, fresh,
         {pending?.status === "failed" ? (
           <div role="alert" className="flex flex-wrap items-center justify-end gap-x-1 pt-1 text-sm">
             <span className="px-1 text-bad">Not sent. {pending.error}</span>
-            <button type="button" onClick={() => actions.retry(pending.message.nonce)} className="min-h-9 rounded-full px-3 font-medium text-accent hover:bg-press">Retry</button>
-            <button type="button" onClick={() => actions.discard(pending.message.nonce)} className="min-h-9 rounded-full px-3 text-soft hover:bg-press">Discard</button>
+            <button type="button" onClick={() => actions.retry(pending.message.nonce)} className="min-h-9 rounded-lg px-3 font-medium text-accent hover:bg-press">Retry</button>
+            <button type="button" onClick={() => actions.discard(pending.message.nonce)} className="min-h-9 rounded-lg px-3 text-soft hover:bg-press">Discard</button>
           </div>
         ) : (last || !!m.pinned_at || !!seen) && <span className="flex items-center gap-1.5 px-3 pt-0.5 text-xs text-faint">{!!m.pinned_at && !deleted && <><Pin aria-hidden className="size-3" /><span className="sr-only">Pinned</span></>}{pending ? pending.photo ? "Sending photo" : "Sending" : <time dateTime={m.created_at}>{clock(m.created_at)}</time>}{seen && <Seen who={seen} group={group} />}</span>}
       </motion.div>
@@ -172,7 +172,7 @@ function Sender({ id }: { id: string | null }) {
 }
 function Name({ id }: { id: string | null }) {
   const p = usePerson(id);
-  return <span className="flex items-center gap-2 px-4 pb-1 text-sm font-medium text-soft"><ProfileButton id={id} className="hover:scale-100! hover:text-ink hover:underline">{p?.display_name ?? (id ? "…" : "Former member")}</ProfileButton><BadgeOf id={id} /></span>;
+  return <span className="flex items-center gap-2 px-3.5 pb-1 text-sm font-medium text-soft"><ProfileButton id={id} className="hover:scale-100! hover:text-ink hover:underline">{p?.display_name ?? (id ? "…" : "Former member")}</ProfileButton><BadgeOf id={id} /></span>;
 }
 function Quote({ original, mine, onJump }: { original?: Message | null; mine: boolean; onJump: () => void }) {
   const { me } = useApp();
@@ -180,7 +180,7 @@ function Quote({ original, mine, onJump }: { original?: Message | null; mine: bo
   const name = original?.sender_id === me.id ? "You" : original?.sender_id ? p?.display_name ?? "…" : "Former member";
   return (
     <button type="button" disabled={!original} onClick={onJump} title={original ? "Go to the original message" : undefined}
-      className={cx("-mx-2.5 -mt-0.5 mb-1.5 block max-w-[calc(100%+1.25rem)] rounded-[1.1rem] px-3.5 py-1.5 text-left text-sm transition-[background-color]", mine ? "bg-on-fill/12 enabled:hover:bg-on-fill/20" : "bg-press enabled:hover:bg-line")}>
+      className={cx("-mx-1.5 mb-1.5 mt-0.5 block max-w-[calc(100%+0.75rem)] rounded-lg px-3 py-1.5 text-left text-sm transition-[background-color]", mine ? "bg-on-fill/12 enabled:hover:bg-on-fill/20" : "bg-press enabled:hover:bg-line")}>
       {original ? <><span className="block font-medium">{name}</span><span className="line-clamp-2">{original.deleted_at ? "Message deleted" : oneLine(original, 300)}</span></> : original === null ? "Original message isn't available" : <span className="animate-pulse">Loading the original</span>}
     </button>
   );
@@ -188,7 +188,7 @@ function Quote({ original, mine, onJump }: { original?: Message | null; mine: bo
 /** The six at hand, and a way to all others. */
 function Quick({ onPick }: { onPick: (e: string | null) => void }) {
   const close = useMenuClose();
-  const look = "grid size-10 place-items-center rounded-full text-2xl transition-[background-color,scale] duration-200 ease-flow hover:scale-120 hover:bg-press focus:bg-press focus:outline-none";
+  const look = "grid size-10 place-items-center rounded-lg text-2xl transition-colors hover:bg-press focus:bg-press focus:outline-none";
   return (
     <div className="flex">
       {QUICK.map((e) => <button key={e} type="button" role="menuitem" tabIndex={-1} aria-label={`React with ${e}`} onClick={() => { close(); onPick(e); }} className={look}>{e}</button>)}
@@ -204,9 +204,9 @@ function Reactions({ m, me, mine, silent, onToggle }: { m: Message; me: string; 
       {m.reactions.map((r) => {
         const on = r.u.includes(me);
         return (
-          <motion.li key={r.e} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={springy}>
+          <motion.li key={r.e} initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={springy}>
             <button type="button" aria-pressed={on} disabled={silent && !on} title={names(r.u)} aria-label={`${r.e} from ${names(r.u)}`} onClick={() => onToggle(r.e, !on)}
-              className={cx("solid flex h-7.5 items-center gap-1.5 rounded-full bg-raised px-2.5 text-sm transition-[scale,box-shadow] duration-200 enabled:hover:scale-108 enabled:active:scale-95", on && "ring-2 ring-accent")}>
+              className={cx("flex h-7 items-center gap-1.5 rounded-full bg-raised px-2 text-sm ring-1 transition-shadow duration-200", on ? "ring-accent" : "ring-line enabled:hover:ring-faint")}>
               <span className="text-base leading-none">{r.e}</span>{r.u.length > 1 && <span className="tabular-nums">{r.u.length}</span>}
             </button>
           </motion.li>

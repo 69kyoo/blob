@@ -76,7 +76,7 @@ function Form({ group, onClose, onDone }: { group?: Conversation; onClose: () =>
     <form className="grid gap-5 pt-2" onSubmit={(e) => { e.preventDefault(); if (!busy) void save(); }}>
       <div className="flex items-center gap-5 px-3">
         {group || picture ? <GroupFace c={group ?? { image_path: null, member_ids: people }} size={72} preview={shownUrl} />
-          : <span aria-hidden className="pool grid size-[72px] place-items-center text-accent"><ImagePlus className="size-6" /></span>}
+          : <span aria-hidden className="grid size-[72px] rounded-full bg-press place-items-center text-accent"><ImagePlus className="size-6" /></span>}
         <div className="flex flex-wrap gap-2">
           <Button look="quiet" size="sm" className="w-auto!" onClick={() => file.current?.click()}>{hasPicture ? "Change picture" : "Add a picture"}</Button>
           {hasPicture && <Button look="bare" size="sm" className="w-auto!" onClick={() => { setPicture(null); setCleared(true); }}>Remove</Button>}

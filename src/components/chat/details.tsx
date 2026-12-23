@@ -49,7 +49,7 @@ export function Details({ c, onReport, onClose }: { c: Conversation; onReport: (
     <div className="grid gap-6 pt-6">
       <div className="grid justify-items-center gap-2 text-center">
         <div className="mb-4"><GroupFace c={c} size={112} /></div>
-        <h3 className="wide text-2xl [overflow-wrap:anywhere]">{c.name}</h3>
+        <h3 className="wide text-xl [overflow-wrap:anywhere]">{c.name}</h3>
         {c.description && <p className="max-w-xs whitespace-pre-wrap text-soft [overflow-wrap:anywhere]">{c.description}</p>}
         {manages && !silent && <Button look="bare" size="sm" className="w-auto!" onClick={() => setOpen("edit")}><Pencil aria-hidden className="size-4" />Edit group</Button>}
       </div>
@@ -64,7 +64,7 @@ export function Details({ c, onReport, onClose }: { c: Conversation; onReport: (
             const self = m.user_id === me.id;
             const removable = manages && !self && m.role !== "owner" && (m.role !== "admin" || mine === "owner");
             return (
-              <li key={m.user_id} className="flex min-h-14 items-center gap-4 rounded-3xl pl-3">
+              <li key={m.user_id} className="flex min-h-14 items-center gap-4 rounded-xl pl-3">
                 <ProfileButton id={m.user_id} name={label(m.user_id)} className="shrink-0"><Avatar of={who(m.user_id)} size={36} online={online.has(m.user_id)} /></ProfileButton>
                 <span className="grid min-w-0 flex-1 grid-cols-1">
                   <span className="flex items-center gap-2"><span className="truncate">{self ? "You" : who(m.user_id)?.display_name ?? "…"}</span><BadgeOf id={m.user_id} /></span>

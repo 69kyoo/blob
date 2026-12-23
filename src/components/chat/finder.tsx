@@ -65,7 +65,7 @@ export function PinnedLine({ pins, onOpen }: { pins: Message[]; onOpen: () => vo
   if (!m) return null;
   return (
     <div className="mx-auto w-full max-w-[44rem] px-5 sm:px-8">
-      <div className="well flex min-h-11 items-center gap-1 rounded-full bg-veil pl-5 pr-1 text-sm">
+      <div className="flex min-h-11 items-center gap-1 rounded-lg bg-veil pl-5 pr-1 text-sm">
         <Pin aria-hidden className="size-4 shrink-0 text-accent" />
         <button type="button" onClick={() => store.jumpTo(m.conversation_id, m.id)} className="min-h-11 min-w-0 flex-1 truncate rounded-full px-2 text-left" aria-label={`Pinned: ${oneLine(m)}. Go to it.`}>{oneLine(m)}</button>
         {pins.length > 1 && <button type="button" onClick={onOpen} className="min-h-9 shrink-0 rounded-full px-3 text-soft hover:bg-press hover:text-ink">All {pins.length}</button>}
@@ -104,8 +104,8 @@ function Hit({ m, term, where, onOpen, end }: { m: Message; term?: string; where
   const who = m.sender_id === me.id ? "You" : p?.display_name ?? (m.sender_id ? "…" : "Former member");
   const [before, hit, after] = term ? around(m.body, term) : [oneLine(m, 200), "", ""];
   return (
-    <li className="flex items-center rounded-3xl transition-colors duration-300 hover:bg-press">
-      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-3.5 rounded-3xl px-3 py-2.5 text-left">
+    <li className="flex items-center rounded-xl transition-colors duration-300 hover:bg-press">
+      <button type="button" onClick={onOpen} className="flex min-w-0 flex-1 items-start gap-3.5 rounded-xl px-3 py-2.5 text-left">
         <Avatar of={p} size={34} className="mt-1" />
         <span className="grid min-w-0 flex-1 grid-cols-1">
           <span className="flex items-baseline gap-2 text-sm"><span className="truncate font-medium">{who}{where && <span className="font-normal text-faint"> in {where}</span>}</span><time dateTime={m.created_at} title={full(m.created_at)} className="ml-auto shrink-0 text-xs text-faint">{brief(m.created_at)}</time></span>
@@ -139,7 +139,7 @@ function Gallery({ id, onOpen }: { id: string; onOpen: (m: Message) => void }) {
   if (!all.length) return <p className="py-8 text-center text-soft">Photos sent here will be collected in this place.</p>;
   return (
     <div className="grid gap-4">
-      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">{all.map((m) => <li key={m.id}><Photo m={m} square onOpen={() => onOpen(m)} className="w-full rounded-3xl" /></li>)}</ul>
+      <ul className="grid grid-cols-3 gap-2 sm:grid-cols-4">{all.map((m) => <li key={m.id}><Photo m={m} square onOpen={() => onOpen(m)} className="w-full rounded-xl" /></li>)}</ul>
       {state === "failed" && <p role="alert" className="text-center text-sm text-bad">Older photos didn't load. Try again.</p>}
       {more && <Button look="bare" size="sm" busy={state === "busy"} onClick={() => void load(all.at(-1)!.id)}>Show older photos</Button>}
     </div>

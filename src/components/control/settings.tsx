@@ -11,7 +11,7 @@ export function CommunityForm() {
   const load = useLoad(api.community);
   return (
     <Section title="Settings" lead="These apply to everyone in Blob.">
-      <Loaded of={load} what="settings">{(saved) => <div className="grid gap-16"><Form saved={saved} reload={load.reload} /><Announce saved={saved} reload={load.reload} /></div>}</Loaded>
+      <Loaded of={load} what="settings">{(saved) => <div className="grid gap-12"><Form saved={saved} reload={load.reload} /><Announce saved={saved} reload={load.reload} /></div>}</Loaded>
     </Section>
   );
 }
@@ -32,7 +32,7 @@ function Announce({ saved, reload }: { saved: CommunitySettings; reload: () => P
   }
   return (
     <form className="grid max-w-xl gap-5" onSubmit={(e) => { e.preventDefault(); if (text.trim() && text.trim() !== saved.announcement) void send(text.trim()); }}>
-      <div><h2 className="wide text-2xl">Announcement</h2><p className="mt-1 text-soft">{up && saved.announced_at ? `Posted ${when(saved.announced_at)}. It stays above everyone's conversations until they close it.` : "Appears above everyone's conversations until they close it."}</p></div>
+      <div><h2 className="font-semibold">Announcement</h2><p className="mt-1 text-soft">{up && saved.announced_at ? `Posted ${when(saved.announced_at)}. It stays above everyone's conversations until they close it.` : "Appears above everyone's conversations until they close it."}</p></div>
       <TextArea label="Announcement" rows={3} maxLength={280} value={text} disabled={!!busy} onChange={(e) => setDraft(e.target.value)} hint={`${text.length} of 280 characters.`} />
       <div className="flex flex-wrap gap-3">
         <Button type="submit" className="w-auto!" busy={busy === "post"} disabled={!!busy || !text.trim() || text.trim() === saved.announcement}>{up ? "Replace" : "Post"}</Button>
@@ -78,7 +78,7 @@ function Form({ saved, reload }: { saved: CommunitySettings; reload: () => Promi
       <Field label="Messages one person can send per minute" type="number" inputMode="numeric" min={5} max={200} step={1} value={rate} disabled={busy} onChange={(e) => edit({ messages_per_minute: e.target.value })} error={badRate} hint="From 5 to 200. It keeps one person from flooding a conversation." />
       <Field label="Most people in a group" type="number" inputMode="numeric" min={3} max={100} step={1} value={group} disabled={busy} onChange={(e) => edit({ max_group_size: e.target.value })} error={badGroup} hint="From 3 to 100. Groups that are already larger stay as they are." />
       <TextArea label="Welcome message" rows={3} maxLength={160} value={welcome} disabled={busy} onChange={(e) => edit({ welcome_message: e.target.value })} hint={`New members read this when they arrive. ${welcome.length} of 160 characters.`} />
-      <div className="px-5">
+      <div >
         {can("owner.settings")
           ? <Switch label="Open registration" hint="When it's off, invitations don't work until you turn it back on." checked={open} disabled={busy} onChange={(v) => edit({ registration_open: v })} />
           : <><p>Registration is {saved.registration_open ? "open" : "closed"}</p><p className="text-sm text-soft">{saved.registration_open ? "People with an invitation can join." : "Invitations don't work at the moment."} Only the owner can change this.</p></>}
@@ -86,7 +86,7 @@ function Form({ saved, reload }: { saved: CommunitySettings; reload: () => Promi
       <AnimatePresence>
         {changed && (
           <motion.div initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 12 }} transition={{ duration: 0.35, ease: flow }} className="flex flex-wrap gap-3">
-            <Button type="submit" busy={busy} disabled={!!badRate || !!badGroup}>Save changes</Button>
+            <Button type="submit" className="w-auto! justify-self-start" busy={busy} disabled={!!badRate || !!badGroup}>Save changes</Button>
             <Button look="bare" className="w-auto!" disabled={busy} onClick={() => setDraft({})}>Discard</Button>
           </motion.div>
         )}

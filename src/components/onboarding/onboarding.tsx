@@ -4,10 +4,8 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { Pencil } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { Cell, useBlob, useWear } from "@/components/blob/stage";
 import { AuraPicker, FormPicker, PicturePicker, SavePhase, usePicture, useSaveLook } from "@/components/settings/pickers";
 import { Button, Field, TextArea, Words, cx, flow } from "@/components/ui";
-import { usePlace } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { AURAS, FORMS, type AuraForm, type AuraKey } from "@/lib/auras";
 import { explain } from "@/lib/errors";
@@ -21,7 +19,7 @@ const words: Record<Step, { title: string; body: string }> = {
   name: { title: "What should people call you?", body: "This is the name people see in conversations." },
   picture: { title: "Put a face to the light", body: "A photo or a drawing. Without one, people see your initial." },
   bio: { title: "What should people know about you?", body: "Optional. Anyone in Blob can read it." },
-  light: { title: "Choose your light", body: "It surrounds your picture everywhere in Blob." },
+  light: { title: "Choose your light", body: "It colours your picture, and lights the place where people meet you." },
   review: { title: "This is how people will see you", body: "Choose any part to change it. You can also change it later in settings." },
 };
 
@@ -41,8 +39,6 @@ function read(key: string): Partial<Draft> {
 export function Onboarding() {
   const { me, can, calm } = useApp();
   const router = useRouter();
-  const blob = useBlob();
-  usePlace("valley");
   const save = useSaveLook();
   const pic = usePicture();
   const key = `blob-welcome-${me.id}`;
@@ -74,7 +70,6 @@ export function Onboarding() {
     if (!draft || done) return;
     try { sessionStorage.setItem(key, JSON.stringify(draft)); } catch { /* private mode: only a reload would lose it */ }
   }, [draft, done, key]);
-  useEffect(() => () => { clearTimeout(typing.current); blob.ripple(false); }, [blob]);
 
   const at = draft?.step ?? 0;
   const step = steps[at]!;
@@ -86,7 +81,6 @@ export function Onboarding() {
 
   const pose = poses[step];
   const h = box?.height ?? 0;
-  useWear(look.aura, done ? "pulse" : look.aura_form);
 
   // Every new question takes the focus: its field where there is a real keyboard, its headline elsewhere.
   const settled = draft !== null;
@@ -101,15 +95,11 @@ export function Onboarding() {
   const typed = (patch: Partial<Draft>) => {
     set(patch);
     setError(null);
-    blob.ripple(true);
-    clearTimeout(typing.current);
-    typing.current = setTimeout(() => blob.ripple(false), 700);
   };
   const go = (to: number, returning = false) => {
     setError(null);
     setFromReview(returning);
     set({ step: to });
-    blob.pulse(0.3);
   };
 
   async function finish(d: Draft) {
@@ -124,8 +114,7 @@ export function Onboarding() {
     setPhase(null);
     setDone(true);
     try { sessionStorage.removeItem(key); } catch { /* nothing was kept */ }
-    blob.pulse(1);
-    setTimeout(() => { router.replace("/"); router.refresh(); }, calm ? 700 : 1700);
+    setTimeout(() => { router.replace("/"); router.refresh(); }, calm ? 700 : 1200);
   }
   function next() {
     if (!draft || phase || done || pic.busy) return;
@@ -153,19 +142,19 @@ export function Onboarding() {
   if (done) {
     return (
       <main className="grid h-dvh place-items-center p-6">
-        <Cell name="main" round className="grid aspect-square w-[min(92vw,86dvh)] place-content-center px-[12%] text-center" role="status">
-          <Words as="h1" text={`Welcome, ${name}`} delay={0.3} className="wide text-[clamp(2rem,8vw,5rem)] [overflow-wrap:anywhere]" />
-        </Cell>
+        <div className="text-center" role="status">
+          <Words as="h1" text={`Welcome, ${name}`} className="wide text-3xl [overflow-wrap:anywhere]" />
+        </div>
       </main>
     );
   }
   return (
-    <main className="fixed inset-0 p-3 md:p-[clamp(1.75rem,6.5vmin,4.5rem)]">
+    <main className="fixed inset-0 p-4">
       <form ref={form} noValidate onKeyDown={keys} onSubmit={(e) => { e.preventDefault(); next(); }}
-        className="mx-auto flex h-full max-w-[36rem] flex-col justify-center gap-8">
-        <div ref={anchor} className={cx("relative mx-3 mt-3 grid shrink-0 place-items-center", step === "light" ? "h-[clamp(6rem,20dvh,13rem)]" : "h-[clamp(7rem,28dvh,20rem)]")}>
+        className="mx-auto flex h-full max-w-[28rem] flex-col justify-center gap-6">
+        <div ref={anchor} className={cx("relative mx-3 mt-3 grid shrink-0 place-items-center", step === "name" ? "h-20" : "h-[clamp(7rem,20dvh,11rem)]")}>
           {draft && h > 0 && (
-            <Cell name="self" from="main" round className={cx("max-w-full transition-transform", pose.shape, dragging && "scale-110")}>
+            <div className={cx("relative max-w-full transition-transform", pose.shape, dragging && "scale-105")}>
               <AnimatePresence initial={false}>
                 {step === "name" ? (
                   <Held key="name">
@@ -178,7 +167,7 @@ export function Onboarding() {
                     {step === "review" ? (
                       <button type="button" onClick={() => go(1, true)} aria-label="Change your picture" className="group relative rounded-full">
                         <Avatar of={look} preview={pic.picture === undefined ? undefined : pic.picture?.url ?? null} size={side} />
-                        <span className="absolute bottom-0 right-0 grid size-11 place-items-center key rounded-full bg-raised text-accent transition-transform duration-300 group-hover:scale-110"><Pencil className="size-4.5" /></span>
+                        <span className="absolute bottom-0 right-0 key grid size-10 place-items-center rounded-full bg-raised text-accent transition-transform duration-300 group-hover:scale-110"><Pencil className="size-4.5" /></span>
                       </button>
                     ) : (
                       <motion.span className="grid" initial={false} transition={{ type: "spring", stiffness: 90, damping: 16 }}
@@ -189,17 +178,17 @@ export function Onboarding() {
                   </Held>
                 )}
               </AnimatePresence>
-            </Cell>
+            </div>
           )}
         </div>
 
-        <Cell name="main" className="min-h-0 max-sm:flex-1">
-        <div ref={scroller} className="flex h-full max-h-[calc(100dvh-5rem)] flex-col justify-between gap-7 overflow-y-auto overscroll-contain px-7 pb-8 pt-8 sm:px-12">
+        <div className="min-h-0 max-sm:flex-1">
+        <div ref={scroller} className="flex h-full max-h-[calc(100dvh-5rem)] flex-col justify-between gap-7 overflow-y-auto overscroll-contain px-1 pb-4 pt-2">
           <Stretch at={at} calm={calm} />
           {draft && (
-            <motion.div key={step} className="grid gap-5" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: flow }}>
+            <motion.div key={step} className="grid gap-5" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }}>
               <div ref={heading} tabIndex={-1} className="grid gap-2 text-center outline-none">
-                <Words as="h1" text={words[step].title} className="wide text-[clamp(1.75rem,7vw,2.75rem)]" />
+                <Words as="h1" text={words[step].title} className="wide text-2xl" />
                 <p className="text-soft">{words[step].body}</p>
               </div>
 
@@ -208,7 +197,7 @@ export function Onboarding() {
                   className="text-lg" onChange={(e) => typed({ display_name: e.target.value })} error={error} hint={`Your username stays @${me.username}.`} />
               )}
               {step === "picture" && (
-                <PicturePicker state={pic} has={has} onDrag={setDragging} onChosen={() => blob.pulse(0.7)}>
+                <PicturePicker state={pic} has={has} onDrag={setDragging}>
                   {has ? "It's cropped to a square and saved when you finish." : <span className="pointer-coarse:hidden">You can also drop one anywhere here, or paste it.</span>}
                 </PicturePicker>
               )}
@@ -218,8 +207,8 @@ export function Onboarding() {
               )}
               {step === "light" && (
                 <div className="grid gap-3">
-                  <AuraPicker value={draft.aura} onChange={(aura) => { set({ aura }); blob.pulse(0.4); }} />
-                  <FormPicker value={draft.aura_form} aura={draft.aura} onChange={(aura_form) => { set({ aura_form }); blob.pulse(0.25); }} />
+                  <AuraPicker value={draft.aura} onChange={(aura) => set({ aura })} />
+                  <FormPicker value={draft.aura_form} aura={draft.aura} onChange={(aura_form) => set({ aura_form })} />
                 </div>
               )}
               {step === "review" && (
@@ -250,7 +239,7 @@ export function Onboarding() {
             </div>
           )}
         </div>
-        </Cell>
+        </div>
       </form>
     </main>
   );
@@ -260,25 +249,24 @@ export function Onboarding() {
 function Stretch({ at, calm }: { at: number; calm: boolean }) {
   return (
     <div role="progressbar" aria-label="Your profile" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={at + 1} aria-valuetext={`Question ${at + 1} of ${steps.length}`}
-      className="relative h-3 w-full shrink-0">
-      <span className="absolute inset-x-1 top-1/2 h-1 -translate-y-1/2 rounded-full bg-press" />
-      <motion.span className="lit glow absolute inset-y-0 left-0 rounded-full" initial={false}
-        animate={{ width: `${((at + 1) / steps.length) * 100}%` }} transition={calm ? { duration: 0 } : { type: "spring", stiffness: 90, damping: 15 }} />
+      className="relative h-1 w-full shrink-0 overflow-hidden rounded-full bg-press">
+      <motion.span className="absolute inset-y-0 left-0 rounded-full bg-fill" initial={false}
+        animate={{ width: `${((at + 1) / steps.length) * 100}%` }} transition={calm ? { duration: 0 } : { duration: 0.35, ease: flow }} />
     </div>
   );
 }
 
 function Held({ children }: { children: ReactNode }) {
   return (
-    <motion.div className="absolute inset-0 grid place-items-center" initial={{ opacity: 0, scale: 0.7, filter: "blur(16px)" }} animate={{ opacity: 1, scale: 1, filter: "blur(0px)" }}
-      exit={{ opacity: 0, scale: 1.2, filter: "blur(16px)" }} transition={{ duration: 0.6, ease: flow }}>
+    <motion.div className="absolute inset-0 grid place-items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
       {children}
     </motion.div>
   );
 }
 function fit(name: string, width: number) {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length), Math.ceil(name.length / 3), 4);
-  return Math.max(18, Math.min(width / (longest * 0.82), 84));
+  return Math.max(18, Math.min(width / (longest * 0.82), 44));
 }
 
 function Count({ of }: { of: number }) {
@@ -287,7 +275,7 @@ function Count({ of }: { of: number }) {
 
 function Part({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="group flex min-h-12 items-center gap-4 rounded-3xl px-4 py-2.5 text-left transition-colors duration-300 hover:bg-press">
+    <button type="button" onClick={onClick} className="group flex min-h-12 items-center gap-4 rounded-lg px-4 py-2.5 text-left transition-colors duration-300 hover:bg-press">
       <span className="min-w-0 flex-1">{children}</span>
       <span className="sr-only">{label}</span>
       <Pencil aria-hidden className="size-4.5 shrink-0 text-accent opacity-60 transition-opacity group-hover:opacity-100" />

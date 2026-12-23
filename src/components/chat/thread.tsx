@@ -3,10 +3,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { Ban, Bell, BellOff, ChevronLeft, Ellipsis, Flag, Images, PanelRight, Pin, PinOff, Search, User } from "lucide-react";
 import { BadgeOf } from "@/components/avatar";
-import { Cell, useBlob } from "@/components/blob/stage";
 import { Button, Confirm, Dialog, Dots, flow, IconButton, Menu, MenuItem, springy } from "@/components/ui";
 import { useProfile } from "@/components/profile/stage";
-import { usePlace, world } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { BLOCK, useBlocks } from "@/lib/blocks";
 import { used } from "@/lib/chat/emoji";
@@ -17,7 +15,7 @@ import { useStore } from "@/lib/chat/store";
 import { useTyping } from "@/lib/chat/typing";
 import { usePeople } from "@/lib/people";
 import type { Photo } from "@/lib/images";
-import { useLive, useLiveEvent } from "@/lib/realtime";
+import { useLive } from "@/lib/realtime";
 import type { Conversation, Message, Profile } from "@/lib/types";
 import { Face, list, Offline, useSilence, useTitle } from "./bits";
 import { Composer, type ComposerHandle, type Mode } from "./composer";
@@ -33,7 +31,6 @@ import { ReportDialog, type ReportTarget } from "./report";
 export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation; phone: boolean; wide: boolean; details: boolean; onDetails: (on: boolean) => void }) {
   const { me, toast } = useApp();
   const store = useStore();
-  const blob = useBlob();
   const { online } = useLive();
   const present = useIsPresent();
   const { name, other, otherId } = useTitle(c);
@@ -52,7 +49,6 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
   const [deleting, setDeleting] = useState<Message | null>(null);
   const group = c.kind === "group";
   const profile = useProfile();
-  usePlace(other?.decor?.scene ?? "shore", null, present); // you meet people where they like to be
 
   // the "New" marker stays where it was while the thread is open, and moves when a new batch goes unread
   const [newAfter, setNewAfter] = useState<number | null>(c.unread ? c.last_read_id : null);
@@ -64,15 +60,6 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
 
   const { typers, signal } = useTyping(c.id, c.member_ids, present);
   const who = usePeople(typers);
-  const someone = typers.length > 0;
-  useEffect(() => {
-    if (!someone || !present) return;
-    blob.ripple(true);
-    return () => blob.ripple(false);
-  }, [someone, present, blob]);
-  useLiveEvent("message", ({ op, message }) => {
-    if (present && op === "insert" && message.conversation_id === c.id && message.sender_id !== me.id) blob.pulse(0.25);
-  });
 
   const pins = usePinned(c.id);
   const reads = useReads(c);
@@ -104,9 +91,7 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
   const send = useCallback((body: string, replyTo: number | null, photo: Photo | null) => {
     store.send(c.id, body, replyTo, photo);
     setNewAfter(null);
-    blob.pulse(0.8);
-    world.meteor();
-  }, [store, c.id, blob]);
+  }, [store, c.id]);
   const editLast = useCallback(() => {
     const t = store.state.threads[c.id];
     const last = t?.messages.findLast((m) => m.sender_id === me.id && m.kind === "text" && !m.deleted_at && !t.overlays[m.id]?.deleted);
@@ -114,7 +99,7 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
   }, [store, c.id, me.id, actions]);
 
   const here = otherId ? online.has(otherId) : false;
-  const about = someone
+  const about = typers.length > 0
     ? <span className="flex items-center gap-2 text-accent"><span className="truncate">{group ? `${list(typers.slice(0, 2).map((id) => who(id)?.display_name.split(" ")[0] ?? "Someone"))}${typers.length > 2 ? " and others are" : typers.length > 1 ? " are" : " is"} typing` : "Typing"}</span><Dots label="" /></span>
     : group ? `${c.member_ids.length} ${c.member_ids.length === 1 ? "person" : "people"}` : here ? "Online" : other ? `@${other.username}` : "";
 
@@ -125,14 +110,14 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
   };
   return (
     <section aria-label={group ? name : `Conversation with ${name}`} className="@container relative flex h-full min-h-0 flex-col" {...dropping}>
-      <AnimatePresence>{dragging && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-[2.5rem] bg-raised/90 outline-3 outline-dashed outline-accent"><p className="wide text-3xl">Drop the photo here</p></motion.div>}</AnimatePresence>
-      <header className="mx-auto flex w-full max-w-[52rem] shrink-0 items-center gap-2 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 md:pt-6">
+      <AnimatePresence>{dragging && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-xl bg-raised/95 outline-2 outline-dashed outline-accent"><p className="wide text-xl">Drop the photo here</p></motion.div>}</AnimatePresence>
+      <header className="flex w-full shrink-0 items-center gap-1 border-b border-line px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4">
         {phone && <IconButton label="Back to conversations" onClick={leave}><ChevronLeft /></IconButton>}
-        <button type="button" disabled={!group && !otherId} aria-haspopup={group ? undefined : "dialog"} onClick={() => (group ? onDetails(!details) : profile(otherId!))} aria-label={`${name}, ${group ? "details" : "profile"}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-full py-1.5 pl-2 pr-4 text-left transition-colors duration-300 hover:bg-veil md:flex-initial">
-          <motion.span layoutId={phone ? `face-${c.id}` : undefined} transition={springy} className="shrink-0"><Face c={c} size={40} /></motion.span>
+        <button type="button" disabled={!group && !otherId} aria-haspopup={group ? undefined : "dialog"} onClick={() => (group ? onDetails(!details) : profile(otherId!))} aria-label={`${name}, ${group ? "details" : "profile"}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1.5 pl-2 pr-4 text-left transition-colors enabled:hover:bg-veil md:flex-initial">
+          <motion.span layoutId={phone ? `face-${c.id}` : undefined} transition={springy} className="shrink-0"><Face c={c} size={36} /></motion.span>
           <span className="grid min-w-0 grid-cols-1">
-            <span className="flex items-center gap-2"><span className="truncate text-lg font-medium leading-6 [font-stretch:112%]">{name}</span><BadgeOf id={otherId} /></span>
-            <span className="truncate text-sm leading-5 text-faint">{about}</span>
+            <span className="flex items-center gap-2"><span className="truncate font-semibold leading-5">{name}</span><BadgeOf id={otherId} /></span>
+            <span className="truncate text-sm leading-4.5 text-faint">{about}</span>
           </span>
         </button>
         <div className="ml-auto flex shrink-0">
@@ -175,8 +160,8 @@ export function DetailsPanel({ c, open, onClose }: { c: Conversation; open: bool
     <>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.aside key="details" aria-label="Details" initial={{ width: 0, opacity: 0 }} animate={{ width: 320, opacity: 1 }} exit={{ width: 0, opacity: 0 }} transition={{ duration: 0.5, ease: flow }} className="h-full shrink-0">
-            <Cell name="details" from="main" className="h-full overflow-hidden"><div className="fades h-full w-[320px] overflow-y-auto overscroll-contain px-6 pb-12 pt-10"><Details key={c.id} c={c} onReport={setReport} onClose={onClose} /></div></Cell>
+          <motion.aside key="details" aria-label="Details" initial={{ width: 0, opacity: 0 }} animate={{ width: 320, opacity: 1 }} exit={{ width: 0, opacity: 0 }} transition={{ duration: 0.25, ease: flow }} className="h-full shrink-0 overflow-hidden border-l border-line bg-raised">
+            <div className="h-full w-[320px] overflow-y-auto overscroll-contain px-5 pb-10 pt-8"><Details key={c.id} c={c} onReport={setReport} onClose={onClose} /></div>
           </motion.aside>
         )}
       </AnimatePresence>

@@ -5,10 +5,8 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { SendHorizontal, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { Cell, Vessel, type VesselHandle } from "@/components/blob/vessel";
 import { AuraPicker, FormPicker, ThemePicker } from "@/components/settings/pickers";
 import { Button, Dots, Field, IconButton, Words, cx, flow, springy } from "@/components/ui";
-import { usePlace, world } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { AURAS, type AuraForm, type AuraKey } from "@/lib/auras";
 
@@ -62,13 +60,8 @@ function Scene({ onClose }: { onClose: () => void }) {
   const chat = usePractice((i) => finish(i));
   const step = steps[at]!;
   const last = at === steps.length - 1;
-  const blob = useRef<VesselHandle>(null);
-  usePlace("camp");
-  useEffect(() => { if (at < 5) world.meteor(); }, [at]);
-  useEffect(() => { if (beat) blob.current?.pulse(0.5); }, [beat]);
 
   function finish(i: number) {
-    setBeat((b) => b + 1);
     setDid((d) => new Set(d).add(i));
   }
   function go(to: number) {
@@ -81,8 +74,7 @@ function Scene({ onClose }: { onClose: () => void }) {
     const page = document.documentElement.style;
     const overflow = page.overflow;
     page.overflow = "hidden";
-    document.documentElement.dataset.tour = "";
-    return () => { page.overflow = overflow; delete document.documentElement.dataset.tour; before?.focus?.(); };
+    return () => { page.overflow = overflow; before?.focus?.(); };
   }, []);
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -107,27 +99,24 @@ function Scene({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div ref={root} role="dialog" aria-modal="true" aria-labelledby={id}
-      className="fixed inset-0 z-50 flex h-dvh flex-col gap-7 items-center overflow-hidden p-3 md:gap-10 md:p-[clamp(1.75rem,4.6vmin,3rem)]"
+      className="fixed inset-0 z-50 flex h-dvh flex-col items-center overflow-hidden bg-raised px-4 py-4"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: flow }}>
-      <Vessel ref={blob} look={{ aura, form }} calm={calm} layer="absolute inset-0">
-
-      <Cell name="list" from="main" className="w-full max-w-xl shrink-0 px-6 pb-4 pt-2 sm:px-8">
+      <div className="w-full max-w-xl shrink-0">
         <div className="flex items-center justify-between gap-4">
           <p id={id} className="text-sm font-medium"><span className="sr-only">Tour. </span>Practice area. Nothing here is sent.</p>
           <Button look="bare" className="min-h-11! w-auto! shrink-0" onClick={onClose}>Skip tour</Button>
         </div>
-        <div role="progressbar" aria-label="Tour" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={at + 1} aria-valuetext={`Part ${at + 1} of ${steps.length}`} className="relative mr-2 h-2 sm:mr-0">
-          <span className="absolute inset-x-1 top-1/2 h-1 -translate-y-1/2 rounded-full bg-press" />
-          <motion.span className="lit glow absolute inset-y-0 left-0 rounded-full" initial={false}
-            animate={{ width: `${((at + 1) / steps.length) * 100}%` }} transition={calm ? { duration: 0 } : { type: "spring", stiffness: 90, damping: 15 }} />
+        <div role="progressbar" aria-label="Tour" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={at + 1} aria-valuetext={`Part ${at + 1} of ${steps.length}`} className="relative mt-1 h-1 overflow-hidden rounded-full bg-press">
+          <motion.span className="absolute inset-y-0 left-0 rounded-full bg-fill" initial={false}
+            animate={{ width: `${((at + 1) / steps.length) * 100}%` }} transition={calm ? { duration: 0 } : { duration: 0.35, ease: flow }} />
         </div>
-      </Cell>
+      </div>
 
-      <Cell name="main" className="w-full max-w-3xl flex-1">
-      <div ref={scroller} className="h-full overflow-y-auto overscroll-contain px-7 sm:px-12">
+      <div className="min-h-0 w-full max-w-3xl flex-1">
+      <div ref={scroller} className="h-full overflow-y-auto overscroll-contain px-1">
         <div className="mx-auto grid min-h-full max-w-xl content-center gap-6 py-6">
           <div ref={heading} tabIndex={-1} className="grid gap-2 text-center outline-none">
-            <Words as="h2" text={step.title} className="wide text-[clamp(1.75rem,7vw,3rem)]" />
+            <Words as="h2" text={step.title} className="wide text-2xl" />
             <p className="text-balance text-soft">{step.body}</p>
             <p aria-live="polite" className="min-h-6 font-medium">
               {did.has(at) && <motion.span className="inline-block" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: flow }}>{step.done}</motion.span>}
@@ -142,13 +131,12 @@ function Scene({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      </Cell>
+      </div>
 
-      <Cell name="foot" from="main" className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between gap-3 px-5 py-4">
+      <div className="mx-auto flex w-full max-w-xl shrink-0 items-center justify-between gap-3 pt-3">
         <Button look="bare" className="w-auto!" disabled={at === 0} onClick={() => go(at - 1)}>Back</Button>
         <Button look={did.has(at) || last ? "lit" : "quiet"} className="w-auto! min-w-32" onClick={() => (last ? onClose() : go(at + 1))}>{last ? "Finish" : "Next"}</Button>
-      </Cell>
-      </Vessel>
+      </div>
     </motion.div>
   );
 }
@@ -221,15 +209,15 @@ function Practice({ chat, at }: { chat: ReturnType<typeof usePractice>; at: numb
         <AnimatePresence initial={false}>
           {lines.map((l) => (
             <motion.li key={l.id} className={cx("flex items-end gap-3", l.mine && "justify-end")} style={{ transformOrigin: l.mine ? "bottom right" : "bottom left" }}
-              initial={{ opacity: 0, y: 24, scale: 0.8 }} animate={{ opacity: 1, y: 0, scale: 1 }} transition={springy}>
+              initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={springy}>
               {!l.mine && <Avatar of={echo.look} size={36} className="mb-1.5 ml-1" />}
               <div className={cx("grid min-w-0 max-w-[80%] gap-0.5", l.mine ? "justify-items-end" : "justify-items-start")}>
                 <span className="sr-only">{l.mine ? "You" : "Echo"}:</span>
                 {l.gone ? (
-                  <motion.p initial={{ opacity: 0, filter: "blur(10px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} transition={{ duration: 0.6 }} className="rounded-3xl bg-veil px-5 py-3 text-soft">Message deleted</motion.p>
+                  <motion.p initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25 }} className="rounded-[1.1rem] px-3.5 py-2 text-faint shadow-[inset_0_0_0_1px_var(--line)]">Message deleted</motion.p>
                 ) : (
-                  <div className={cx("max-w-full rounded-3xl px-5 py-3 [overflow-wrap:anywhere]", l.mine ? "lit glow" : "solid bg-veil", mode.kind !== "new" && mode.line.id === l.id && "glow")}>
-                    {l.quote && <p className="mb-1.5 line-clamp-2 rounded-2xl bg-black/20 px-3 py-1.5 text-sm">{l.quote}</p>}
+                  <div className={cx("max-w-full rounded-[1.1rem] px-3.5 py-2 [overflow-wrap:anywhere]", l.mine ? "lit" : "bg-veil", mode.kind !== "new" && mode.line.id === l.id && "outline-2 outline-offset-2 outline-accent")}>
+                    {l.quote && <p className="mb-1.5 line-clamp-2 rounded-lg bg-[rgb(var(--shade)/0.12)] px-3 py-1.5 text-sm">{l.quote}</p>}
                     <p>{l.text}{l.edited && <span className="ml-2 text-sm">(edited)</span>}</p>
                   </div>
                 )}
@@ -245,7 +233,7 @@ function Practice({ chat, at }: { chat: ReturnType<typeof usePractice>; at: numb
           {typing && (
             <motion.li key="typing" className="flex items-center gap-3" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.1 } }}>
               <Avatar of={echo.look} size={36} className="ml-1" />
-              <span className="grid min-h-12 place-items-center rounded-3xl bg-veil px-5 text-accent"><Dots label="Echo is typing" /></span>
+              <span className="grid min-h-10 place-items-center rounded-[1.1rem] bg-veil px-4 text-accent"><Dots label="Echo is typing" /></span>
             </motion.li>
           )}
         </AnimatePresence>
@@ -269,7 +257,7 @@ function Practice({ chat, at }: { chat: ReturnType<typeof usePractice>; at: numb
 function Small({ children, label, bad, onClick }: { children: ReactNode; label: string; bad?: boolean; onClick: () => void }) {
   return (
     <motion.button type="button" aria-label={label} onClick={onClick} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-      className={cx("min-h-11 rounded-full bg-veil px-4 text-sm font-medium transition-colors hover:bg-press", bad ? "text-bad" : "text-accent")}>
+      className={cx("min-h-9 rounded-lg px-3 pointer-coarse:min-h-11 text-sm font-medium transition-colors hover:bg-press", bad ? "text-bad" : "text-accent")}>
       {children}
     </motion.button>
   );
@@ -294,7 +282,7 @@ function Gather({ mine, onDone }: { mine: Person["look"] | { display_name: strin
   return (
     <div className="grid justify-items-center gap-4">
       <div role="group" aria-label="People to choose" className="relative h-64 w-full max-w-sm">
-        <motion.span aria-hidden className="pool absolute left-1/2 top-1/2 -ml-32 -mt-46 size-64" initial={false} animate={{ scale: 0.55 + count * 0.17 + (made ? 0.15 : 0) }} transition={{ type: "spring", stiffness: 90, damping: 11 }} />
+        <motion.span aria-hidden className="absolute left-1/2 top-1/2 -ml-32 -mt-46 size-64 rounded-full bg-veil" initial={false} animate={{ scale: 0.55 + count * 0.17 + (made ? 0.15 : 0) }} transition={{ type: "spring", stiffness: 90, damping: 11 }} />
         <motion.span className="absolute left-1/2 top-1/2 -ml-8 -mt-8" initial={false} animate={spot(0)} transition={{ type: "spring", stiffness: 130, damping: 15 }}><Avatar of={mine} size={64} /></motion.span>
         {cast.map((p, i) => {
           const order = inside.indexOf(i);

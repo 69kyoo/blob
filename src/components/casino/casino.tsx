@@ -3,7 +3,6 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as RPoi
 import { AnimatePresence, motion } from "motion/react";
 import { Dela_Gothic_One } from "next/font/google";
 import { Gift, Handshake, Menu as Lines, SmilePlus, Users, Volume2, VolumeX } from "lucide-react";
-import { Cell, useBlob } from "@/components/blob/stage";
 import { Trouble } from "@/components/chat/bits";
 import { Button, cx, Dialog, Dots, flow, IconButton, Menu, MenuItem, Slider, Switch } from "@/components/ui";
 import { world } from "@/components/world/world";
@@ -26,7 +25,7 @@ import { Panel } from "./panels";
 import { setSound, sound, soundOn, useSound } from "./sound";
 import { People, useWaiting, Wallet, type Tab } from "./wallet";
 
-// The way there: the chat's chambers flow into one drop, the drop flies up through the night with the camera, leaps out of
+// The way there: the veil over the valley lifts, and a drop flies up through the night with the camera, leaps out of
 // the picture and falls onto the island as the player. The way back is the same film backwards.
 type Stage = "drop" | "leap" | "floor" | "going";
 const FLIGHT = 4200;
@@ -34,7 +33,6 @@ const letters = Dela_Gothic_One({ weight: "400", subsets: ["latin", "latin-ext"]
 
 export default function Casino() {
   const { me, calm, fail } = useApp();
-  const blob = useBlob();
   const [game, setGame] = useState<Game | null>(null), [stage, setStage] = useState<Stage>("drop");
   const first = useRef({ me, calm, fail }), skip = useRef<() => void>(() => {});
   useEffect(() => {
@@ -42,7 +40,7 @@ export default function Casino() {
     const g = new Game({ id: me.id, name: me.display_name, aura: me.aura }), later: ReturnType<typeof setTimeout>[] = [];
     g.fail = (e) => first.current.fail(e); g.still(calm);
     const off = world.host(g.scene), away = world.visit("casino");
-    const landed = () => { setStage("floor"); sound.arrive(); music.land(); blob.pulse(1); later.forEach(clearTimeout); };
+    const landed = () => { setStage("floor"); sound.arrive(); music.land(); later.forEach(clearTimeout); };
     setGame(g); void g.enter(); music.enter();
     if (less) { g.scene.land(); setStage("floor"); music.land(); }
     else {
@@ -53,7 +51,7 @@ export default function Casino() {
     }
     // the island keeps living while the camera draws back
     return () => { later.forEach(clearTimeout); music.leave(); away(); g.leave(); setTimeout(off, calm ? 0 : 1800); };
-  }, [blob]);
+  }, []);
   useEffect(() => { first.current = { me, calm, fail }; game?.still(calm); }, [me, calm, fail, game]);
 
   const leaving = useRef(false);
@@ -77,12 +75,12 @@ export default function Casino() {
   return (
     <div role="region" aria-label="Casino" className="fixed inset-0 select-none overflow-hidden" onPointerDown={flying ? () => skip.current() : undefined}>
       {game && <GameContext value={game}><Inside stage={stage} onHome={home} /></GameContext>}
-      {!game && <Cell name="main" round className="absolute left-1/2 top-1/2 size-36 -translate-1/2"><Drop /></Cell>}
+      {!game && <div className="absolute inset-0 grid place-items-center"><Drop /></div>}
     </div>
   );
 }
 const Drop = () => (
-  <motion.div className="absolute inset-0 grid place-content-center justify-items-center gap-1 text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ delay: 0.45, duration: 0.4 }}>
+  <motion.div className="lifted relative grid size-36 place-content-center justify-items-center gap-1 rounded-full bg-raised text-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }} transition={{ delay: 0.45, duration: 0.4 }}>
     <span className="[perspective:400px]"><motion.span className="block" animate={{ rotateY: 360 }} transition={{ duration: 1.3, repeat: Infinity, ease: "linear" }}><Coin className="size-13!" /></motion.span></span>
     <span role="status" className="text-sm text-soft">Going up</span>
   </motion.div>
@@ -124,10 +122,8 @@ function Inside({ stage, onHome }: { stage: Stage; onHome: () => void }) {
     <>
       <Surface on={ok} onMove={() => setMoved(true)} />
       <Names on={floor && !menu && !film} taken={taken} />
-      {/* the drop that flew; once it has landed, the jelly flows out of the picture and the game takes over */}
-      <div className={cx("pointer-events-none absolute inset-x-0 z-10 flex justify-center", stage === "leap" || floor ? "-top-56" : "inset-y-0 items-center")}>
-        <Cell name="main" round className="size-36"><AnimatePresence mode="popLayout" initial={false}>{!floor && <Drop key="drop" />}</AnimatePresence></Cell>
-      </div>
+      {/* the drop that flew; once it has landed, it is out of the picture and the game takes over */}
+      <motion.div className="pointer-events-none absolute inset-0 z-10 grid place-items-center" initial={false} animate={{ y: stage === "leap" || floor ? "-75vh" : 0 }} transition={{ duration: 0.8, ease: [0.6, 0, 0.8, 0.3] }}>{!floor && <Drop />}</motion.div>
 
       {ok && !menu && !film && (
         <motion.div initial={{ opacity: 0, y: -40 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: flow }} className="pointer-events-none absolute inset-x-0 top-0 z-[15] flex items-start justify-between gap-3 px-[max(1rem,env(safe-area-inset-left))] pt-[max(1rem,env(safe-area-inset-top))] md:px-7 md:pt-6">

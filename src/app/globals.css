@@ -1,44 +1,39 @@
 @import "tailwindcss";
 @import "./game.css";
 
-/* Everything on the page lies inside the Blob. The page itself has the colour of its inside, so words are readable even before it is drawn. */
+/* Plain paper, thin lines and one violet. Colour belongs to people: their pictures, their profiles and the casino bring it. */
 @layer base {
   :root {
     color-scheme: light;
-    --body: #680094;       /* deep inside the Blob; the drawing sets it to the member's own aura */
-    --paper: #fbf7ff;      /* the room outside */
-    --veil: rgb(38 0 66 / 0.3);   /* hollows: fields, other people's messages */
-    --raised: color-mix(in oklab, var(--body) 74%, #16002a);   /* dialogs, menus */
-    --press: rgb(255 255 255 / 0.17);
-    --line: rgb(255 255 255 / 0.3);
-    --ink: #ffffff; --soft: #f8edff; --faint: #f1dfff;
-    --accent: #ffdcff;
-    --fill: #f1d9ff; --fill-to: #ffffff; --on-fill: #5c0088;   /* own messages and main buttons are drops of light */
-    --bad: #ffd3dc; --good: #a4ffe2;
-    --shade: 30 0 52; --glow: 255 190 255;
-    --gleam: 255 255 255 / 0.34; --lip: rgb(40 0 66 / 0.5); --edge: #b98bd6; --dent: 26 0 46 / 0.4;
+    --paper: #f1f0f3; --side: #f9f8fa; --raised: #ffffff;   /* the room, the list beside, the page being read */
+    --veil: rgb(32 22 46 / 0.05);   /* fields, other people's messages */
+    --press: rgb(32 22 46 / 0.075); --line: rgb(32 22 46 / 0.12); --off: rgb(32 22 46 / 0.24);
+    --ink: #1d1a22; --soft: #56515f; --faint: #706a7a; --accent: #6a2f9e; --halo: rgb(106 47 158 / 0.14);
+    --fill: #5c2a8c; --on-fill: #ffffff;   /* own messages and main buttons */
+    --pick: #ffffff; --on-pick: #1d1a22;   /* the chosen one of a few */
+    --bad: #b3263f; --good: #1d7a55; --shade: 24 16 34;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --body: #2f0043; --paper: #07020b;
-    --veil: rgb(0 0 0 / 0.34); --raised: color-mix(in oklab, var(--body) 72%, #0a0012); --press: rgb(240 190 255 / 0.13); --line: rgb(240 190 255 / 0.22);
-    --ink: #fbf3ff; --soft: #dcc3ee; --faint: #bfa1d4; --accent: #ec9dff; --fill: #a100e6; --fill-to: #c414c8; --on-fill: #ffffff;
-    --bad: #ff9ab8; --good: #6cf0c6; --shade: 0 0 0; --glow: 205 60 255;
-    --gleam: 240 200 255 / 0.22; --lip: rgb(0 0 0 / 0.55); --edge: #5b0088; --dent: 0 0 0 / 0.6;
+    --paper: #121114; --side: #161519; --raised: #1a191d;
+    --veil: rgb(255 255 255 / 0.065); --press: rgb(255 255 255 / 0.09); --line: rgb(255 255 255 / 0.1); --off: rgb(255 255 255 / 0.2);
+    --ink: #edebf0; --soft: #b4b0bc; --faint: #918c9b; --accent: #c6a8ea; --halo: rgb(198 168 234 / 0.2);
+    --fill: #5d3a8c; --on-fill: #f8f4ff; --pick: #34313a; --on-pick: #edebf0;
+    --bad: #f2909f; --good: #6fc7a3; --shade: 0 0 0;
   }
   @media (prefers-color-scheme: dark) {
     :root[data-theme="system"], :root:not([data-theme]) {
       color-scheme: dark;
-    --body: #2f0043; --paper: #07020b;
-    --veil: rgb(0 0 0 / 0.34); --raised: color-mix(in oklab, var(--body) 72%, #0a0012); --press: rgb(240 190 255 / 0.13); --line: rgb(240 190 255 / 0.22);
-    --ink: #fbf3ff; --soft: #dcc3ee; --faint: #bfa1d4; --accent: #ec9dff; --fill: #a100e6; --fill-to: #c414c8; --on-fill: #ffffff;
-    --bad: #ff9ab8; --good: #6cf0c6; --shade: 0 0 0; --glow: 205 60 255;
-    --gleam: 240 200 255 / 0.22; --lip: rgb(0 0 0 / 0.55); --edge: #5b0088; --dent: 0 0 0 / 0.6;
+    --paper: #121114; --side: #161519; --raised: #1a191d;
+    --veil: rgb(255 255 255 / 0.065); --press: rgb(255 255 255 / 0.09); --line: rgb(255 255 255 / 0.1); --off: rgb(255 255 255 / 0.2);
+    --ink: #edebf0; --soft: #b4b0bc; --faint: #918c9b; --accent: #c6a8ea; --halo: rgb(198 168 234 / 0.2);
+    --fill: #5d3a8c; --on-fill: #f8f4ff; --pick: #34313a; --on-pick: #edebf0;
+    --bad: #f2909f; --good: #6fc7a3; --shade: 0 0 0;
     }
   }
-  html { height: 100%; background: var(--body); color: var(--ink); -webkit-tap-highlight-color: transparent; }
-  body { min-height: 100%; font-family: var(--font-flex), system-ui, sans-serif; font-variation-settings: "ROND" 100; font-size: 1rem; line-height: 1.5; }
-  ::selection { background: rgb(var(--glow) / 0.28); }
+  html { height: 100%; background: var(--paper); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  body { min-height: 100%; font-family: var(--font-flex), system-ui, sans-serif; font-size: 1rem; line-height: 1.5; }
+  ::selection { background: var(--halo); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   button:not(:disabled), [role="button"], label:has(input) { cursor: pointer; }
   * { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
@@ -49,6 +44,7 @@
   --color-paper: var(--paper);
   --color-veil: var(--veil);
   --color-raised: var(--raised);
+  --color-side: var(--side);
   --color-press: var(--press);
   --color-line: var(--line);
   --color-ink: var(--ink);
@@ -62,40 +58,23 @@
   --ease-flow: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Headlines are wide, like the Blob stretched to hold a word. */
-@utility wide { font-stretch: 128%; letter-spacing: -0.03em; font-weight: 560; line-height: 1.04; text-wrap: balance; }
-@utility lit { background-image: linear-gradient(rgb(255 255 255 / 0.2), transparent 38%), radial-gradient(120% 160% at 30% 20%, var(--fill-to), var(--fill) 62%); color: var(--on-fill); }
-/* A soft pool of light behind something. No edge. */
-@utility pool { background: radial-gradient(closest-side, rgb(var(--glow) / 0.26), rgb(var(--glow) / 0.1) 58%, transparent); }
-
-/* Everything has a body. Each of these is one shadow: light on the top edge, the side below, then what it casts. */
-@utility glow { box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.55), inset 0 -3px 6px -2px rgb(60 0 100 / 0.45), 0 2px 0 var(--edge), 0 10px 26px -6px rgb(var(--glow) / 0.55); }
-@utility key-lit { box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), inset 0 -5px 10px -4px rgb(60 0 100 / 0.5), 0 5px 0 var(--edge), 0 18px 34px -8px rgb(var(--glow) / 0.6);
-  &:hover { box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.7), inset 0 -5px 10px -4px rgb(60 0 100 / 0.4), 0 6px 0 var(--edge), 0 24px 46px -8px rgb(var(--glow) / 0.8); }
-  &:active { box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.4), inset 0 -3px 8px -4px rgb(60 0 100 / 0.5), 0 1px 0 var(--edge), 0 6px 14px -4px rgb(var(--glow) / 0.6); } }
-@utility key { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 4px 0 var(--lip), 0 14px 24px -10px rgb(var(--shade) / 0.35);
-  &:active { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 1px 0 var(--lip), 0 4px 10px -4px rgb(var(--shade) / 0.35); } }
-@utility solid { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), inset 0 -6px 12px -8px rgb(var(--shade) / 0.18), 0 2px 0 var(--lip), 0 12px 22px -12px rgb(var(--shade) / 0.3); }
-@utility well { box-shadow: inset 0 3px 7px rgb(var(--dent)), inset 0 -1px 0 rgb(var(--gleam)); }
-@utility lifted { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 5px 0 var(--lip), 0 34px 80px -18px rgb(var(--shade) / 0.42), 0 0 60px -20px rgb(var(--glow) / 0.35); }
-/* A drop that came loose and hangs in front: dialogs. The same thick wall, drawn with shadows. */
-@utility gel { box-shadow: inset 0 0 0 1.5px rgb(var(--shade) / 0.5), inset 0 5px 5px -1px rgb(255 255 255 / 0.5), inset 0 -7px 9px -2px rgb(var(--glow) / 0.45), inset 0 0 26px 5px color-mix(in oklab, var(--body), white 34%), 0 34px 90px -10px rgb(var(--shade) / 0.75); }
+@utility wide { letter-spacing: -0.015em; font-weight: 600; line-height: 1.2; text-wrap: balance; }
+/* The surfaces. The casino puts its own look on the same names, in game.css. */
+@utility lit { background: var(--fill); color: var(--on-fill); }
+@utility key-lit { &:hover { filter: brightness(1.12); } &:active { filter: brightness(0.94); } }
+@utility key { box-shadow: inset 0 0 0 1px var(--line); &:hover { background: var(--veil); } &:active { background: var(--press); } }
+@utility key-bad { background: var(--bad); color: var(--raised); &:hover { filter: brightness(1.08); } }
+@utility picked { background: var(--pick); box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgb(var(--shade) / 0.08); }
+@utility well { box-shadow: inset 0 0 0 1px var(--line); }
+/* What floats: menus, dialogs, notes. The only two shadows there are. */
+@utility lifted { box-shadow: 0 0 0 1px var(--line), 0 8px 24px -6px rgb(var(--shade) / 0.18); }
+@utility gel { box-shadow: 0 0 0 1px var(--line), 0 24px 64px -16px rgb(var(--shade) / 0.32); }
+/* The one page everything lies on. It fills a phone and stands centred on a desk. */
+@utility sheet { background: var(--raised); overflow: hidden; @media (min-width: 48rem) { border-radius: 0.9rem; box-shadow: 0 0 0 1px var(--line); } }
 /* The sky before the world is drawn, and where it can't be. */
 @utility sky { background: linear-gradient(#a99bf7, #e6c3f7 55%, #ffd3e6 72%, #7a5cc0 73%, #5f45a8); }
 :root[data-theme="dark"] .sky { background: linear-gradient(#0a0420, #1d0b45 58%, #37176b 72%, #140830 73%, #0b0420); }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sky { background: linear-gradient(#0a0420, #1d0b45 58%, #37176b 72%, #140830 73%, #0b0420); } }
-/* Long content fades out before it reaches the skin. */
-@utility fades { mask-image: linear-gradient(transparent, #000 2.25rem, #000 calc(100% - 2.75rem), transparent); }
-@utility orb { background: radial-gradient(48% 38% at 34% 20%, rgb(255 255 255 / 0.62), transparent), radial-gradient(closest-side at 46% 40%, transparent 74%, rgb(40 0 80 / 0.34) 118%); }
-
-/* Rows roll over the top edge of the conversation like paper on a drum. */
-@supports (animation-timeline: view()) {
-  @media (prefers-reduced-motion: no-preference) {
-    :root:not([data-calm]) .drum { animation: drum linear both; animation-timeline: view(block); animation-range: exit -7rem exit 60%; transform-origin: 50% 100%; }
-  }
-}
-@keyframes drum { from { transform: none; } to { transform: perspective(700px) rotateX(48deg) scale(0.94); } }
-
 :root[data-calm] *, :root[data-calm] *::before, :root[data-calm] *::after {
   animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;
 }
@@ -109,9 +88,6 @@
 @keyframes aura-drift { 0%, 100% { transform: scale(1.02, 0.97) rotate(0deg); } 50% { transform: scale(0.97, 1.04) rotate(20deg); } }
 @keyframes aura-pulse { 0%, 100% { transform: scale(0.96); opacity: 0.85; } 50% { transform: scale(1.07); opacity: 1; } }
 
-/* The tour brings its own body, so the page and its body step away meanwhile. */
-[data-tour] [data-page] { visibility: hidden; }
-
 /* ───── Profiles: what surrounds a picture. --mid and --light are the owner's second colour. */
 .ring-halo { background: conic-gradient(from 0deg, var(--mid), #fff, var(--light), transparent 38%, var(--mid) 55%, #fff 70%, var(--light), var(--mid)); mask-image: radial-gradient(closest-side, transparent 84%, #000 86%, #000 95%, transparent 98%); filter: drop-shadow(0 0 6px var(--mid)); animation: turn 7s linear infinite; }
 .ring-orbit { border: 2.5px solid var(--light); box-shadow: 0 0 12px var(--mid), inset 0 0 12px var(--mid); transform: rotateX(74deg); animation: orbit 9s linear infinite; }
@@ -122,30 +98,11 @@
 .ring-turn { transform-origin: 0 0; animation: turn 30s linear infinite; }
 .ring-lick { transform-box: fill-box; transform-origin: 50% 100%; animation: lick 1.3s ease-in-out infinite; }
 .ring-gleam { animation: gleam 3.4s ease-in-out infinite; }
-/* The button a game is about: a thick drop of jelly that goes down under the finger. */
-.go { position: relative; isolation: isolate; overflow: hidden; min-height: 4rem; padding: 0 1.5rem 0.2rem; border-radius: 1.9rem; font-size: 1.3rem; font-weight: 650; color: var(--on-fill); translate: 0 0;
-  background: linear-gradient(rgb(255 255 255 / 0.34), transparent 44%), radial-gradient(120% 170% at 30% 10%, var(--fill-to), var(--fill) 65%);
-  box-shadow: inset 0 2px 1px rgb(255 255 255 / 0.7), inset 0 -7px 12px -5px rgb(60 0 100 / 0.55), 0 8px 0 var(--edge), 0 24px 40px -10px rgb(var(--glow) / 0.75); margin-bottom: 8px;
-  transition: translate 0.14s, box-shadow 0.14s, filter 0.3s, opacity 0.3s;
-  &::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(105deg, transparent 40%, rgb(255 255 255 / 0.55) 50%, transparent 60%); translate: -100% 0; }
-  &:hover { filter: brightness(1.08); } &:hover::before { translate: 100% 0; transition: translate 0.7s ease-out; }
-  &:active, &.go-down { translate: 0 7px; box-shadow: inset 0 3px 8px rgb(60 0 100 / 0.5), 0 1px 0 var(--edge), 0 6px 14px -6px rgb(var(--glow) / 0.6); }
-  &.go-down { filter: saturate(0.75) brightness(0.94); } &:disabled { opacity: 0.55; filter: saturate(0.4); }
-  &.go-hot { color: #4a2100; --fill: #ffab1f; --fill-to: #ffe07a; --edge: #b96a00; --glow: 255 180 40; } }
-.tile { background: linear-gradient(rgb(255 255 255 / 0.3), transparent 50%), linear-gradient(#9a5cf0, #6d2fc4); box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), 0 4px 0 #471a8c; transition: translate 0.12s, box-shadow 0.12s, filter 0.2s, opacity 0.3s;
-  &:not([aria-disabled]):hover { filter: brightness(1.18); translate: 0 -2px; box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), 0 6px 0 #471a8c; } &:not([aria-disabled]):active { translate: 0 4px; box-shadow: none; }
-  &.tile-open { background: var(--press); box-shadow: inset 0 3px 7px rgb(20 0 60 / 0.35); translate: 0 3px; }
-  &.tile-gem { background: linear-gradient(#c4f6ff, #6fd8f7); color: #065a80; } &.tile-hit { background: linear-gradient(#ff9db0, #f0416c); color: #4a0016; } }
-@keyframes ready { 0%, 78%, 100% { rotate: 0deg; } 82% { rotate: -14deg; } 86% { rotate: 12deg; } 90% { rotate: -8deg; } 94% { rotate: 5deg; } }
-:root:not([data-calm]) .ready { animation: ready 2.6s infinite; }
-@keyframes blast { from { opacity: 0.85; scale: 0.2; } to { opacity: 0; scale: 1.6; } }
-.blast { background: radial-gradient(closest-side, rgb(255 246 214 / 0.95), rgb(255 150 230 / 0.5) 45%, transparent); animation: blast 1.1s ease-out both; }
-[data-calm] .blast { display: none; }
 .slider { appearance: none; height: 2.75rem; background: none; cursor: pointer;
-  &::-webkit-slider-runnable-track { height: 0.6rem; border-radius: 9px; background: linear-gradient(90deg, var(--accent) var(--at), rgb(var(--shade) / 0.35) var(--at)); }
-  &::-moz-range-track { height: 0.6rem; border-radius: 9px; background: linear-gradient(90deg, var(--accent) var(--at), rgb(var(--shade) / 0.35) var(--at)); }
-  &::-webkit-slider-thumb { appearance: none; margin-top: -0.55rem; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #fff; box-shadow: inset 0 -3px 4px rgb(90 0 150 / 0.22), 0 3px 8px rgb(40 0 70 / 0.5); }
-  &::-moz-range-thumb { border: 0; width: 1.7rem; height: 1.7rem; border-radius: 50%; background: #fff; box-shadow: inset 0 -3px 4px rgb(90 0 150 / 0.22), 0 3px 8px rgb(40 0 70 / 0.5); }
+  &::-webkit-slider-runnable-track { height: 0.25rem; border-radius: 9px; background: linear-gradient(90deg, var(--accent) var(--at), var(--off) var(--at)); }
+  &::-moz-range-track { height: 0.25rem; border-radius: 9px; background: linear-gradient(90deg, var(--accent) var(--at), var(--off) var(--at)); }
+  &::-webkit-slider-thumb { appearance: none; margin-top: -0.5rem; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / 0.3); }
+  &::-moz-range-thumb { border: 0; width: 1.25rem; height: 1.25rem; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1px var(--line), 0 1px 3px rgb(0 0 0 / 0.3); }
   &:disabled { opacity: 0.45; } }
 @keyframes turn { to { transform: rotate(360deg); } }
 @keyframes lick { 0%, 100% { transform: scale(1, 0.72) skewX(5deg); } 35% { transform: scale(0.86, 1.22) skewX(-7deg); } 70% { transform: scale(1.08, 0.9) skewX(8deg); } }

@@ -3,9 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Eye, EyeOff } from "lucide-react";
-import { Cell, Vessel, type VesselHandle } from "@/components/blob/vessel";
 import { Button, Field, IconButton, flow } from "@/components/ui";
-import { usePlace } from "@/components/world/world";
 import { wait } from "@/lib/errors";
 import { signIn, signUp, type AuthResult } from "./actions";
 import { check, cleanCode, cleanName, formatCode, rewrite, strength, type Name, type Values } from "./rules";
@@ -13,7 +11,6 @@ import { Word, type WordHandle } from "./word";
 
 type Mode = "in" | "join";
 type Problem = { at: Name | "form"; text: string };
-const look = { aura: "violet", form: "calm" } as const;
 const less = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function explain({ status, retryAfter }: AuthResult, mode: Mode): Problem {
@@ -33,7 +30,6 @@ function explain({ status, retryAfter }: AuthResult, mode: Mode): Problem {
 
 export function Door({ invite }: { invite: string }) {
   const router = useRouter();
-  usePlace("pier");
   const [mode, setMode] = useState<Mode>(invite ? "join" : "in");
   const [v, setV] = useState<Values>({ code: formatCode(cleanCode(invite)), username: "", password: "" });
   const [errors, setErrors] = useState<Partial<Record<Name | "form", string>>>({});
@@ -41,9 +37,6 @@ export function Door({ invite }: { invite: string }) {
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [calm, setCalm] = useState(false);
-  const blob = useRef<VesselHandle>(null);
-  useEffect(() => setCalm(less()), []);
   const form = useRef<HTMLFormElement>(null);
   const word = useRef<WordHandle>(null);
   const joining = mode === "join";
@@ -80,7 +73,6 @@ export function Door({ invite }: { invite: string }) {
     setV((s) => ({ ...s, [name]: value }));
     setErrors((e) => (e[name] || e.form ? { ...e, [name]: undefined, form: undefined } : e));
     word.current?.tap();
-    blob.current?.pulse(0.08);
   }
   function leaveField(name: Name) {
     // An empty box someone merely passed through is not a mistake yet.
@@ -123,35 +115,27 @@ export function Door({ invite }: { invite: string }) {
   const late = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(late.current), []);
   function enter() {
-    try { sessionStorage.setItem("blob:entrance", "1"); } catch { /* It just opens without the arrival. */ }
     (document.activeElement as HTMLElement | null)?.blur();
-    const quick = less();
-    // It swallows the page. On the other side it opens again around the conversations.
     setLeaving(true);
-    blob.current?.flood(true);
-    blob.current?.pulse(1);
     late.current = setTimeout(() => {
       router.replace("/");
       late.current = setTimeout(() => location.assign("/"), 8000);
-    }, quick ? 200 : 1000);
+    }, 220);
   }
 
   const cue = strength(v.password, v.username);
   return (
     <MotionConfig reducedMotion="user">
-      <Vessel ref={blob} look={look} calm={calm}>
-      <motion.main className="grid min-h-dvh content-center justify-items-center gap-7 px-5 py-8" inert={leaving}
-        initial={false} animate={leaving ? { opacity: 0, scale: calm ? 1 : 1.08 } : { opacity: 1, scale: 1 }} transition={{ duration: calm ? 0.2 : 0.6, ease: flow }}>
-        <Cell name="word" from="main" round className="grid aspect-[2.3] w-[min(100%,22rem,42dvh)] place-items-center">
-          <div className="w-[74%] [container-type:inline-size]"><Word ref={word} busy={busy} className="text-[48cqw] text-white" /></div>
-        </Cell>
+      <motion.main className="grid min-h-dvh content-center justify-items-center gap-10 px-5 py-8" inert={leaving}
+        initial={false} animate={{ opacity: leaving ? 0 : 1 }} transition={{ duration: 0.2 }}>
+        <div className="w-32 [container-type:inline-size]"><Word ref={word} busy={busy} className="text-[48cqw] text-accent" /></div>
 
-        <Cell name="main" className="w-full max-w-[26rem] px-6 py-8 sm:px-9">
+        <div className="w-full max-w-[21rem]">
           <form ref={form} method="post" onSubmit={submit} noValidate aria-busy={busy}>
-            <div className="mb-5 px-5 text-center">
+            <div className="mb-7 text-center">
               <AnimatePresence mode="wait" initial={false}>
-                <motion.div key={mode + ready} initial={{ opacity: 0, y: 8, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6, filter: "blur(6px)" }} transition={{ duration: 0.22 }}>
-                  <h1 className="wide text-3xl">{joining ? "Join Blob" : "Sign in"}</h1>
+                <motion.div key={mode + ready} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.12 }}>
+                  <h1 className="wide text-2xl">{joining ? "Join Blob" : "Sign in"}</h1>
                   <p className="mt-2 text-soft" role={ready ? "status" : undefined}>
                     {joining ? "Someone here invited you." : ready ? "Your account is ready. Sign in to come inside." : "A private place to talk, by invitation."}
                   </p>
@@ -186,21 +170,20 @@ export function Door({ invite }: { invite: string }) {
 
             <AnimatePresence initial={false}>
               {errors.form && (
-                <motion.p key="problem" role="alert" className="overflow-hidden px-5 text-sm text-bad" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease: flow }}>
+                <motion.p key="problem" role="alert" className="overflow-hidden text-sm text-bad" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.35, ease: flow }}>
                   <span className="block pt-4">{errors.form}</span>
                 </motion.p>
               )}
             </AnimatePresence>
 
             <Button type="submit" busy={busy} className="mt-6 w-full">{joining ? "Join" : "Sign in"}</Button>
-            <Button look="bare" className="mt-2" disabled={busy} onClick={() => turn(joining ? "in" : "join")}>{joining ? "I already have an account" : "I have an invitation"}</Button>
-            <p className="mt-4 px-5 text-center text-sm text-soft text-pretty">
+            <Button look="bare" className="mt-2 w-full" disabled={busy} onClick={() => turn(joining ? "in" : "join")}>{joining ? "I already have an account" : "I have an invitation"}</Button>
+            <p className="mt-6 text-center text-sm text-faint text-pretty">
               {joining ? "There's no email here, so a lost password can't be reset. Keep it somewhere safe." : "Blob has no email address for you, so a lost password can't be reset."}
             </p>
           </form>
-        </Cell>
+        </div>
       </motion.main>
-      </Vessel>
 
       {leaving && <p role="status" className="sr-only">You&apos;re in</p>}
     </MotionConfig>

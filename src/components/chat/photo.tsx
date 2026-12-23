@@ -37,7 +37,7 @@ export function Photo({ m, local, onOpen, square, className }: { m: Message; loc
         : url ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img src={url} alt="" draggable={false} loading="lazy" onError={() => setBroken(true)} className="absolute inset-0 size-full object-cover transition-[scale] duration-700 ease-flow hover:scale-[1.03]" />
-        ) : <span aria-hidden className="pool absolute inset-0 animate-pulse" />}
+        ) : <span aria-hidden className="bg-press absolute inset-0 animate-pulse" />}
     </button>
   );
 }
@@ -82,7 +82,7 @@ function View({ m, onClose }: { m: Message; onClose: () => void }) {
         {url && (
           // eslint-disable-next-line @next/next/no-img-element
           <motion.img src={url} alt="" draggable={false} initial={{ scale: 0.82, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.9, opacity: 0 }} transition={{ duration: 0.45, ease: flow }}
-            className="max-h-full min-h-0 max-w-full rounded-3xl object-contain" style={{ gridArea: "1/1" }} />
+            className="max-h-full min-h-0 max-w-full rounded-xl object-contain" style={{ gridArea: "1/1" }} />
         )}
         {url === false && <p className="text-white">This photo isn't available anymore.</p>}
       </div>

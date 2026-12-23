@@ -73,24 +73,17 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
 
 ## Visual language
 
-The references show violet light, and the same light stretched to hold a word. Here that light has a body.
-So in Blob **light is the container**: whatever has your attention is held by the glow.
+**Quiet outside, loud inside.** The forum is a plain, calm page. The world and the casino are where the light lives.
 
-- Colour: violet `#B400FF`, magenta `#FF3DCB`, deep `#5A009E`, ink `#1E0638`, paper `#FFFFFF`, night `#0E0317`.
-- The world: a valley of floating islands behind everything (`components/world`), one 960 KB file made by `art/world.py`. Blender bakes light by day, light by
-  night and how much of the member's own aura reaches each point, so the valley glows in the colour worn. The sky (stars, Milky Way, northern lights, moon,
-  shooting stars) is computed. Dark theme is night, light theme is day. Each screen stands somewhere else and the camera flies between them. Sending a message,
-  or a click on open sky, drops a star. It lowers its resolution when frames get slow, stands still with reduced motion, and falls back to a plain sky without WebGL2.
-- Everything stands on the middle axis. Without an open conversation the list itself is the centre.
-- The body: the whole interface lies inside the Blob. One shader (`blob/shader.ts`) draws a single thick-walled body whose chambers are the
-  `<Cell>`s of the page (`blob/vessel.tsx`), measured every frame. A new chamber divides from its parent, a closed one is absorbed, and a neck ties the
-  open conversation to its row. The four sides of a chamber are separate springs, so the leading side runs ahead. Around the body the world shows. With no chamber, or no WebGL, the body
-  fills the page: words are never left outside it. Running text never bends with the body. With reduced motion the shape changes without travelling.
-- Colour: `--body` is the inside, derived from the member's aura and dark enough for white text. Own messages and main buttons are drops of light,
-  hollows (fields, other people's messages) are darker than the body. Light and dark change the room outside and how brightly the body burns.
-- The body is also on the sign-in page, on the owner's request to have the whole interface inside it. It swallows the page after signing in.
-- Type: one variable family with a width and roundness axis, so words can stretch like the Blob does.
-- The Blob is one persistent object: it never unmounts between pages, it only changes shape. It opens around the conversations after sign-in.
-- Profiles: opening one lets the page's chambers flow together into a single card (`components/profile/stage.tsx`). The body takes that person's aura and the camera
-  flies to the place and sky they chose. A profile can have a ring, a companion (`art/buddies.py`), its own letters, weather and a second colour. The lists are in
-  `src/lib/decor.ts` and in `private.valid_decor`, and a test keeps them equal. In lists, rings stand still.
+- The forum (`app/globals.css`) is paper, one side column and one raised sheet. Hairlines and spacing separate things; there are no glows, no glass and no gradients
+  behind words. One violet is used for the main button, your own messages and what is selected.
+- Light: paper `#F1F0F3`, side `#F9F8FA`, raised white, fill `#5C2A8C`. Dark: paper `#121114`, side `#161519`, raised `#1A191D`, fill `#5D3A8C`.
+- Talk, settings and the control room share the same frame (`data-sheet`), so moving between them feels like one place.
+- Pictures are flat in lists. A member's aura and ring only show from 72 px up, where someone is looking at a person and not at a list.
+- The world: a valley of floating islands (`components/world`), one 960 KB file made by `art/world.py`. Blender bakes light by day, light by night and how much of the
+  member's own aura reaches each point. The sky is computed. Dark theme is night, light theme is day. A veil of paper lies over it and lifts only for a visit: a profile, the
+  World tab in settings, the casino. Under the veil it does not draw, and the page loads without waiting for it. It lowers its resolution when frames get slow, stands still
+  with reduced motion, and falls back to a plain sky without WebGL2.
+- Type: one variable family with a width and roundness axis. Only the wordmark stretches.
+- Profiles: opening one lifts the veil and the camera flies to the place and sky that person chose. A profile can have a ring, a companion (`art/buddies.py`), its own
+  letters, weather and a second colour. The lists are in `src/lib/decor.ts` and in `private.valid_decor`, and a test keeps them equal.

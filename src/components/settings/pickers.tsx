@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Check, ImagePlus, Trash2 } from "lucide-react";
+import { flat } from "@/components/avatar";
 import { Button, Dots, Segmented, cx, flow, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { AURAS, FORMS, type AuraForm, type AuraKey } from "@/lib/auras";
@@ -132,26 +133,22 @@ export function PicturePicker({ state, has, disabled, onDrag, onChosen, children
   );
 }
 
-const light = (k: AuraKey) => {
-  const a = AURAS[k];
-  return `radial-gradient(24% 18% at 41% 34%, rgb(255 255 255 / 0.75), transparent), radial-gradient(closest-side, ${a.core} 40%, ${a.mid} 58%, ${a.edge}88 76%, transparent)`;
-};
-const choice = "group relative grid min-h-24 select-none content-center justify-items-center gap-1 rounded-3xl py-2 text-sm transition-colors duration-300 has-focus-visible:outline-2 has-focus-visible:outline-accent";
+const light = (k: AuraKey) => `radial-gradient(closest-side, ${flat(k)} 62%, ${AURAS[k].edge}66 66%, transparent)`;
+const choice = "group relative grid min-h-24 select-none content-center justify-items-center gap-1.5 rounded-xl py-2 text-sm transition-colors duration-300 has-focus-visible:outline-2 has-focus-visible:outline-accent";
 
-/** Aura colours as small lights. The two VIP ones only show for people who can use them. */
+/** Aura colours. The two VIP ones only show for people who can use them. */
 export function AuraPicker({ value, onChange, disabled }: { value: AuraKey; onChange: (a: AuraKey) => void; disabled?: boolean }) {
   const { can } = useApp();
   const name = useId();
   const shown = (Object.keys(AURAS) as AuraKey[]).filter((k) => !AURAS[k].vip || can("vip.auras") || k === value);
   return (
-    <div role="radiogroup" aria-label="Aura colour" className="grid grid-cols-3 gap-1 sm:grid-cols-4">
+    <div role="radiogroup" aria-label="Aura colour" className={cx("grid gap-1", shown.length > 6 ? "grid-cols-4" : "grid-cols-3")}>
       {shown.map((k) => (
-        <label key={k} className={cx(choice, value === k ? "font-medium text-ink" : "text-soft hover:text-ink", disabled && "opacity-50")}>
+        <label key={k} className={cx(choice, value === k ? "font-medium text-ink shadow-[inset_0_0_0_1.5px_var(--accent)]" : "text-soft hover:text-ink", disabled && "opacity-50")}>
           <input type="radio" name={name} className="sr-only" checked={value === k} disabled={disabled} onChange={() => onChange(k)} />
-          <motion.span aria-hidden className="grid size-14 place-items-center rounded-full" initial={false} style={{ background: light(k) }}
-            animate={{ scale: value === k ? 1.12 : 0.74 }} transition={springy}>
-            {value === k && <Check className="size-5 text-white" strokeWidth={2.5} />}
-          </motion.span>
+          <span aria-hidden className="grid size-10 place-items-center rounded-full" style={{ background: flat(k) }}>
+            {value === k && <Check className="size-4.5 text-white" strokeWidth={2.5} />}
+          </span>
           {AURAS[k].name}
         </label>
       ))}
@@ -165,7 +162,7 @@ export function FormPicker({ value, onChange, aura, disabled }: { value: AuraFor
   return (
     <div role="radiogroup" aria-label="Aura movement" className="grid grid-cols-3 gap-1">
       {(Object.keys(FORMS) as AuraForm[]).map((f) => (
-        <label key={f} className={cx(choice, value === f ? "bg-press font-medium text-ink" : "text-soft hover:text-ink", disabled && "opacity-50")}>
+        <label key={f} className={cx(choice, value === f ? "font-medium text-ink shadow-[inset_0_0_0_1.5px_var(--accent)]" : "text-soft hover:text-ink", disabled && "opacity-50")}>
           <input type="radio" name={name} className="sr-only" checked={value === f} disabled={disabled} onChange={() => onChange(f)} />
           <span aria-hidden className={cx("aura block size-12 rounded-full", `aura-${f}`)} style={{ background: light(aura) }} />
           {FORMS[f]}

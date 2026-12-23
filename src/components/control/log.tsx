@@ -104,11 +104,11 @@ function Entries({ about }: { about: About }) {
   return (
       <Loaded of={load} what="the log">{(first) => first.length ? (
         <>
-          <div className="grid gap-12">
+          <div className="grid gap-9">
             {days.map((day) => (
-              <section key={day[0]!.id} aria-label={dayName(day[0]!.created_at)} className="grid gap-5">
-                <h2 className="wide text-2xl">{dayName(day[0]!.created_at)}</h2>
-                <ol className="grid gap-5">
+              <section key={day[0]!.id} aria-label={dayName(day[0]!.created_at)} className="grid gap-3">
+                <h2 className="font-semibold">{dayName(day[0]!.created_at)}</h2>
+                <ol className="grid gap-3">
                   {day.map((l) => {
                     const [line, detail] = tell(l, { name, permission });
                     return (

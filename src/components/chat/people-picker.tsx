@@ -41,10 +41,10 @@ export function PeoplePicker({ chosen, onChange, exclude, room }: { chosen: stri
             const on = chosen.includes(p.id);
             return (
               <li key={p.id}>
-                <button type="button" role="checkbox" aria-checked={on} disabled={!on && isFull} onClick={() => toggle(p.id)} className="flex min-h-14 w-full items-center gap-4 rounded-3xl px-3 text-left transition-colors hover:bg-press disabled:opacity-40">
+                <button type="button" role="checkbox" aria-checked={on} disabled={!on && isFull} onClick={() => toggle(p.id)} className="flex min-h-14 w-full items-center gap-4 rounded-xl px-3 text-left transition-colors hover:bg-press disabled:opacity-40">
                   <Avatar of={p} size={36} />
                   <span className="grid min-w-0 flex-1 grid-cols-1"><span className="truncate">{p.display_name}</span><span className="truncate text-sm text-faint">@{p.username}</span></span>
-                  <span aria-hidden className={cx("grid size-7 place-items-center rounded-full transition-[background-color,scale] duration-300 ease-flow", on ? "lit glow" : "scale-75 bg-line")}>{on && <Check className="size-4" />}</span>
+                  <span aria-hidden className={cx("grid size-7 place-items-center rounded-full transition-[background-color,scale] duration-300 ease-flow", on ? "lit" : "scale-75 bg-line")}>{on && <Check className="size-4" />}</span>
                 </button>
               </li>
             );

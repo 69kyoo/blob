@@ -130,17 +130,17 @@ function Log({ id, name, group, unread, newAfter, silent, present, actions, peop
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scroller} onScroll={scrolled} onKeyDown={keys} role="log" aria-live="off" aria-label={`Messages with ${name}. Arrow keys move between messages.`} tabIndex={0}
-        className="relative h-full overflow-y-auto overflow-x-hidden overscroll-contain outline-none [mask-image:linear-gradient(transparent,#000_2rem,#000_calc(100%-1.25rem),transparent)] [overflow-anchor:none] focus-visible:shadow-[inset_0_0_60px_-10px_rgb(var(--glow)/0.5)]">
+        className="relative h-full overflow-y-auto overflow-x-hidden overscroll-contain outline-none [overflow-anchor:none] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]">
         <div ref={content} className="mx-auto flex min-h-full w-full max-w-[44rem] flex-col justify-end pb-5 pt-10">
           <div ref={top} aria-hidden />
           {t.hasMore && <div className="grid min-h-12 place-items-center text-faint">
-            {t.older === "error" ? <button type="button" className="min-h-10 rounded-full px-4 text-sm text-accent hover:bg-press" onClick={() => void store.loadOlder(id)}>Older messages didn't load. Try again</button> : t.older === "loading" && <Dots label="Loading older messages" />}
+            {t.older === "error" ? <button type="button" className="min-h-10 rounded-lg px-4 text-sm text-accent hover:bg-press" onClick={() => void store.loadOlder(id)}>Older messages didn't load. Try again</button> : t.older === "loading" && <Dots label="Loading older messages" />}
           </div>}
-          {!lines.length && <p className="px-6 pb-16 text-center text-lg text-soft">{group ? "Nothing written yet. Say the first thing." : `This is the start of you and ${name}. Say hello.`}</p>}
+          {!lines.length && <p className="px-6 pb-16 text-center text-soft">{group ? "Nothing written yet. Say the first thing." : `This is the start of you and ${name}. Say hello.`}</p>}
           <ol>
             {lines.map((r) => {
               if (r.type === "day") return <li key={r.key} className="pb-1 pt-7 text-center text-xs text-faint"><time dateTime={r.at}>{dayName(r.at)}</time></li>;
-              if (r.type === "new") return <li key={r.key} data-new className="grid place-items-center pb-1 pt-6"><span className="lit glow rounded-full px-3.5 py-0.5 text-xs font-semibold">New</span></li>;
+              if (r.type === "new") return <li key={r.key} data-new className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 px-5 pb-1 pt-5 before:h-px before:bg-line after:h-px after:bg-line"><span className="rounded-md px-2 text-xs font-semibold text-accent">New</span></li>;
               if (r.type === "system") return <System key={r.key} m={r.m} />;
               const mine = r.m.sender_id === me.id;
               return <Bubble key={r.key} m={r.m} mine={mine} first={r.first} last={r.last} group={group} fresh={!!r.pending || r.m.id > since} silent={silent} pending={r.pending} actions={actions} people={people} canPin={canPin} seen={seen?.id === r.m.id ? seen.who : undefined}
@@ -153,7 +153,7 @@ function Log({ id, name, group, unread, newAfter, silent, present, actions, peop
         {away && (
           <motion.button type="button" onClick={down} aria-label={unread ? `Go to the latest messages, ${unread} new` : "Go to the latest messages"}
             initial={{ opacity: 0, scale: 0.6, x: "-50%" }} animate={{ opacity: 1, scale: 1, x: "-50%" }} exit={{ opacity: 0, scale: 0.6, x: "-50%" }} transition={{ duration: 0.3, ease: flow }}
-            className={`absolute bottom-3 left-1/2 flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full px-3 text-sm font-medium ${unread ? "lit glow" : "lifted bg-raised text-soft"}`}>
+            className={`absolute bottom-3 left-1/2 flex min-h-10 min-w-10 items-center justify-center gap-2 rounded-full px-3 text-sm font-medium ${unread ? "lit" : "lifted bg-raised text-soft"}`}>
             {unread > 0 && <span>{unread} new</span>}<ArrowDown aria-hidden className="size-4.5" />
           </motion.button>
         )}

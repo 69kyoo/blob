@@ -1,7 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { motion } from "motion/react";
-import { useBlob } from "@/components/blob/stage";
 import { Button, Confirm, Copied, Dialog, Field, flow } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app";
@@ -31,14 +30,14 @@ export function Invitations() {
     setRevoking(null);
   }
   return (
-    <Section title="Invitations" lead="The only way in. A code works until it's used up, expires or you revoke it." action={<Button onClick={() => setCreating(true)}>Create invitation</Button>}>
+    <Section title="Invitations" lead="The only way in. A code works until it's used up, expires or you revoke it." action={<Button className="w-auto!" onClick={() => setCreating(true)}>Create invitation</Button>}>
       <Loaded of={load} what="invitations">{(all) => {
         const rows = all.filter((i) => stateOf(i) === show);
         return (
           <>
             <Choices label="Which invitations" value={show} onChange={setShow}
               options={(Object.keys(LABEL) as State[]).map((s) => ({ value: s, label: `${LABEL[s]} (${all.filter((i) => stateOf(i) === s).length})` }))} />
-            {rows.length ? <ul className="mt-8 grid gap-10">{rows.map((i) => <Item key={i.id} i={i} name={name} onRevoke={() => setRevoking(i)} />)}</ul>
+            {rows.length ? <ul className="mt-6 grid gap-7">{rows.map((i) => <Item key={i.id} i={i} name={name} onRevoke={() => setRevoking(i)} />)}</ul>
               : <div className="mt-4"><Empty title={NONE[show]}>{show === "active" && "Create one to let someone in."}</Empty></div>}
             {all.length >= 200 && <p className="mt-10 text-sm text-soft">Showing the 200 newest invitations.</p>}
           </>
@@ -59,7 +58,7 @@ function Item({ i, name, onRevoke }: { i: Invitation; name: (id: string | null, 
   return (
     <li className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
       <div className="grid min-w-0 flex-1 basis-60 gap-1">
-        <h2 className="break-words text-xl font-medium">{i.note || "No note"}</h2>
+        <h2 className="break-words font-semibold">{i.note || "No note"}</h2>
         <p className="text-soft">Ends in <span className="font-medium tracking-wider text-ink">{i.code_hint}</span></p>
         <p className="text-sm text-soft">
           Used {i.use_count} of {count(i.max_uses, "time")}. {state === "revoked" ? `Revoked ${when(i.revoked_at!)}.` : i.expires_at ? `${isOver(i.expires_at) ? "Expired" : "Expires"} ${full(i.expires_at)}.` : "Never expires."}{" "}
@@ -108,7 +107,6 @@ function Fresh({ children, onGone }: { children: ReactNode; onGone: () => void }
 
 function Form({ onCreated }: { onCreated: (code: string) => void }) {
   const { fail, toast } = useApp();
-  const blob = useBlob();
   const [note, setNote] = useState("");
   const [uses, setUses] = useState("1");
   const [expiry, setExpiry] = useState<(typeof EXPIRY)[number]["value"]>("7");
@@ -120,7 +118,6 @@ function Form({ onCreated }: { onCreated: (code: string) => void }) {
     setBusy(true);
     try {
       const made = await api.createInvitation(note.trim(), n, expiry === "never" ? null : new Date(Date.now() + Number(expiry) * 864e5).toISOString());
-      blob.pulse(0.8);
       toast("Created the invitation");
       onCreated(made.code);
     } catch (e) { fail(e); setBusy(false); }
@@ -151,17 +148,11 @@ function Reveal({ code, asked, onCopied, onDone }: { code: string; asked: boolea
   }
   return (
     <div className="grid gap-7 pt-4">
-      <div ref={first} tabIndex={-1} className="relative isolate grid place-items-center px-4 py-14 outline-none">
-        <motion.span aria-hidden initial={{ scale: 0.2, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 1.3, ease: flow }} className="absolute inset-0 -z-10">
-          <span className="absolute inset-1 rounded-[5rem] bg-[#C22BFF] opacity-70 blur-xl" />
-          <span className="absolute inset-4 rounded-[4rem] bg-[#A800EE] blur-lg" />
-        </motion.span>
+      <div ref={first} tabIndex={-1} className="grid place-items-center rounded-xl bg-veil px-4 py-8 outline-none">
         <p className="sr-only">Invitation code: {code}</p>
-        <p aria-hidden className="wide max-w-full select-all text-center text-3xl leading-snug! tracking-normal! text-white tabular-nums sm:text-[2.1rem]">
+        <p aria-hidden className="wide max-w-full select-all text-center text-2xl leading-snug! tracking-normal! tabular-nums">
           {parts.map((p, i) => (
-            <motion.span key={i} className="inline-block" initial={{ opacity: 0, filter: "blur(16px)", scale: 1.3 }} animate={{ opacity: 1, filter: "blur(0px)", scale: 1 }} transition={{ duration: 0.9, delay: 0.35 + i * 0.16, ease: flow }}>
-              {p}{i < parts.length - 1 && "-"}
-            </motion.span>
+            <span key={i} className="inline-block">{p}{i < parts.length - 1 && "-"}</span>
           ))}
         </p>
       </div>

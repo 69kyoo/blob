@@ -7,7 +7,7 @@ import { BadgeOf } from "@/components/avatar";
 import { ReportDialog, type ReportTarget } from "@/components/chat/report";
 import { GroupFace, useSilence } from "@/components/chat/bits";
 import { Button, Confirm, cx, Dots, flow, IconButton } from "@/components/ui";
-import { usePlace, world } from "@/components/world/world";
+import { usePlace, useTint, world } from "@/components/world/world";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app";
 import { BLOCK, useBlocks } from "@/lib/blocks";
@@ -17,7 +17,6 @@ import { tintOf } from "@/lib/decor";
 import { forget, usePerson } from "@/lib/people";
 import { useLive } from "@/lib/realtime";
 import type { Conversation } from "@/lib/types";
-import { Cell, Front, useWear } from "../blob/vessel";
 import { Effect } from "./effect";
 import { Portrait } from "./portrait";
 
@@ -29,10 +28,10 @@ export const useProfile = () => useContext(Context);
 export function ProfileButton({ id, name, className, onOpen, children }: { id: string | null | undefined; name?: string; /** Closes whatever would cover the profile. */ onOpen?: () => void; className?: string; children: ReactNode }) {
   const open = useProfile();
   if (!id) return children;
-  return <button type="button" aria-haspopup="dialog" aria-label={name ? `${name}, profile` : "Open profile"} onClick={(e) => { e.stopPropagation(); onOpen?.(); open(id); }} className={cx("rounded-full transition-[scale] duration-300 ease-flow hover:scale-105 active:scale-95", className)}>{children}</button>;
+  return <button type="button" aria-haspopup="dialog" aria-label={name ? `${name}, profile` : "Open profile"} onClick={(e) => { e.stopPropagation(); onOpen?.(); open(id); }} className={cx("rounded-full", className)}>{children}</button>;
 }
 
-/** While a profile is open the page steps back and its chambers flow together into one. */
+/** While a profile is open the page steps back and shows the place its owner chose. */
 export function ProfileStage({ children }: { children: ReactNode }) {
   const [id, setId] = useState<string | null>(null);
   const path = usePathname();
@@ -40,14 +39,13 @@ export function ProfileStage({ children }: { children: ReactNode }) {
   const open = useCallback((who: string) => { opener.current = document.activeElement as HTMLElement | null; setId(who); }, []);
   const close = useCallback(() => { setId(null); setTimeout(() => opener.current?.isConnected && opener.current.focus({ preventScroll: true })); }, []);
   useEffect(() => setId(null), [path]);
-  const front = id ? "profile" : "page";
+  const { aura } = useApp().me;
+  useEffect(() => world.tint(aura), [aura]);
   return (
     <Context value={open}>
-      <Front value={front}>
         {/* only opacity: a transform would move everything inside that is fixed to the window */}
         <motion.div inert={!!id} initial={false} animate={{ opacity: id ? 0 : 1 }} transition={{ duration: id ? 0.25 : 0.5, delay: id ? 0 : 0.15, ease: flow }}>{children}</motion.div>
         {id && <Open key={id} id={id} onClose={close} />}
-      </Front>
     </Context>
   );
 }
@@ -69,7 +67,7 @@ function Open({ id, onClose }: { id: string; onClose: () => void }) {
     return () => { live = false; };
   }, [id, me.id]);
   const d = p?.decor, own = id === me.id, colours = tintOf(p);
-  useWear(p?.aura ?? me.aura, p?.aura_form ?? me.aura_form);
+  useTint(p?.aura ?? me.aura);
   usePlace(d?.scene ?? "tree", d?.sky ?? null);
   useEffect(() => { if (id !== me.id) forget(id); root.current?.focus(); const t = setTimeout(() => world.meteor(3), 700); return () => clearTimeout(t); }, [id, me.id]);
 
@@ -98,9 +96,9 @@ function Open({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div ref={root} role="dialog" aria-modal="true" aria-labelledby={title} tabIndex={-1} className="fixed inset-0 z-40 overflow-y-auto overscroll-contain outline-none">
       <div className="grid min-h-full place-items-center p-6 md:p-12" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <Cell name="main" layer="profile" className="w-full max-w-[28rem]">
+        <div data-sheet="" className="lifted relative w-full max-w-[26rem] overflow-hidden rounded-2xl bg-raised">
           {p && d?.effect && <Effect kind={d.effect} {...colours} calm={calm} />}
-          <motion.div initial={{ opacity: 0, scale: 0.86 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.55, delay: 0.16, ease: flow }} className="relative px-6 pb-7 pt-10 sm:px-10">
+          <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="relative px-6 pb-7 pt-10 sm:px-10">
             <IconButton label="Close profile" className="absolute! right-3 top-3 z-20" onClick={onClose}><X /></IconButton>
             {!p ? <p id={title} className="grid min-h-80 place-items-center text-soft"><Dots label="Loading profile" /></p> : (
               <Portrait of={p} online={online.has(id)} badge={<BadgeOf id={id} />} joined={p.created_at} heading="h2" id={title}>
@@ -108,7 +106,7 @@ function Open({ id, onClose }: { id: string; onClose: () => void }) {
                   <section aria-label="Groups you share" className="mt-5 grid w-full max-w-xs gap-1.5">
                     <h3 className="text-sm text-faint">{groups.length === 1 ? "A group you share" : `${groups.length} groups you share`}</h3>
                     <ul className="flex flex-wrap justify-center gap-1.5">{groups.slice(0, 6).map((c) => (
-                      <li key={c.id} className="max-w-full"><button type="button" onClick={() => visit(pathOf(c.id))} className="solid flex min-h-10 max-w-full items-center gap-2 rounded-full bg-veil pl-2 pr-4 text-sm transition-[scale] duration-300 hover:scale-105"><GroupFace c={c} size={26} /><span className="truncate">{c.name}</span></button></li>
+                      <li key={c.id} className="max-w-full"><button type="button" onClick={() => visit(pathOf(c.id))} className="flex min-h-10 max-w-full items-center gap-2 rounded-lg bg-veil pl-2 pr-3.5 text-sm transition-colors hover:bg-press"><GroupFace c={c} size={26} /><span className="truncate">{c.name}</span></button></li>
                     ))}</ul>
                   </section>
                 )}
@@ -124,7 +122,7 @@ function Open({ id, onClose }: { id: string; onClose: () => void }) {
               </Portrait>
             )}
           </motion.div>
-        </Cell>
+        </div>
       </div>
       <ReportDialog target={report} onClose={() => setReport(null)} />
       <Confirm open={blocking} onClose={() => setBlocking(false)} title={`Block ${p?.display_name ?? "this person"}?`} action="Block" body={BLOCK} onConfirm={async () => { await blocks.set(id, p?.display_name ?? "them", true); setBlocking(false); }} />

@@ -5,13 +5,12 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { changePassword, signOut } from "@/app/enter/actions";
 import { Avatar, RoleBadge } from "@/components/avatar";
-import { Cell, useBlob, useWear } from "@/components/blob/stage";
 import { Tour } from "@/components/tour/tour";
 import { Button, Field, IconButton, Segmented, Slider, Switch, TextArea, Words, flow } from "@/components/ui";
 import { Effect } from "@/components/profile/effect";
 import { Portrait } from "@/components/profile/portrait";
 import { AboutParts, LightParts, StyleParts, Surprise, WorldParts } from "@/components/profile/studio";
-import { usePlace, world } from "@/components/world/world";
+import { usePlace, useTint } from "@/components/world/world";
 import { goodLink, sameDecor, tidy, tintOf, type Decor } from "@/lib/decor";
 import { setVolume, useVolume } from "@/lib/volume";
 import { canPopUp, plop, setAlerts, useAlerts } from "@/lib/alerts";
@@ -42,7 +41,6 @@ const PARTS: { value: PartKey; label: string }[] = [{ value: "about", label: "Ab
 
 export function SettingsPage() {
   const { me, settings, saveSettings, can, toast, calm } = useApp();
-  const blob = useBlob();
   const save = useSaveLook();
   const pic = usePicture();
   const wide = useWide();
@@ -65,9 +63,9 @@ export function SettingsPage() {
   const dirty = newPicture || now.display_name.trim() !== me.display_name || now.bio.trim() !== me.bio || now.aura !== me.aura || now.aura_form !== me.aura_form || !sameDecor(now.decor, stored.decor);
   const nameless = !now.display_name.trim(), badLink = !!decor.link && !goodLink(decor.link);
 
-  useWear(now.aura, now.aura_form);
-  // the camera goes where the choice is, as soon as it is made
-  usePlace(decor.scene ?? "camp", part === "app" ? null : decor.sky ?? null);
+  useTint(now.aura);
+  // the valley shows around the page while a place in it is being chosen
+  usePlace(decor.scene ?? "camp", decor.sky ?? null, part === "world");
 
   const change = (patch: Partial<typeof stored>) => { setEdit((e) => ({ ...e, ...patch })); setError(null); };
   const parts = { value: now.decor, disabled: !mayEdit || !!phase, onChange: (patch: Decor) => { setEdit((e) => ({ ...e, decor: { ...(e.decor ?? stored.decor), ...patch } })); setError(null); } };
@@ -79,7 +77,6 @@ export function SettingsPage() {
       await save({ display_name: now.display_name.trim(), bio: now.bio.trim(), aura: now.aura, aura_form: now.aura_form, ...(sameDecor(decor, stored.decor) ? {} : { decor }) }, newPicture ? picture : undefined, setPhase);
       setSaved(picture);
       setEdit({});
-      blob.pulse(0.6);
       toast("Your profile is saved.");
     } catch (e) {
       setError(explain(e));
@@ -101,29 +98,30 @@ export function SettingsPage() {
   const air = decor.effect && <Effect kind={decor.effect} {...tintOf(look)} calm={calm} />;
 
   return (
-    <main className="fixed inset-0 flex justify-center p-3 md:p-[clamp(1.75rem,6.5vmin,4.5rem)] lg:gap-[clamp(3rem,4.6vw,4.5rem)]">
+    <main className="fixed inset-0 md:p-4">
+      <div data-sheet="" className="sheet relative mx-auto flex h-full max-w-[64rem]">
       {wide && (
-        <Cell name="list" role="complementary" aria-label="How people see you" className="h-fit max-h-full w-[22rem] shrink-0 self-center overflow-hidden">
+        <aside aria-label="How people see you" className="relative grid h-full w-[22rem] shrink-0 content-center overflow-hidden border-r border-line bg-side">
           {air}
-          <div className="relative max-h-[calc(100dvh-2*clamp(1.75rem,6.5vmin,4.5rem))] overflow-y-auto overflow-x-hidden px-7 py-12 [scrollbar-width:none]">{portrait(148)}</div>
-        </Cell>
+          <div className="relative max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden px-7 py-12 [scrollbar-width:none]">{portrait(128)}</div>
+        </aside>
       )}
-      <Cell name="main" from="list" className="h-full max-w-[42rem] flex-1">
-      <div className="fades h-full overflow-y-auto overscroll-contain px-6 pb-36 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-10 lg:pt-10">
+      <div className="relative h-full min-w-0 flex-1 bg-raised">
+      <div className="h-full overflow-y-auto overscroll-contain px-5 pb-36 pt-[max(1rem,env(safe-area-inset-top))] sm:px-10 lg:pt-6">
       <div className="mx-auto max-w-lg">
         <div className="relative flex min-h-11 items-center justify-center">
-          <Link href="/" aria-label="Back to conversations" title="Back to conversations" className="absolute left-0 grid size-11 place-items-center rounded-full text-soft transition-colors hover:bg-press hover:text-ink"><ChevronLeft className="size-5" /></Link>
-          <Words as="h1" text={part === "app" ? "Settings" : "Your profile"} className="wide text-2xl sm:text-3xl" />
+          <Link href="/" aria-label="Back to conversations" title="Back to conversations" className="absolute left-0 grid size-11 place-items-center rounded-lg text-soft transition-colors hover:bg-press hover:text-ink"><ChevronLeft className="size-5" /></Link>
+          <Words as="h1" text={part === "app" ? "Settings" : "Your profile"} className="wide text-xl" />
         </div>
         {!wide && part !== "app" && <div className="relative mt-4 px-2 py-6">{air}{portrait(120)}</div>}
-        <div className="sticky top-0 z-20 -mx-2 mt-5 rounded-full bg-raised"><Segmented label="What to change" value={part} onChange={setPart} options={PARTS} /></div>
+        <div className="sticky top-0 z-20 mt-4 rounded-lg bg-raised"><Segmented label="What to change" value={part} onChange={setPart} options={PARTS} /></div>
 
         {part !== "app" ? (
           <form id="profile" noValidate className="mt-8 grid gap-8" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             {!mayEdit && <p className="text-center text-soft">Your role doesn't allow profile changes right now.</p>}
             {part === "about" && (
               <div className="grid gap-5">
-                <PicturePicker state={pic} has={has} disabled={locked} onDrag={setDragging} onChosen={() => blob.pulse(0.5)}><span className="pointer-coarse:hidden">You can also drop a picture on this page, or paste it.</span></PicturePicker>
+                <PicturePicker state={pic} has={has} disabled={locked} onDrag={setDragging}><span className="pointer-coarse:hidden">You can also drop a picture on this page, or paste it.</span></PicturePicker>
                 <Field label="Display name" value={now.display_name} maxLength={40} autoComplete="nickname" spellCheck={false} disabled={locked}
                   error={nameless ? "Enter a name so people know who is writing." : null} hint={`Your username is @${me.username}. It can't be changed.`}
                   onChange={(e) => change({ display_name: e.target.value })} />
@@ -135,8 +133,8 @@ export function SettingsPage() {
             {part === "light" && (
               <>
                 <div className="grid gap-2">
-                  <p className="text-center text-sm text-soft">Aura</p>
-                  <AuraPicker value={now.aura} disabled={locked} onChange={(aura) => { change({ aura }); blob.pulse(0.3); }} />
+                  <p className="text-sm font-medium text-soft">Aura</p>
+                  <AuraPicker value={now.aura} disabled={locked} onChange={(aura) => change({ aura })} />
                   <FormPicker value={now.aura_form} aura={now.aura} disabled={locked} onChange={(aura_form) => change({ aura_form })} />
                 </div>
                 <LightParts {...parts} />
@@ -144,10 +142,10 @@ export function SettingsPage() {
             )}
             {part === "style" && <StyleParts {...parts} of={look} />}
             {part === "world" && <WorldParts {...parts} />}
-            {part !== "about" && <div className="flex justify-center"><Surprise disabled={locked} onChange={(d) => { parts.onChange(d); blob.pulse(0.8); world.meteor(3); }} /></div>}
+            {part !== "about" && <div className="flex justify-center"><Surprise disabled={locked} onChange={parts.onChange} /></div>}
           </form>
         ) : (
-          <div className="mt-10 grid gap-14">
+          <div className="mt-8 grid gap-10">
             <Part title="Look">
               <ThemePicker />
               <Switch label="Reduce motion" hint="Blob also follows your device's own setting." checked={settings.reduce_motion} onChange={(reduce_motion) => saveSettings({ reduce_motion })} />
@@ -174,7 +172,7 @@ export function SettingsPage() {
         {dirty && mayEdit && (
           <motion.div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
             initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ duration: 0.45, ease: flow }}>
-            <div className="gel pointer-events-auto grid w-full max-w-md gap-2 rounded-[2rem] bg-raised p-2">
+            <div className="lifted pointer-events-auto grid w-full max-w-md gap-2 rounded-xl bg-raised p-2">
               {error && <p role="alert" className="px-4 pt-2 text-sm text-bad">{error} Your changes are still here.</p>}
               {(nameless || badLink) && part !== "about" && <p className="px-4 pt-2 text-sm text-bad">{nameless ? "Your name is empty." : "Your link isn't a web address."} Fix it under About.</p>}
               {phase && <div className="px-4 pt-2"><SavePhase phase={phase} /></div>}
@@ -186,7 +184,8 @@ export function SettingsPage() {
           </motion.div>
         )}
       </AnimatePresence>
-      </Cell>
+      </div>
+      </div>
       <Tour open={touring} onClose={() => setTouring(false)} />
     </main>
   );
@@ -194,8 +193,8 @@ export function SettingsPage() {
 
 function Part({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <section aria-label={title} className="grid gap-5">
-      <h2 className="wide text-2xl">{title}</h2>
+    <section aria-label={title} className="grid gap-4 border-t border-line pt-8 first:border-0 first:pt-0">
+      <h2 className="font-semibold">{title}</h2>
       {children}
     </section>
   );
@@ -253,7 +252,7 @@ function Shortcuts() {
   return (
     <div className="pointer-coarse:hidden">
       <Part title="Keys">
-        <dl className="grid gap-2.5">{KEYS.map(([k, what]) => <div key={k} className="flex items-center justify-between gap-4"><dt className="order-2 shrink-0 text-right"><kbd className="solid rounded-xl bg-veil px-2.5 py-1 font-sans text-sm">{k}</kbd></dt><dd className="text-soft">{what}</dd></div>)}</dl>
+        <dl className="grid gap-2.5">{KEYS.map(([k, what]) => <div key={k} className="flex items-center justify-between gap-4"><dt className="order-2 shrink-0 text-right"><kbd className="rounded-md bg-veil px-2 py-0.5 font-sans text-sm">{k}</kbd></dt><dd className="text-soft">{what}</dd></div>)}</dl>
         <p className="text-sm text-soft">In a message, *stars* make words bold, _underscores_ italic, ~tildes~ strike them out and `backticks` keep code as it is.</p>
       </Part>
     </div>
@@ -262,7 +261,6 @@ function Shortcuts() {
 
 function Password({ username }: { username: string }) {
   const { toast } = useApp();
-  const blob = useBlob();
   const form = useRef<HTMLFormElement>(null);
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
@@ -289,7 +287,6 @@ function Password({ username }: { username: string }) {
         setCurrent("");
         setNext("");
         setShown(false);
-        blob.pulse(0.5);
         return toast("Password changed. Your other devices are signed out.");
       case "wrong_credentials": return stop("current", "That isn't your current password.");
       case "weak_password": return stop("next", "That password is too easy to guess. Choose another one.");
@@ -332,7 +329,7 @@ function Standing() {
 function Limit({ r }: { r: Restriction }) {
   const what = r.type === "mute" ? "You can read but not write" : "Your account is suspended";
   return (
-    <li className="solid rounded-3xl bg-veil px-5 py-4">
+    <li className="rounded-lg bg-veil px-4 py-3">
       {/* The date is written in the reader's own time zone, which the server doesn't know. */}
       <p className="font-medium" suppressHydrationWarning>{r.expires_at ? `${what} until ${full(r.expires_at)}.` : `${what}. There is no end date.`}</p>
       {r.reason && <p className="text-soft [overflow-wrap:anywhere]">Reason: {r.reason}</p>}

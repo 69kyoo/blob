@@ -18,7 +18,7 @@ export function useTitle(c: Conversation): { name: string; other: Profile | unde
   return { name: c.kind === "group" ? c.name ?? "Group" : otherId ? other?.display_name ?? "…" : "Former member", other, otherId };
 }
 
-/** Picture of a group, or up to three of its members' lights run together. `preview` works as in Avatar. */
+/** Picture of a group, or up to three of its members' pictures. `preview` works as in Avatar. */
 export function GroupFace({ c, size, preview }: { c: Pick<Conversation, "image_path" | "member_ids">; size: number; preview?: string | null }) {
   const { me } = useApp();
   const stored = useImage("group-images", preview === undefined ? c.image_path : null);
@@ -27,9 +27,8 @@ export function GroupFace({ c, size, preview }: { c: Pick<Conversation, "image_p
   const who = usePeople(some);
   if (src) return (
     <span className="relative inline-block shrink-0" style={{ width: size, height: size }}>
-      <span aria-hidden className="absolute inset-[-14%] rounded-full" style={{ background: "radial-gradient(closest-side, #B400FF 48%, #C22BFF 62%, #E08CFF88 78%, transparent)" }} />
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={src} alt="" draggable={false} className="absolute inset-[4%] size-[92%] rounded-full object-cover [mask-image:radial-gradient(closest-side,#000_84%,transparent)]" />
+      <img src={src} alt="" draggable={false} className="absolute inset-0 size-full rounded-full object-cover" />
     </span>
   );
   if (some.length < 2) return <Avatar of={some[0] ? who(some[0]) : me} size={size} />;
@@ -78,16 +77,15 @@ export function Trouble({ children, onRetry, className }: { children: ReactNode;
   );
 }
 
-/** Loading shapes are small lights that breathe, not boxes. */
-const light = "block rounded-full animate-pulse bg-[radial-gradient(closest-side,rgb(var(--glow)/0.3),rgb(var(--glow)/0.1)_60%,transparent)]";
+const light = "block animate-pulse bg-press";
 export function ListLoading() {
   return (
     <div role="status" className="grid gap-3 px-5 pt-2">
       <span className="sr-only">Loading conversations</span>
       {[62, 44, 70, 52, 38].map((w, i) => (
         <span key={i} aria-hidden className="flex items-center gap-3" style={{ opacity: 1 - i * 0.17 }}>
-          <span className={cx(light, "size-14 shrink-0")} style={{ animationDelay: `${i * 140}ms` }} />
-          <span className="grid flex-1 gap-1"><span className={cx(light, "h-5")} style={{ width: `${w}%`, animationDelay: `${i * 140}ms` }} /><span className={cx(light, "h-4")} style={{ width: `${w + 22}%`, animationDelay: `${i * 140 + 80}ms` }} /></span>
+          <span className={cx(light, "size-10 shrink-0 rounded-full")} style={{ animationDelay: `${i * 140}ms` }} />
+          <span className="grid flex-1 gap-2"><span className={cx(light, "h-3 rounded")} style={{ width: `${w}%`, animationDelay: `${i * 140}ms` }} /><span className={cx(light, "h-3 rounded")} style={{ width: `${w + 22}%`, animationDelay: `${i * 140 + 80}ms` }} /></span>
         </span>
       ))}
     </div>
@@ -98,7 +96,7 @@ export function ThreadLoading() {
     <div role="status" className="mx-auto flex h-full w-full max-w-[44rem] flex-col justify-end gap-3 px-5 pb-6">
       <span className="sr-only">Loading messages</span>
       {[[46, 0], [62, 0], [38, 1], [54, 1], [30, 0]].map(([w, mine], i) => (
-        <span key={i} aria-hidden className={cx(light, "h-16", mine && "self-end")} style={{ width: `${w}%`, opacity: 0.35 + i * 0.16, animationDelay: `${i * 130}ms` }} />
+        <span key={i} aria-hidden className={cx(light, "h-11 rounded-2xl", mine && "self-end")} style={{ width: `${w}%`, opacity: 0.35 + i * 0.16, animationDelay: `${i * 130}ms` }} />
       ))}
     </div>
   );
