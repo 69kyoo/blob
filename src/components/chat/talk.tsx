@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { useStation } from "@/components/blob/stage";
+import { Cell, useBlob } from "@/components/blob/stage";
 import { Plane } from "@/components/depth";
 import { Button, cx, flow, Words } from "@/components/ui";
 import { useApp } from "@/lib/app";
-import { useKeyboardInset, useMedia, useWidth } from "@/lib/chat/media";
+import { useKeyboardInset, useMedia } from "@/lib/chat/media";
 import { leave, replace } from "@/lib/chat/nav";
 import { ChatProvider, useChat, useStore } from "@/lib/chat/store";
 import { useLiveEvent } from "@/lib/realtime";
@@ -28,7 +28,7 @@ function Shell() {
   const missing = useChat((s) => !!openId && !!s.missing[openId]);
   const phone = useMedia("(max-width: 767.98px)");
   const wide = useMedia("(min-width: 1280px)");
-  const width = useWidth();
+  const blob = useBlob();
   const [details, setDetails] = useState(false);
   useKeyboardInset();
   useTitleCount();
@@ -52,23 +52,21 @@ function Shell() {
     replace("/");
   });
 
-  const side = details && wide && c ? 340 : 0;
-  const left = phone ? 0 : width >= 1024 ? 340 : 280;
-  const middle = (left + (width - left - side) / 2) / width;
-  useStation(openId ? { x: middle, y: 1.02, size: 0.5, stretch: 2.6, intensity: 0.32 }
-    : phone ? { x: 0.5, y: 1.02, size: 0.75, stretch: 1.6, intensity: 0.45 }
-    : { x: middle, y: 0.48, size: 0.66, stretch: 1.15, intensity: 0.76 });
+  // Going from one conversation to another sends a ring through the body.
+  const was = useRef(openId);
+  useEffect(() => { if (was.current !== openId) blob.pulse(0.35); was.current = openId; }, [blob, openId]);
+  const home = !openId;
 
   return (
-    <div className="fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--keyboard,0px))] overflow-hidden">
-      <aside aria-label="Conversation list" className={cx("h-full w-full shrink-0 transition-[opacity,visibility,transform] duration-500 ease-flow md:w-[17.5rem] md:p-3 lg:w-[21.25rem] lg:p-4", openId && "max-md:invisible max-md:opacity-0 max-md:[transform:perspective(900px)_translateZ(-220px)_rotateY(12deg)]")}>
-        <Plane turn={phone ? 0 : 7} follow={phone ? 0 : 3} origin="0% 50%" className="h-full md:sheet md:rounded-[2.25rem]">
-          <ConversationList openId={openId} phone={phone} />
-        </Plane>
-      </aside>
-      <main className={cx("relative h-full min-w-0 flex-1 max-md:absolute max-md:inset-0", !openId && "max-md:pointer-events-none")}>
+    <div className="fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--keyboard,0px))] p-3 md:gap-[clamp(3rem,4.6vw,4.5rem)] md:p-[clamp(1.75rem,4.6vmin,3rem)]">
+      <Cell name="list" role="complementary" aria-label="Conversation list" className={cx("h-full w-full shrink-0 transition-[opacity,visibility,transform] duration-500 ease-flow md:w-[17.5rem] lg:w-[21rem]", openId && "max-md:invisible max-md:scale-90 max-md:opacity-0")}>
+        <ConversationList openId={openId} phone={phone} />
+      </Cell>
+      <main className={cx("relative grid h-full min-w-0 flex-1 max-md:absolute max-md:inset-0 max-md:p-3", home && "place-items-center max-md:pointer-events-none")}>
+        {/* The same chamber: a sphere that holds a greeting, or the room of the open conversation. */}
+        <Cell name="main" from="list" round={home} off={phone && home} className={home ? "aspect-square w-[min(100%,78dvh)] max-md:hidden" : "size-full"}>
         <AnimatePresence initial={false}>
-          <motion.div key={openId ?? "home"} className="absolute inset-0" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.16 } }} transition={{ duration: 0.4, ease: flow }}>
+          <motion.div key={openId ?? "home"} className="absolute inset-0" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, pointerEvents: "none", transition: { duration: 0.12 } }} transition={{ duration: 0.5, delay: 0.14, ease: flow }}>
             {!openId ? <Home />
               : c ? <Thread c={c} phone={phone} wide={wide} details={details} onDetails={setDetails} />
               : missing ? (
@@ -81,20 +79,21 @@ function Shell() {
               : <ThreadLoading />}
           </motion.div>
         </AnimatePresence>
+        </Cell>
       </main>
       {wide && c && <DetailsPanel c={c} open={details} onClose={() => setDetails(false)} />}
     </div>
   );
 }
 
-/** Nothing open: the Blob itself holds the words. Phones show the list instead. */
+/** Nothing open: a sphere holds the words. Phones show the list instead. */
 function Home() {
   const { community } = useApp();
   const status = useChat((s) => s.status);
   const empty = useChat((s) => s.items.length === 0);
   return (
-    <Plane follow={9} className="grid h-full place-content-center justify-items-center gap-4 px-10 text-center max-md:hidden">
-      <Words as="h2" text={community?.welcome_message || "You made it in. Say something."} className="wide max-w-[16ch] text-4xl lg:text-5xl" />
+    <Plane follow={9} className="grid h-full place-content-center justify-items-center gap-4 px-[14%] text-center">
+      <Words as="h2" text={community?.welcome_message || "You made it in. Say something."} className="wide max-w-[14ch] text-[clamp(1.9rem,3.6vw,3.6rem)]" />
       {status === "ready" && <p className="max-w-[26ch] text-balance text-ink">{empty ? "Search for someone on the left to start talking." : "Pick a conversation, or find someone new."}</p>}
     </Plane>
   );

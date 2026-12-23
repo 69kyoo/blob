@@ -3,8 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { ChevronLeft, PanelRight } from "lucide-react";
 import { BadgeOf } from "@/components/avatar";
-import { useBlob } from "@/components/blob/stage";
-import { Plane } from "@/components/depth";
+import { Cell, useBlob } from "@/components/blob/stage";
 import { Confirm, Dialog, Dots, flow, IconButton, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { leave } from "@/lib/chat/nav";
@@ -90,7 +89,7 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
 
   return (
     <section aria-label={group ? name : `Conversation with ${name}`} className="flex h-full min-h-0 flex-col">
-      <header className="mx-auto flex w-full max-w-[52rem] shrink-0 items-center gap-2 px-2 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-5 md:pt-5">
+      <header className="mx-auto flex w-full max-w-[52rem] shrink-0 items-center gap-2 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 md:pt-6">
         {phone && <IconButton label="Back to conversations" onClick={leave}><ChevronLeft /></IconButton>}
         <button type="button" onClick={() => onDetails(!details)} aria-label={`${name}, details`} className="flex min-w-0 flex-1 items-center gap-4 rounded-full py-1.5 pl-2 pr-4 text-left transition-colors duration-300 hover:bg-veil md:flex-initial">
           <motion.span layoutId={phone ? `face-${c.id}` : undefined} transition={springy} className="shrink-0"><Face c={c} size={40} /></motion.span>
@@ -120,8 +119,8 @@ export function DetailsPanel({ c, open, onClose }: { c: Conversation; open: bool
     <>
       <AnimatePresence initial={false}>
         {open && (
-          <motion.aside key="details" aria-label="Details" initial={{ width: 0, opacity: 0 }} animate={{ width: 340, opacity: 1 }} exit={{ width: 0, opacity: 0 }} transition={{ duration: 0.5, ease: flow }} className="h-full shrink-0 overflow-hidden">
-            <div className="h-full w-[340px] p-4"><Plane turn={-7} origin="100% 50%" className="sheet h-full overflow-hidden rounded-[2.25rem]"><div className="h-full overflow-y-auto overscroll-contain px-5 pb-10 pt-8 [mask-image:linear-gradient(transparent,#000_2rem,#000_calc(100%-2rem),transparent)]"><Details key={c.id} c={c} onReport={setReport} onClose={onClose} /></div></Plane></div>
+          <motion.aside key="details" aria-label="Details" initial={{ width: 0, opacity: 0 }} animate={{ width: 320, opacity: 1 }} exit={{ width: 0, opacity: 0 }} transition={{ duration: 0.5, ease: flow }} className="h-full shrink-0">
+            <Cell name="details" from="main" className="h-full overflow-hidden"><div className="fades h-full w-[320px] overflow-y-auto overscroll-contain px-6 pb-12 pt-10"><Details key={c.id} c={c} onReport={setReport} onClose={onClose} /></div></Cell>
           </motion.aside>
         )}
       </AnimatePresence>

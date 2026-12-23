@@ -1,17 +1,23 @@
 import { AURAS, type AuraForm, type AuraKey } from "@/lib/auras";
-import { FRAGMENT, SATELLITES, VERTEX } from "./shader";
-import type { Station } from "./stage";
+import { CELLS, DROPS, FRAGMENT, VERTEX } from "./shader";
 
 export type Look = { aura: AuraKey; form: AuraForm };
+export type Hold = {
+  name: string;
+  el: HTMLElement;
+  /** Bows into a pill or a circle instead of keeping soft corners. */
+  round: boolean;
+  /** The chamber this one divides from and stays tied to. */
+  from?: string;
+};
 export type Engine = {
-  go: (s: Station, look: Look) => void;
-  pulse: (strength: number) => void;
+  hold: (h: Hold) => () => void;
+  look: (l: Look) => void;
+  pulse: (strength: number, x?: number, y?: number) => void;
   ripple: (on: boolean) => void;
-  dark: (on: boolean) => void;
   still: (on: boolean) => void;
-  /** Plays the arrival from an empty page. `bloom` runs when light fills the viewport. */
-  enter: (bloom: () => void) => void;
-  skip: () => void;
+  /** true: the body fills the whole page. `now` skips the way there. */
+  flood: (on: boolean, now?: boolean) => void;
   stop: () => void;
 };
 
@@ -20,35 +26,26 @@ export type Engine = {
 type Known<T> = T & Record<number, any>;
 const floats = (n: number): Known<Float64Array> => new Float64Array(n);
 
-// Every animated number is a spring. x: now, v: speed, t: where it is going.
-const X = 0, Y = 1, SIZE = 2, STRETCH = 3, LIGHT = 4, COLOR = 5, DARK = 14, PULSE = 15, RIPPLE = 16, CX = 17, CY = 18, WARP = 19, PACE = 20,
-  BREATH = 21, ORBIT = 22, PRESENCE = 23, NEAR = 24, COUNT = 25;
-const STIFF: Known<Float64Array> = floats(COUNT).fill(3.4);
-STIFF[X] = STIFF[Y] = 3.3; STIFF[SIZE] = 3.8; STIFF[STRETCH] = 4.4; STIFF[PULSE] = 7; STIFF[CX] = STIFF[CY] = 5; STIFF[PRESENCE] = 1.6;
-const FORM: Record<AuraForm, { warp: number; pace: number; breath: number; orbit: number }> = {
-  calm: { warp: 0.1, pace: 0.7, breath: 0.018, orbit: 0.86 },
-  drift: { warp: 0.17, pace: 1.25, breath: 0.025, orbit: 1.12 },
-  pulse: { warp: 0.12, pace: 0.95, breath: 0.075, orbit: 0.94 },
+const FORM: Record<AuraForm, { warp: number; pace: number; breath: number }> = {
+  calm: { warp: 0.15, pace: 0.62, breath: 0.03 },
+  drift: { warp: 0.24, pace: 1.15, breath: 0.04 },
+  pulse: { warp: 0.17, pace: 0.85, breath: 0.12 },
 };
-type Orbit = { angle: number; turn: number; reach: number; size: number; lag: number };
-const ORBITS: Orbit[] = Array.from({ length: SATELLITES }, (_, i) => ({
-  angle: i * 2.4, turn: (i % 2 ? -1 : 1) * (0.19 + i * 0.035), reach: 0.33 + i * 0.045, size: 0.46 - i * 0.06, lag: 3.1 - i * 0.28,
-}));
-const UNIFORMS = ["uRes", "uPos", "uLean", "uInv", "uSat", "uCore", "uMid", "uEdge", "uAmbient", "uTime", "uWarp", "uUnit", "uLight", "uPulse",
-  "uRipple", "uRippleTime", "uDark", "uPresence"] as const;
-const GATHER = 1.15, BLOOM = 1.7;
-const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const UNIFORMS = ["uRes", "uTouch", "uPx", "uTime", "uWarp", "uRim", "uFlood", "uSwell", "uNear", "uDark", "uRipple", "uCell", "uNeck", "uShape", "uDrop", "uWave",
+  "uCore", "uMid", "uEdge", "uDeep", "uPaper"] as const;
 
-/** `hex` as light: on paper the white is taken out of it, so thin light stays saturated instead of turning milky. */
-function light(hex: string, dark: boolean, out: Float64Array, at: number) {
-  const n = parseInt(hex.slice(1), 16);
-  const r = (n >> 16) / 255, g = ((n >> 8) & 255) / 255, b = (n & 255) / 255;
-  const white = Math.min(r, g, b) * (dark ? 0.85 : 1);
-  out[at] = (r - white) / (1 - white); out[at + 1] = (g - white) / (1 - white); out[at + 2] = (b - white) / (1 - white);
+/** One chamber. Its four sides are springs of their own: the one that leads runs ahead, the others are dragged along. */
+type Chamber = { name: string; hold: Hold | null; x: Known<Float64Array>; v: Known<Float64Array>; t: Known<Float64Array>; r: number; neck: number; tie: Known<Float64Array>; full: number };
+
+const rgb = (hex: string) => { const n = parseInt(hex.slice(1), 16); return [(n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255] as const; };
+/** What lies deep inside the body. Dark enough for white text in every aura. */
+export function deep(aura: AuraKey, dark: boolean): [number, number, number] {
+  const [r, g, b] = rgb(AURAS[aura].core), k = dark ? 0.24 : 0.58, lift = aura === "eclipse" ? (dark ? 0.03 : 0.09) : dark ? 0.015 : 0;
+  return [r * k + lift, g * k, b * k + lift * 1.6];
 }
 
-export function createEngine(canvas: HTMLCanvasElement): Engine | null {
-  const gl = canvas.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
+export function createEngine(canvas: HTMLCanvasElement, root: HTMLElement): Engine | null {
+  const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
   if (!gl) return null;
 
   let program: WebGLProgram | null = null, buffer: WebGLBuffer | null = null;
@@ -64,7 +61,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
       gl!.deleteShader(shader);
     }
     gl!.linkProgram(program!);
-    if (!gl!.getProgramParameter(program!, gl!.LINK_STATUS)) return false;
+    if (!gl!.getProgramParameter(program!, gl!.LINK_STATUS)) { console.warn("Blob:", gl!.getProgramInfoLog(program!)); return false; }
     gl!.useProgram(program);
     buffer = gl!.createBuffer();
     gl!.bindBuffer(gl!.ARRAY_BUFFER, buffer);
@@ -72,240 +69,262 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
     const a = gl!.getAttribLocation(program!, "a");
     gl!.enableVertexAttribArray(a);
     gl!.vertexAttribPointer(a, 2, gl!.FLOAT, false, 0, 0);
-    for (const name of UNIFORMS)
-      at[name] = gl!.getUniformLocation(program!, name);
+    for (const name of UNIFORMS) at[name] = gl!.getUniformLocation(program!, name);
     return true;
   }
   if (!gl.isContextLost() && !build()) return null;
 
-  const x = floats(COUNT), v = floats(COUNT), t = floats(COUNT);
-  const sat: Known<Float32Array> = new Float32Array(SATELLITES * 4), satV = floats(SATELLITES * 2), inverse = new Float32Array(4);
-  let station: Station | null = null, look: Look = { aura: "violet", form: "calm" };
-  let still = false, frame = 0, last = 0, active = 0, fps = 60, slow = 0, quality = 0.8;
-  let time = Math.random() * 60, rippleTime = 0, entering = -1, bloomed: (() => void) | null = null;
-  let width = 1, height = 1;
-  t[PRESENCE] = 1;
+  const chambers: Chamber[] = [];
+  const cell = new Float32Array(CELLS * 4), necks = new Float32Array(CELLS * 4), shape = new Float32Array(CELLS * 4), drops = new Float32Array(DROPS * 4);
+  const color = floats(15), aimed = floats(15);
+  let width = 1, height = 1, rim = 40, quality = 1, still = false, frame = 0, last = 0, active = 0, fps = 60, slow = 0;
+  let time = Math.random() * 60, dark = false, look: Look = { aura: "violet", form: "calm" };
+  let flood = 1, floodV = 0, floodT = 1, swell = 0, swellV = 0, ripple = 0, rippleT = 0, near = 0, nearT = 0, touchX = 0, touchY = 0, toX = 0, toY = 0;
+  const wave = { x: 0, y: 0, r: 0, s: 0 };
+  let born = false;
 
-  function aim() {
-    if (!station) return;
-    const min = Math.min(width, height), form = FORM[look.form], aura = AURAS[look.aura];
-    t[X] = (station.x - 0.5) * width / min;
-    t[Y] = (0.5 - station.y) * height / min;
-    t[SIZE] = Math.log(Math.max(station.size, 0.01));
-    t[STRETCH] = Math.log(station.stretch ?? 1);
-    t[LIGHT] = station.intensity ?? 1;
-    t[WARP] = form.warp; t[PACE] = form.pace; t[BREATH] = form.breath; t[ORBIT] = form.orbit;
-    light(aura.core, t[DARK] === 1, t, COLOR); light(aura.mid, t[DARK] === 1, t, COLOR + 3); light(aura.edge, t[DARK] === 1, t, COLOR + 6);
-  }
-  function arrive() {
-    x.set(t); v.fill(0);
-    placeSatellites(0, true);
+  function paint(now: boolean) {
+    const a = AURAS[look.aura], paper = dark ? [0.027, 0.006, 0.043] : [0.985, 0.97, 1], inner = deep(look.aura, dark);
+    // Outside, thin light needs its white taken out or it turns milky.
+    const mid = rgb(a.mid), all = [...rgb(look.aura === "eclipse" ? a.mid : a.core), ...mid, ...rgb(a.edge), ...inner, ...paper];
+    all.forEach((n, i) => { aimed[i] = n; if (now) color[i] = n; });
+    root.style.setProperty("--body", `rgb(${inner.map((n) => Math.round(n * 255)).join(" ")})`);
   }
 
-  function placeSatellites(dt: number, now: boolean) {
-    const r = Math.exp(x[SIZE]) / 2, wide = r * Math.exp(x[STRETCH] / 2), tall = r / Math.exp(x[STRETCH] / 2);
-    for (let i = 0; i < SATELLITES; i++) {
-      const o = ORBITS[i]!, angle = o.angle + time * o.turn;
-      let far = (0.82 + 0.5 * Math.sin(time * o.reach + i * 1.9)) * x[ORBIT], size = o.size * (1 + 0.15 * Math.sin(time * 0.5 + i));
-      let tx = x[X] + Math.cos(angle) * far * wide, ty = x[Y] + Math.sin(angle) * far * tall, tr = Math.sqrt(wide * tall) * size;
-      if (entering >= 0 && entering < GATHER) {
-        // Motes of light fall inwards on a spiral and are swallowed one after another.
-        const fall = smooth(0.12 + i * 0.05, GATHER - 0.12 + i * 0.025, entering), turn = o.angle * 1.7 + fall * 3.2;
-        far = (0.62 - i * 0.05) * (1 - fall * fall);
-        tx = Math.cos(turn) * far; ty = Math.sin(turn) * far; tr = 0.0001 + (0.006 + 0.014 * fall) * smooth(0.26, 0.62, entering);
-        now = true;
+  const parentOf = (c: Chamber) => chambers.find((p) => p !== c && p.name === c.hold?.from && p.hold) ?? chambers.find((p) => p !== c && p.hold);
+  /** Where a chamber is tied to another: at the row that is open, if there is one. */
+  function anchor(p: Chamber) {
+    const row = p.hold?.el.querySelector<HTMLElement>("[data-tether]"), box = p.hold?.el.getBoundingClientRect();
+    if (!row || !box) return null;
+    const r = row.getBoundingClientRect(), y = r.top + r.height / 2;
+    return Math.min(box.bottom - rim * 2, Math.max(box.top + rim * 2, y));
+  }
+  let scrolled = scrollY;
+  function measure() {
+    // Scrolling carries the body along at once; only real changes of shape are allowed to lag.
+    const by = scrolled - scrollY;
+    scrolled = scrollY;
+    if (by) for (const c of chambers) { c.x[1] += by; c.x[3] += by; c.tie[1] += by; c.tie[3] += by; }
+    for (let i = chambers.length - 1; i >= 0; i--) {
+      const c = chambers[i]!;
+      if (c.hold) {
+        const b = c.hold.el.getBoundingClientRect(), w = Math.max(b.width, 2), h = Math.max(b.height, 2);
+        // The wall stands mostly around the content, not on it.
+        const wall = rim * 0.42;
+        c.t[0] = b.left - wall; c.t[1] = b.top - wall; c.t[2] = b.left + w + wall; c.t[3] = b.top + h + wall;
+        c.full = c.hold.round ? 1 : 0;
+      } else {
+        const p = parentOf(c);
+        const cx = p ? Math.min(p.t[2] - rim, Math.max(p.t[0] + rim, (c.x[0] + c.x[2]) / 2)) : (c.x[0] + c.x[2]) / 2;
+        const cy = p ? Math.min(p.t[3] - rim, Math.max(p.t[1] + rim, (c.x[1] + c.x[3]) / 2)) : (c.x[1] + c.x[3]) / 2;
+        c.t[0] = cx - 1; c.t[2] = cx + 1; c.t[1] = cy - 1; c.t[3] = cy + 1;
+        if (still || Math.max(c.x[2] - c.x[0], c.x[3] - c.x[1]) < 8) chambers.splice(i, 1);
       }
-      const j = i * 2, k = i * 4;
-      if (now) { sat[k] = tx; sat[k + 1] = ty; satV[j] = satV[j + 1] = 0; }
-      else {
-        satV[j] += ((tx - sat[k]) * o.lag * o.lag - satV[j] * 1.6 * o.lag) * dt; sat[k] += satV[j] * dt;
-        satV[j + 1] += ((ty - sat[k + 1]) * o.lag * o.lag - satV[j + 1] * 1.6 * o.lag) * dt; sat[k + 1] += satV[j + 1] * dt;
-      }
-      // In front of the body, then behind it: every drop circles through the depth of the page.
-      sat[k + 2] = entering >= 0 && entering < GATHER ? 0 : Math.sin(angle * 1.3 + i * 1.7) * Math.sqrt(wide * tall) * 0.95;
-      sat[k + 3] = Math.max(tr * 0.8, 0.0001);
     }
+  }
+  const roundness = (c: Chamber) => (c.full ? Math.min(c.x[2] - c.x[0], c.x[3] - c.x[1]) / 2 : rim * 1.7);
+  function settle() {
+    for (const c of chambers) { c.x.set(c.t); c.v.fill(0); c.r = roundness(c); tie(c, 1); }
+    flood = floodT; floodV = swell = swellV = wave.s = 0; ripple = near = 0; color.set(aimed);
+  }
+  /** The neck runs from the open row (or the nearest point) of the parent into this chamber. */
+  function tie(c: Chamber, ease: number) {
+    const p = c.hold?.from ? chambers.find((q) => q.name === c.hold!.from && q.hold) : undefined;
+    const w = c.x[2] - c.x[0], h = c.x[3] - c.x[1];
+    if (!p) { c.neck += (0 - c.neck) * ease; return; }
+    const cx = (c.x[0] + c.x[2]) / 2, cy = (c.x[1] + c.x[3]) / 2;
+    const clamp = (n: number, a: number, b: number) => (a > b ? (a + b) / 2 : Math.min(b, Math.max(a, n)));
+    const ax = clamp(cx, p.x[0] + rim, p.x[2] - rim), ay = anchor(p) ?? clamp(cy, p.x[1] + rim * 1.6, p.x[3] - rim * 1.6);
+    const inset = c.full ? Math.min(w, h) * 0.3 : rim;
+    const to = [ax, ay, clamp(ax, c.x[0] + inset, c.x[2] - inset), clamp(ay, c.x[1] + inset * (c.full ? 1 : 1.6), c.x[3] - inset * (c.full ? 1 : 1.6))];
+    const first = c.neck === 0;
+    for (let i = 0; i < 4; i++) c.tie[i] = first ? to[i]! : c.tie[i] + (to[i]! - c.tie[i]) * ease;
+    c.neck += (Math.min(rim * 1.12, Math.min(w, h) * 0.35) - c.neck) * ease;
   }
 
   function step(dt: number) {
-    for (let i = 0; i < COUNT; i++) {
-      const w = STIFF[i], damping = i === PULSE ? 0.42 : i === SIZE || i === STRETCH ? 0.86 : 1;
-      v[i] += ((t[i] - x[i]) * w * w - 2 * damping * w * v[i]) * dt;
-      x[i] += v[i] * dt;
+    for (const c of chambers) {
+      for (let i = 0; i < 4; i++) {
+        const gap = c.t[i] - c.x[i], outward = i < 2 ? gap < 0 : gap > 0;
+        const w = outward ? 13 : 7.5;
+        c.v[i] += (gap * w * w - 2 * 0.74 * w * c.v[i]) * dt;
+        c.x[i] += c.v[i] * dt;
+      }
+      c.r += (roundness(c) - c.r) * (1 - Math.exp(-dt * 7));
+      tie(c, 1 - Math.exp(-dt * 8));
     }
-    time += dt * x[PACE];
-    rippleTime = (rippleTime + dt * 5.2) % (Math.PI * 2);
-    if (entering >= 0) {
-      entering += dt;
-      const min = Math.min(width, height), flood = Math.hypot(width, height) / min * 2.9;
-      const birth = smooth(0, 0.28, entering), gather = smooth(0.35, GATHER, entering), bloom = Math.max(0, entering - GATHER) / (BLOOM - GATHER);
-      x[X] = x[Y] = v[X] = v[Y] = 0;
-      x[STRETCH] = v[STRETCH] = 0;
-      x[LIGHT] = birth; v[LIGHT] = 0;
-      x[PRESENCE] = v[PRESENCE] = 0;
-      // Drawing breath just before it opens makes the bloom feel larger.
-      const seed = 0.012 + 0.15 * gather * gather - 0.045 * smooth(GATHER - 0.22, GATHER, entering);
-      x[SIZE] = Math.log(seed) + (Math.log(flood) - Math.log(seed)) * bloom * bloom * (3 - 2 * bloom);
-      v[SIZE] = 0;
-      if (entering >= BLOOM) land();
-    }
-    placeSatellites(dt, false);
+    const pace = FORM[look.form].pace;
+    time += dt * pace * (1 + ripple * 0.6);
+    const fw = floodT ? 3.6 : 3.1;
+    floodV += ((floodT - flood) * fw * fw - 2 * fw * floodV) * dt; flood += floodV * dt;
+    swellV += (-swell * 150 - swellV * 9) * dt; swell += swellV * dt;
+    const soft = 1 - Math.exp(-dt * 7);
+    ripple += (rippleT - ripple) * soft; near += (nearT - near) * soft * 0.6;
+    touchX += (toX - touchX) * soft; touchY += (toY - touchY) * soft;
+    for (let i = 0; i < 15; i++) color[i] += (aimed[i] - color[i]) * (1 - Math.exp(-dt * 3.2));
+    if (wave.s > 0.004) { wave.r += dt * 880; wave.s *= Math.exp(-dt * 1.9); } else wave.s = 0;
   }
-  function land() {
-    if (entering < 0) return;
-    entering = -1;
-    v[PULSE] = 5;
-    const done = bloomed;
-    bloomed = null;
-    done?.();
+
+  /** Drops wander along the skin, sink into it and come loose again. */
+  function spill() {
+    const live = chambers.filter((c) => c.hold && c.x[2] - c.x[0] > rim * 2);
+    for (let i = 0; i < DROPS; i++) {
+      const c = live[i % Math.max(1, live.length)], k = i * 4;
+      if (!c) { drops[k + 2] = -1000; continue; }
+      const w = c.x[2] - c.x[0], h = c.x[3] - c.x[1], a = i * 2.4 + time * (i % 2 ? -0.045 : 0.05) * (1 + i * 0.12);
+      const ux = Math.cos(a), uy = Math.sin(a), size = rim * (0.24 + 0.1 * ((i * 7) % 4)) * (1 + 0.12 * Math.sin(time * 0.8 + i));
+      const out = rim * (0.12 + 0.62 * Math.sin(time * 0.31 + i * 1.9));
+      const r = c.full ? Math.min(w, h) / 2 : 0;
+      let px, py;
+      if (c.full) { px = ux * (w / 2 - r + r + out); py = uy * (h / 2 - r + r + out); }
+      else { const m = Math.max(Math.abs(ux) / (w / 2), Math.abs(uy) / (h / 2)); px = ux / m; py = uy / m; const l = Math.hypot(px, py); px += px / l * out; py += py / l * out; }
+      drops[k] = (c.x[0] + c.x[2]) / 2 + px; drops[k + 1] = (c.x[1] + c.x[3]) / 2 + py; drops[k + 2] = size;
+    }
   }
 
   function draw() {
-    if (!station || !program || gl!.isContextLost()) return;
-    const min = Math.min(width, height);
-    const beat = look.form === "pulse" ? Math.pow(0.5 + 0.5 * Math.sin(time * 1.96), 2) * 2 - 0.75 : Math.sin(time * 0.9);
-    const r = Math.exp(x[SIZE]) / 2 * (1 + (entering < 0 && !still ? x[BREATH] * beat : 0) + 0.2 * x[PULSE]);
-    const wide = r * Math.exp(x[STRETCH] / 2), tall = r / Math.exp(x[STRETCH] / 2);
-    // Squash and stretch along the direction of travel.
-    const speed = Math.hypot(v[X], v[Y]), pull = 0.55 * (1 - Math.exp(-speed * 0.16 / (r + 0.12)));
-    const dx = speed > 1e-4 ? v[X] / speed : 1, dy = speed > 1e-4 ? v[Y] / speed : 0;
-    const along = 1 / (1 + pull), across = Math.sqrt(1 + pull) - along;
-    const base = Math.sqrt(1 + pull), bend = -across;
-    inverse[0] = (base + bend * dx * dx) / wide; inverse[1] = bend * dx * dy / tall;
-    inverse[2] = bend * dx * dy / wide; inverse[3] = (base + bend * dy * dy) / tall;
-
-    const lx = x[CX] - x[X], ly = x[CY] - x[Y], distance = Math.hypot(lx, ly) + 1e-4;
-    const near = entering < 0 ? x[NEAR] * Math.exp(-Math.pow(distance / (r * 1.6 + 0.35), 2)) : 0, reach = Math.min(1, distance / (r * 0.7));
-    const px = x[X] + lx / distance * near * reach * 0.03, py = x[Y] + ly / distance * near * reach * 0.03;
-
+    if (!program || gl!.isContextLost()) return;
+    cell.fill(0); necks.fill(0); shape.fill(0);
+    chambers.slice(0, CELLS).forEach((c, i) => {
+      const w = Math.max(c.x[2] - c.x[0], 1) / 2, h = Math.max(c.x[3] - c.x[1], 1) / 2, k = i * 4;
+      cell[k] = c.x[0] + w; cell[k + 1] = c.x[1] + h; cell[k + 2] = w; cell[k + 3] = h;
+      necks.set(c.tie, k);
+      shape[k] = Math.min(c.r, w, h); shape[k + 1] = 1; shape[k + 2] = c.neck;
+    });
+    spill();
+    const form = FORM[look.form], breath = still ? 0 : form.breath * rim * Math.sin(time * 1.5);
     gl!.uniform2f(at.uRes, canvas.width, canvas.height);
-    gl!.uniform2f(at.uPos, px, py);
-    gl!.uniform2f(at.uLean, lx / distance * near * reach * 0.34, ly / distance * near * reach * 0.34);
-    gl!.uniformMatrix2fv(at.uInv, false, inverse);
-    gl!.uniform4fv(at.uSat, sat);
-    gl!.uniform3f(at.uCore, x[COLOR], x[COLOR + 1], x[COLOR + 2]);
-    gl!.uniform3f(at.uMid, x[COLOR + 3], x[COLOR + 4], x[COLOR + 5]);
-    gl!.uniform3f(at.uEdge, x[COLOR + 6], x[COLOR + 7], x[COLOR + 8]);
-    gl!.uniform4f(at.uAmbient, -x[X] * 0.7 + x[CX] * 0.22 + 0.25 * Math.cos(time * 0.11), -x[Y] * 0.7 + 0.3 + x[CY] * 0.22,
-      width / min * -0.4 + x[CX] * 0.12, height / min * -0.42 + 0.12 * Math.sin(time * 0.13) + x[CY] * 0.12);
+    gl!.uniform1f(at.uPx, width / canvas.width);
+    gl!.uniform2f(at.uTouch, touchX, touchY);
     gl!.uniform1f(at.uTime, time);
-    gl!.uniform1f(at.uWarp, x[WARP] * (entering >= 0 ? 0.6 : 1));
-    gl!.uniform1f(at.uUnit, 1 / Math.sqrt(wide * tall));
-    gl!.uniform1f(at.uLight, Math.max(0, x[LIGHT]) * (1 + Math.max(0, x[PULSE]) * 0.25 * (1 - Math.min(1, x[LIGHT]))));
-    gl!.uniform1f(at.uPulse, Math.max(0, x[PULSE]));
-    gl!.uniform1f(at.uRipple, x[RIPPLE]);
-    gl!.uniform1f(at.uRippleTime, rippleTime);
-    gl!.uniform1f(at.uDark, x[DARK]);
-    gl!.uniform1f(at.uPresence, x[PRESENCE]);
+    gl!.uniform1f(at.uWarp, form.warp * rim);
+    gl!.uniform1f(at.uRim, rim);
+    // With nothing to hold, the body is everywhere: words are never left outside it.
+    gl!.uniform1f(at.uFlood, chambers.length ? Math.max(0, flood) ** 2 * Math.hypot(width, height) : 1e5);
+    gl!.uniform1f(at.uSwell, swell * rim + breath);
+    gl!.uniform1f(at.uNear, near);
+    gl!.uniform1f(at.uDark, dark ? 1 : 0);
+    gl!.uniform1f(at.uRipple, ripple);
+    gl!.uniform4fv(at.uCell, cell); gl!.uniform4fv(at.uNeck, necks); gl!.uniform4fv(at.uShape, shape); gl!.uniform4fv(at.uDrop, drops);
+    gl!.uniform4f(at.uWave, wave.x, wave.y, wave.r, wave.s);
+    for (const [i, name] of (["uCore", "uMid", "uEdge", "uDeep", "uPaper"] as const).entries()) gl!.uniform3f(at[name], color[i * 3], color[i * 3 + 1], color[i * 3 + 2]);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
 
   function resize() {
     width = Math.max(1, canvas.clientWidth); height = Math.max(1, canvas.clientHeight);
-    const scale = Math.min(quality, 1100 / Math.max(width, height));
+    rim = Math.min(42, Math.max(18, Math.min(width, height) * 0.047));
+    const scale = Math.min(quality * Math.min(devicePixelRatio || 1, 1.5), 1800 / Math.max(width, height));
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl!.viewport(0, 0, w, h); }
-    aim();
-    if (still) arrive();
     draw();
   }
 
+  let shown = "";
   function tick(now: number) {
     frame = requestAnimationFrame(tick);
     const gap = now - last;
-    if (gap < (fps === 60 ? 12.5 : 29)) return;
+    if (still) {
+      if (gap < 90) return;
+      last = now;
+      measure();
+      const key = chambers.map((c) => c.t.join() + c.full).join("|") + [look.aura, look.form, dark, floodT, width, height].join();
+      if (key !== shown) { shown = key; settle(); draw(); }
+      return;
+    }
+    if (gap < (fps === 60 ? 7 : 29)) return;
     last = now;
     const dt = Math.min(gap / 1000, 0.1);
-    // A device that cannot keep up gets fewer pixels: a softer outline, the same solid.
+    // A device that cannot keep up gets fewer pixels: a softer outline, the same body.
     if (fps === 60 && gap < 200) slow = slow * 0.98 + (gap > 24 ? 0.02 : 0);
-    if (slow > 0.8 && quality > 0.2) { quality = Math.max(0.2, quality * 0.7); slow = 0; resize(); }
-    const steps = Math.ceil(dt / 0.012);
+    if (slow > 0.8 && quality > 0.3) { quality = Math.max(0.3, quality * 0.7); slow = 0; resize(); }
+    measure();
+    if (!born && chambers.length) { born = true; for (const c of chambers) { c.x.set(c.t); c.r = roundness(c); } }
+    const steps = Math.ceil(dt / 0.008);
     for (let i = 0; i < steps; i++) step(dt / steps);
-    let moving = entering >= 0 || t[RIPPLE] > 0;
-    for (let i = 0; i < COUNT && !moving; i++) moving = Math.abs(t[i] - x[i]) > 0.004 || Math.abs(v[i]) > 0.01;
+    let moving = rippleT > 0 || nearT > 0 && Math.abs(toX - touchX) + Math.abs(toY - touchY) > 1 || wave.s > 0 || Math.abs(floodT - flood) > 0.003 || Math.abs(swellV) > 0.02;
+    for (const c of chambers) for (let i = 0; i < 4 && !moving; i++) moving = Math.abs(c.t[i] - c.x[i]) > 0.4 || Math.abs(c.v[i]) > 1;
     if (moving) active = now;
-    fps = now - active > 3000 ? 30 : 60;
+    fps = now - active > 2500 ? 30 : 60;
     draw();
   }
   function run() {
     cancelAnimationFrame(frame);
     frame = 0;
-    if (still || document.hidden || !station || gl!.isContextLost()) return;
+    if (document.hidden || gl!.isContextLost()) return;
     last = active = performance.now();
     fps = 60;
     frame = requestAnimationFrame(tick);
   }
   function wake() { active = performance.now(); fps = 60; }
-  let fade: Animation | undefined;
-  /** One still picture, crossfaded from the previous one. */
-  function pose() {
-    fade?.cancel();
-    fade = canvas.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 140, fill: "forwards" });
-    const out = fade;
-    out.onfinish = () => { arrive(); draw(); fade = canvas.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 }); out.cancel(); };
+  function theme() {
+    const next = getComputedStyle(document.documentElement).colorScheme.includes("dark");
+    dark = next;
+    paint(still || !born);
+    wake();
   }
 
   const onPointer = (e: PointerEvent) => {
     if (e.pointerType === "touch" || still) return;
-    const min = Math.min(width, height);
-    const pointerX = (e.clientX - width / 2) / min, pointerY = (height / 2 - e.clientY) / min;
-    if (t[NEAR] === 0 && x[NEAR] < 0.02) { x[CX] = pointerX; x[CY] = pointerY; }
-    t[CX] = pointerX; t[CY] = pointerY; t[NEAR] = 1;
+    if (near < 0.02) { touchX = e.clientX; touchY = e.clientY; }
+    toX = e.clientX; toY = e.clientY; nearT = 1;
   };
-  const onLeave = () => { t[NEAR] = 0; };
-  const onVisible = () => run();
+  const onDown = (e: PointerEvent) => { if (!still) { wave.x = e.clientX; wave.y = e.clientY; wave.r = 0; wave.s = 0.4; wake(); } };
+  const onLeave = () => { nearT = 0; };
   const onLost = (e: Event) => { e.preventDefault(); cancelAnimationFrame(frame); program = null; };
   const onRestored = () => { if (build()) { gl.viewport(0, 0, canvas.width, canvas.height); draw(); run(); } };
   addEventListener("pointermove", onPointer, { passive: true });
+  addEventListener("pointerdown", onDown, { passive: true });
   document.documentElement.addEventListener("pointerleave", onLeave);
-  document.addEventListener("visibilitychange", onVisible);
+  document.addEventListener("visibilitychange", run);
   canvas.addEventListener("webglcontextlost", onLost);
   canvas.addEventListener("webglcontextrestored", onRestored);
+  const device = matchMedia("(prefers-color-scheme: dark)"), themes = new MutationObserver(theme);
+  themes.observe(document.documentElement, { attributeFilter: ["data-theme"] });
+  device.addEventListener("change", theme);
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
+  theme();
   resize();
+  run();
 
   return {
-    go(next, nextLook) {
-      const first = !station;
-      station = next; look = nextLook;
-      aim();
-      if (first) {
-        // Appears where it belongs and brightens there, rather than flying in from nowhere.
-        x.set(t); v.fill(0);
-        if (!still) x[LIGHT] = x[PRESENCE] = 0;
-        placeSatellites(0, true);
-        draw();
-        run();
-      } else if (still) pose();
-      else wake();
+    hold(h) {
+      let c = chambers.find((q) => q.name === h.name);
+      if (c) c.hold = h; // the same chamber takes another shape
+      else {
+        c = { name: h.name, hold: h, x: floats(4), v: floats(4), t: floats(4), r: rim, neck: 0, tie: floats(4), full: h.round ? 1 : 0 };
+        chambers.push(c);
+        const b = h.el.getBoundingClientRect(), p = parentOf(c);
+        if (born && p && !still) {
+          // Divides from the parent at the point it will stay tied to.
+          const y = anchor(p) ?? Math.min(p.x[3] - rim, Math.max(p.x[1] + rim, b.top + b.height / 2)), x = Math.min(p.x[2] - rim, Math.max(p.x[0] + rim, b.left + b.width / 2));
+          c.x.set([x - rim / 2, y - rim / 2, x + rim / 2, y + rim / 2]);
+        } else c.x.set([b.left, b.top, b.right, b.bottom]);
+        c.t.set(c.x);
+      }
+      wake();
+      const mine = c;
+      return () => { if (mine.hold === h) mine.hold = null; wake(); };
     },
-    pulse(strength) { if (!still) { v[PULSE] = Math.min(v[PULSE] + 9 * strength, 11); wake(); } },
-    ripple(on) { t[RIPPLE] = on && !still ? 1 : 0; wake(); },
-    dark(on) {
-      if ((t[DARK] === 1) === on) return;
-      t[DARK] = on ? 1 : 0;
-      aim();
-      if (!station) x[DARK] = t[DARK];
-      else if (still) pose();
-      else wake();
+    look(l) { look = l; paint(still || !born); wake(); },
+    pulse(strength, x, y) {
+      if (still) return;
+      swellV += 3.2 * strength;
+      const main = chambers.find((c) => c.name === "main") ?? chambers[0];
+      wave.x = x ?? (main ? (main.x[0] + main.x[2]) / 2 : width / 2); wave.y = y ?? (main ? main.x[3] : height); wave.r = 0; wave.s = Math.min(1, 0.35 + strength * 0.65);
+      wake();
     },
-    still(on) {
-      if (still === on) return;
-      still = on;
-      fade?.cancel();
-      if (on) { land(); t[RIPPLE] = t[NEAR] = 0; if (station) { arrive(); draw(); } }
-      run();
-    },
-    enter(bloom) { entering = 0; bloomed = bloom; x[LIGHT] = 0; run(); },
-    skip: land,
+    ripple(on) { rippleT = on && !still ? 1 : 0; wake(); },
+    still(on) { still = on; shown = ""; paint(on); if (on) rippleT = nearT = 0; run(); },
+    flood(on, now) { floodT = on ? 1 : 0; if (now) { flood = floodT; floodV = 0; } wake(); },
     stop() {
       cancelAnimationFrame(frame);
-      fade?.cancel();
-      observer.disconnect();
-      removeEventListener("pointermove", onPointer);
+      observer.disconnect(); themes.disconnect();
+      device.removeEventListener("change", theme);
+      removeEventListener("pointermove", onPointer); removeEventListener("pointerdown", onDown);
       document.documentElement.removeEventListener("pointerleave", onLeave);
-      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("visibilitychange", run);
       canvas.removeEventListener("webglcontextlost", onLost);
       canvas.removeEventListener("webglcontextrestored", onRestored);
       // The context itself stays: React may mount this same canvas again.

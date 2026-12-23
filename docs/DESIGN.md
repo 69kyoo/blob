@@ -35,12 +35,12 @@ The references show violet light, and the same light stretched to hold a word. H
 So in Blob **light is the container**: whatever has your attention is held by the glow.
 
 - Colour: violet `#B400FF`, magenta `#FF3DCB`, deep `#5A009E`, ink `#1E0638`, paper `#FFFFFF`, night `#0E0317`.
-- Depth: one lamp hangs above the page. The Blob is a ray-marched solid (`blob/shader.ts`) with drops that orbit in front of
-  and behind it. Panels are sheets that stand at an angle and turn a little towards the mouse (`Plane` in `depth.tsx`).
-  Everything you press is a key with a side, everything you fill in is a well (`key`, `key-lit`, `solid`, `well`, `sheet`,
-  `lifted` in `globals.css`). Messages roll over the top edge like paper on a drum. Running text never tilts.
-  With reduced motion the depth stays and the movement stops.
+- The body: the whole interface lies inside the Blob. One shader (`blob/shader.ts`) draws a single thick-walled body whose chambers are the
+  `<Cell>`s of the page (`blob/vessel.tsx`), measured every frame. A new chamber divides from its parent, a closed one is absorbed, and a neck ties the
+  open conversation to its row. The four sides of a chamber are separate springs, so the leading side runs ahead. With no chamber, or no WebGL, the body
+  fills the page: words are never left outside it. Running text never bends with the body. With reduced motion the shape changes without travelling.
+- Colour: `--body` is the inside, derived from the member's aura and dark enough for white text. Own messages and main buttons are drops of light,
+  hollows (fields, other people's messages) are darker than the body. Light and dark change the room outside and how brightly the body burns.
+- The body is also on the sign-in page, on the owner's request to have the whole interface inside it. It swallows the page after signing in.
 - Type: one variable family with a width and roundness axis, so words can stretch like the Blob does.
-- The Blob is one persistent object that moves between places: it blooms after sign-in, sits behind the
-  composer in a conversation, swells when you send, ripples when someone types.
-- It is absent before sign-in. The entrance is the first time you see it.
+- The Blob is one persistent object: it never unmounts between pages, it only changes shape. It opens around the conversations after sign-in.

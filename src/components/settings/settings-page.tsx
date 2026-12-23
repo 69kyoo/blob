@@ -5,7 +5,7 @@ import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { changePassword, signOut } from "@/app/enter/actions";
 import { Avatar, RoleBadge } from "@/components/avatar";
-import { useBlob, useStation } from "@/components/blob/stage";
+import { Cell, useBlob, useWear } from "@/components/blob/stage";
 import { Tour } from "@/components/tour/tour";
 import { Button, Field, IconButton, Switch, TextArea, Words, flow } from "@/components/ui";
 import { Plane } from "@/components/depth";
@@ -52,7 +52,7 @@ export function SettingsPage() {
   const dirty = newPicture || now.display_name.trim() !== me.display_name || now.bio.trim() !== me.bio || now.aura !== me.aura || now.aura_form !== me.aura_form;
   const nameless = !now.display_name.trim();
 
-  useStation({ x: wide ? 0.17 : 0.88, y: wide ? 0.42 : 0.1, size: wide ? 0.95 : 0.8, intensity: 0.26, aura: now.aura, form: now.aura_form });
+  useWear(now.aura, now.aura_form);
 
   const change = (patch: Partial<typeof stored>) => { setEdit((e) => ({ ...e, ...patch })); setError(null); };
   async function submit() {
@@ -80,27 +80,32 @@ export function SettingsPage() {
   const locked = !mayEdit || !!phase;
 
   return (
-    <main className="relative mx-auto min-h-dvh max-w-6xl pb-[max(8rem,calc(env(safe-area-inset-bottom)+8rem))] pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(1.25rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-10">
-      <Link href="/" className="-ml-3 inline-flex min-h-11 items-center gap-1 rounded-full pl-2 pr-4 text-soft transition-colors hover:bg-press hover:text-ink"><ChevronLeft className="size-5" />Conversations</Link>
-      <Words as="h1" text="Settings" className="wide mt-4 text-[clamp(2.25rem,8vw,4rem)]" />
-
-      <div className="mt-10 lg:mt-6 lg:grid lg:grid-cols-[20rem_minmax(0,34rem)] lg:justify-between lg:gap-20">
-        <div className="lg:sticky lg:top-0 lg:flex lg:h-dvh lg:max-h-[44rem] lg:items-center">
-          <div className="flex items-center gap-6 lg:w-full lg:flex-col lg:items-start lg:gap-8">
-            <motion.span className="grid shrink-0 origin-left max-lg:ml-2" animate={{ scale: dragging ? 1.1 : 1, opacity: pic.busy ? 0.6 : 1 }}>
-              <span className="lg:hidden"><Avatar of={look} preview={preview} size={104} /></span>
-              <Plane follow={22} className="hidden lg:block"><Avatar of={look} preview={preview} size={208} /></Plane>
-            </motion.span>
-            <div className="min-w-0">
-              <p className="text-2xl font-medium leading-tight [overflow-wrap:anywhere]">{look.display_name}</p>
-              <p>@{me.username}</p>
-              {now.bio.trim() && <p className="mt-3 hidden whitespace-pre-line [overflow-wrap:anywhere] lg:block">{now.bio.trim()}</p>}
+    <main className="fixed inset-0 flex p-3 md:p-[clamp(1.75rem,4.6vmin,3rem)] lg:gap-[clamp(3rem,4.6vw,4.5rem)]">
+      {wide && (
+        <div className="grid w-[min(27vw,24rem)] shrink-0 place-items-center">
+          <Cell name="list" round className="grid aspect-[0.86] w-full content-center justify-items-center gap-5 px-8 text-center">
+            <motion.span className="grid" animate={{ scale: dragging ? 1.1 : 1, opacity: pic.busy ? 0.6 : 1 }}><Plane follow={22}><Avatar of={look} preview={preview} size={148} /></Plane></motion.span>
+            <div className="min-w-0 max-w-full">
+              <p className="wide text-2xl [overflow-wrap:anywhere]">{look.display_name}</p>
+              <p className="mt-1 text-soft">@{me.username}</p>
+              {now.bio.trim() && <p className="mt-3 line-clamp-4 whitespace-pre-line text-sm [overflow-wrap:anywhere]">{now.bio.trim()}</p>}
             </div>
-          </div>
+          </Cell>
         </div>
-
-        <div className="mt-12 grid gap-16 lg:mt-24">
-          <form noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+      )}
+      <Cell name="main" from="list" className="h-full flex-1">
+      <div className="fades h-full overflow-y-auto overscroll-contain px-6 pb-32 pt-[max(1.75rem,env(safe-area-inset-top))] sm:px-10 lg:pt-12">
+      <div className="mx-auto max-w-xl">
+      <Link href="/" className="-ml-3 inline-flex min-h-11 items-center gap-1 rounded-full pl-2 pr-4 text-soft transition-colors hover:bg-press hover:text-ink"><ChevronLeft className="size-5" />Conversations</Link>
+      <Words as="h1" text="Settings" className="wide mt-3 text-[clamp(2.25rem,8vw,4rem)]" />
+      {!wide && (
+        <div className="mt-8 flex items-center gap-6">
+          <motion.span className="grid shrink-0" animate={{ scale: dragging ? 1.1 : 1, opacity: pic.busy ? 0.6 : 1 }}><Avatar of={look} preview={preview} size={104} /></motion.span>
+          <div className="min-w-0"><p className="text-2xl font-medium leading-tight [overflow-wrap:anywhere]">{look.display_name}</p><p className="text-soft">@{me.username}</p></div>
+        </div>
+      )}
+        <div className="mt-12 grid gap-16">
+          <form id="profile" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
             <Part title="Profile">
               {!mayEdit && <p className="text-soft">Your role doesn't allow profile changes right now.</p>}
               <PicturePicker state={pic} has={has} disabled={locked} onDrag={setDragging} onChosen={() => blob.pulse(0.5)}><span className="pointer-coarse:hidden">You can also drop a picture on this page, or paste it.</span></PicturePicker>
@@ -115,21 +120,6 @@ export function SettingsPage() {
                 <FormPicker value={now.aura_form} aura={now.aura} disabled={locked} onChange={(aura_form) => change({ aura_form })} />
               </div>
             </Part>
-            <AnimatePresence>
-              {dirty && mayEdit && (
-                <motion.div className="fixed inset-x-0 bottom-0 z-30 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
-                  initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ duration: 0.45, ease: flow }}>
-                  <div className="lifted grid w-full max-w-md gap-2 rounded-[2rem] bg-raised p-2">
-                    {error && <p role="alert" className="px-4 pt-2 text-sm text-bad">{error} Your changes are still here.</p>}
-                    {phase && <div className="px-4 pt-2"><SavePhase phase={phase} /></div>}
-                    <div className="flex gap-2">
-                      <Button look="bare" className="w-auto!" disabled={!!phase} onClick={undo}>Undo</Button>
-                      <div className="flex-1"><Button type="submit" className="w-full" busy={!!phase} disabled={nameless || pic.busy}>Save changes</Button></div>
-                    </div>
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
           </form>
 
           <Part title="Look">
@@ -152,6 +142,23 @@ export function SettingsPage() {
           <SignOut />
         </div>
       </div>
+      </div>
+      <AnimatePresence>
+        {dirty && mayEdit && (
+          <motion.div className="pointer-events-none absolute inset-x-0 bottom-0 z-30 flex justify-center px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+            initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ duration: 0.45, ease: flow }}>
+            <div className="gel pointer-events-auto grid w-full max-w-md gap-2 rounded-[2rem] bg-raised p-2">
+              {error && <p role="alert" className="px-4 pt-2 text-sm text-bad">{error} Your changes are still here.</p>}
+              {phase && <div className="px-4 pt-2"><SavePhase phase={phase} /></div>}
+              <div className="flex gap-2">
+                <Button look="bare" className="w-auto!" disabled={!!phase} onClick={undo}>Undo</Button>
+                <div className="flex-1"><Button type="submit" form="profile" className="w-full" busy={!!phase} disabled={nameless || pic.busy}>Save changes</Button></div>
+              </div>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      </Cell>
       <Tour open={touring} onClose={() => setTouring(false)} />
     </main>
   );

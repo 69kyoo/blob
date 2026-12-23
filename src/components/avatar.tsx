@@ -38,7 +38,7 @@ export function Avatar({ of, size = 48, online, preview, className }: { of: Look
         <span aria-hidden className="absolute inset-0 grid place-items-center font-medium text-white" style={{ fontSize: size * 0.4 }}>{of?.display_name.trim().slice(0, 1).toUpperCase()}</span>
       )}
       <span aria-hidden className={cx("orb absolute inset-[2%] rounded-full", src && "opacity-60")} />
-      {online && <span className="absolute bottom-0 right-0 size-[26%] max-h-4 max-w-4 rounded-full bg-[#12d6a0] shadow-[0_0_0_2px_var(--paper),0_0_10px_#12d6a0]"><span className="sr-only">Online</span></span>}
+      {online && <span className="absolute bottom-0 right-0 size-[26%] max-h-4 max-w-4 rounded-full bg-[#12d6a0] shadow-[0_0_0_2px_var(--body),0_0_10px_#12d6a0]"><span className="sr-only">Online</span></span>}
     </span>
   );
 }

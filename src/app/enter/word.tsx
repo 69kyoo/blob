@@ -91,7 +91,7 @@ export function Word({ ref, busy, className }: { ref?: Ref<WordHandle>; busy: bo
   }, []);
 
   return (
-    <div ref={root} aria-hidden style={{ "--dx": REST_X, "--dy": REST_Y, textShadow: block, transform: "perspective(1400px) rotateX(0deg) rotateY(-8deg)" } as CSSProperties} className={cx("flex [--side-far:#3a0066] [--side:var(--fill)] select-none whitespace-pre leading-[0.8] tracking-[-0.035em]", className)}>
+    <div ref={root} aria-hidden style={{ "--dx": REST_X, "--dy": REST_Y, textShadow: block, transform: "perspective(1400px) rotateX(0deg) rotateY(-8deg)" } as CSSProperties} className={cx("flex [--side-far:#4a0078] [--side:#d9a6ff] select-none whitespace-pre leading-[0.8] tracking-[-0.035em]", className)}>
       {LETTERS.map((l, i) => <span key={i} className="relative" style={{ ...initial(i), zIndex: i }}>{l}</span>)}
     </div>
   );

@@ -155,7 +155,7 @@ function Quote({ original, mine, onJump }: { original?: Message | null; mine: bo
   const name = original?.sender_id === me.id ? "You" : original?.sender_id ? p?.display_name ?? "…" : "Former member";
   return (
     <button type="button" disabled={!original} onClick={onJump} title={original ? "Go to the original message" : undefined}
-      className={cx("-mx-2.5 -mt-0.5 mb-1.5 block max-w-[calc(100%+1.25rem)] rounded-[1.1rem] px-3.5 py-1.5 text-left text-sm transition-[background-color]", mine ? "bg-white/15 enabled:hover:bg-white/25" : "bg-press enabled:hover:bg-line")}>
+      className={cx("-mx-2.5 -mt-0.5 mb-1.5 block max-w-[calc(100%+1.25rem)] rounded-[1.1rem] px-3.5 py-1.5 text-left text-sm transition-[background-color]", mine ? "bg-on-fill/12 enabled:hover:bg-on-fill/20" : "bg-press enabled:hover:bg-line")}>
       {original ? <><span className="block font-medium">{name}</span><span className="line-clamp-2">{original.deleted_at ? "Message deleted" : original.body}</span></> : original === null ? "Original message isn't available" : <span className="animate-pulse">Loading the original</span>}
     </button>
   );

@@ -47,7 +47,7 @@ export function ConversationList({ openId, phone }: { openId: string | null; pho
 
   return (
     <div className="relative flex h-full flex-col">
-      <header className="grid gap-4 px-5 pb-3 pt-[max(1.25rem,env(safe-area-inset-top))]">
+      <header className="grid gap-4 px-5 pb-3 pt-[max(1.4rem,env(safe-area-inset-top))]">
         <div className="flex min-h-11 items-center justify-between pl-2">
           <h1 className="wide text-3xl">blob</h1>
           {can("groups.create") && !silent && <button type="button" onClick={() => setCreating(true)} className="flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-medium text-soft transition-colors duration-300 hover:bg-press hover:text-ink"><Users aria-hidden className="size-4.5" />New group</button>}
@@ -91,7 +91,7 @@ export function ConversationList({ openId, phone }: { openId: string | null; pho
           )}
       </motion.nav>
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-6 pb-[max(1.4rem,env(safe-area-inset-bottom))]">
         <div className="lifted pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-raised p-1.5">
           <Link href="/settings" aria-label={`Settings, signed in as ${me.display_name}`} className="flex min-h-11 min-w-0 items-center gap-3 rounded-full py-1 pl-2 pr-5 transition-colors duration-300 hover:bg-press">
             <Avatar of={me} size={32} /><span className="truncate font-medium">{me.display_name}</span>
@@ -115,8 +115,8 @@ const Row = memo(function Row({ c, active, phone }: { c: Conversation; active: b
     go(pathOf(c.id));
   };
   return (
-    <li className="relative">
-      {active && !phone && <motion.span aria-hidden layoutId="held" transition={springy} className="pool absolute -inset-x-3 -inset-y-2.5" />}
+    <li className="relative" data-tether={active ? "" : undefined}>
+      {active && !phone && <motion.span aria-hidden layoutId="held" transition={springy} className="absolute inset-0 rounded-[2rem] bg-press solid" />}
       <a href={pathOf(c.id)} data-row={c.id} aria-current={active ? "page" : undefined} onClick={click}
         className={cx("relative flex items-center gap-4 rounded-[2rem] px-3 py-2.5 transition-colors duration-300", !active && "hover:bg-veil")}>
         <motion.span layoutId={phone ? `face-${c.id}` : undefined} transition={springy} className="shrink-0"><Face c={c} size={48} /></motion.span>

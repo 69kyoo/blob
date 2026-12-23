@@ -77,7 +77,7 @@ export function Composer({ id, name, silent, mode, onMode, onSend, onEdit, onEdi
   };
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="mx-auto w-full max-w-[44rem] px-5 pb-[max(1.1rem,env(safe-area-inset-bottom))] sm:px-8 sm:pb-[max(1.7rem,env(safe-area-inset-bottom))]">
       <AnimatePresence initial={false}>
         {mode && !silent && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: flow }} className="overflow-hidden">

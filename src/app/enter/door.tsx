@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Eye, EyeOff } from "lucide-react";
+import { Cell, Vessel, type VesselHandle } from "@/components/blob/vessel";
 import { Button, Field, IconButton, flow } from "@/components/ui";
 import { wait } from "@/lib/errors";
 import { signIn, signUp, type AuthResult } from "./actions";
@@ -11,6 +12,7 @@ import { Word, type WordHandle } from "./word";
 
 type Mode = "in" | "join";
 type Problem = { at: Name | "form"; text: string };
+const look = { aura: "violet", form: "calm" } as const;
 const less = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function explain({ status, retryAfter }: AuthResult, mode: Mode): Problem {
@@ -36,7 +38,10 @@ export function Door({ invite }: { invite: string }) {
   const [ready, setReady] = useState(false);
   const [busy, setBusy] = useState(false);
   const [shown, setShown] = useState(false);
-  const [leaving, setLeaving] = useState<{ y: number; less: boolean } | null>(null);
+  const [leaving, setLeaving] = useState(false);
+  const [calm, setCalm] = useState(false);
+  const blob = useRef<VesselHandle>(null);
+  useEffect(() => setCalm(less()), []);
   const form = useRef<HTMLFormElement>(null);
   const word = useRef<WordHandle>(null);
   const joining = mode === "join";
@@ -73,6 +78,7 @@ export function Door({ invite }: { invite: string }) {
     setV((s) => ({ ...s, [name]: value }));
     setErrors((e) => (e[name] || e.form ? { ...e, [name]: undefined, form: undefined } : e));
     word.current?.tap();
+    blob.current?.pulse(0.08);
   }
   function leaveField(name: Name) {
     // An empty box someone merely passed through is not a mistake yet.
@@ -118,25 +124,27 @@ export function Door({ invite }: { invite: string }) {
     try { sessionStorage.setItem("blob:entrance", "1"); } catch { /* It just opens without the arrival. */ }
     (document.activeElement as HTMLElement | null)?.blur();
     const quick = less();
-    setLeaving({ y: scrollY + innerHeight / 2, less: quick });
+    // It swallows the page. On the other side it opens again around the conversations.
+    setLeaving(true);
+    blob.current?.flood(true);
+    blob.current?.pulse(1);
     late.current = setTimeout(() => {
       router.replace("/");
       late.current = setTimeout(() => location.assign("/"), 8000);
-    }, quick ? 200 : 900);
+    }, quick ? 200 : 1000);
   }
 
   const cue = strength(v.password, v.username);
   return (
     <MotionConfig reducedMotion="user">
-      <motion.main className="mx-auto grid min-h-dvh w-full max-w-[110rem] content-start gap-x-[6vw] gap-y-[clamp(1.5rem,6dvh,4rem)] overflow-x-clip px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-[max(1.75rem,env(safe-area-inset-top))] sm:px-12 lg:grid-cols-[minmax(0,1fr)_23rem] lg:content-stretch lg:items-center lg:px-[5vw] lg:py-12"
-        style={{ transformOrigin: leaving ? `50% ${leaving.y}px` : undefined }} inert={!!leaving}
-        animate={leaving ? (leaving.less ? { opacity: 0 } : { scale: 0.015, opacity: [1, 0.9, 0], filter: "blur(14px)" }) : undefined}
-        transition={leaving?.less ? { duration: 0.2 } : { duration: 0.85, ease: [0.6, 0, 0.7, 0.2] }}>
-        <div className="mx-auto w-full max-w-sm [container-type:inline-size] sm:max-w-md lg:mx-0 lg:max-w-none">
-          <Word ref={word} busy={busy} className="text-[min(50cqw,24dvh)] text-ink lg:text-[min(48cqw,72dvh)]" />
-        </div>
+      <Vessel ref={blob} look={look} calm={calm}>
+      <motion.main className="grid min-h-dvh content-center justify-items-center gap-6 px-5 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:items-center lg:gap-[clamp(2rem,4vw,4.5rem)] lg:px-[clamp(3rem,7vw,9rem)]" inert={leaving}
+        initial={false} animate={leaving ? { opacity: 0, scale: calm ? 1 : 1.08 } : { opacity: 1, scale: 1 }} transition={{ duration: calm ? 0.2 : 0.6, ease: flow }}>
+        <Cell name="word" from="main" round className="grid aspect-[2.1] w-full max-w-[20rem] place-items-center lg:aspect-square lg:max-w-[min(100%,76dvh)]">
+          <div className="w-[74%] [container-type:inline-size]"><Word ref={word} busy={busy} className="text-[min(50cqw,15dvh)] text-white lg:text-[48cqw]" /></div>
+        </Cell>
 
-        <div className="mx-auto w-full max-w-sm sm:max-w-md">
+        <Cell name="main" className="w-full max-w-md px-6 py-9 sm:px-9 sm:py-11">
           <form ref={form} method="post" onSubmit={submit} noValidate aria-busy={busy}>
             <div className="mb-6 px-5">
               <AnimatePresence mode="wait" initial={false}>
@@ -188,13 +196,10 @@ export function Door({ invite }: { invite: string }) {
               {joining ? "There's no email here, so a lost password can't be reset. Keep it somewhere safe." : "Blob has no email address for you, so a lost password can't be reset."}
             </p>
           </form>
-        </div>
+        </Cell>
       </motion.main>
+      </Vessel>
 
-      {leaving && !leaving.less && (
-        <motion.div aria-hidden className="pointer-events-none fixed left-1/2 top-1/2 -ml-1.5 -mt-1.5 size-3 rounded-full bg-fill blur-[2px]"
-          initial={{ opacity: 0, scale: 0 }} animate={{ opacity: 1, scale: [0, 1.8, 0.8, 1.1] }} transition={{ delay: 0.5, duration: 0.7, ease: "easeOut" }} />
-      )}
       {leaving && <p role="status" className="sr-only">You&apos;re in</p>}
     </MotionConfig>
   );

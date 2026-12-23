@@ -1,45 +1,41 @@
 @import "tailwindcss";
 
-/* Light is the container: surfaces have no outlines, attention is shown by glow. */
+/* Everything on the page lies inside the Blob. The page itself has the colour of its inside, so words are readable even before it is drawn. */
 @layer base {
   :root {
     color-scheme: light;
-    --paper: #ffffff;      /* the page */
-    --veil: #faf3ff;       /* quiet fill: fields, other people's messages */
-    --raised: #ffffff;     /* dialogs, menus */
-    --press: #f1e2fd;      /* hover, selected */
-    --line: #ead9f7;       /* only where a boundary carries meaning */
-    --ink: #1e0638;
-    --soft: #664d7d;
-    --faint: #775f8d;
-    --accent: #a300e6;     /* text and icons on paper */
-    --fill: #a800ee;       /* solid buttons, own messages */
-    --fill-to: #c414d8;
-    --on-fill: #ffffff;
-    --bad: #c4104f;
-    --good: #0b7a5b;
-    --shade: 80 0 140;
-    --glow: 180 0 255;
-    /* Depth: the light comes from above. gleam: the top edge of a thing, lip: its side, edge: the side of a lit thing. */
-    --gleam: 255 255 255 / 0.95; --lip: #dfc8f0; --edge: #7300a8; --dent: 90 0 150 / 0.16;
+    --body: #680094;       /* deep inside the Blob; the drawing sets it to the member's own aura */
+    --paper: #fbf7ff;      /* the room outside */
+    --veil: rgb(38 0 66 / 0.3);   /* hollows: fields, other people's messages */
+    --raised: color-mix(in oklab, var(--body) 74%, #16002a);   /* dialogs, menus */
+    --press: rgb(255 255 255 / 0.17);
+    --line: rgb(255 255 255 / 0.3);
+    --ink: #ffffff; --soft: #f8edff; --faint: #f1dfff;
+    --accent: #ffdcff;
+    --fill: #f1d9ff; --fill-to: #ffffff; --on-fill: #5c0088;   /* own messages and main buttons are drops of light */
+    --bad: #ffd3dc; --good: #a4ffe2;
+    --shade: 30 0 52; --glow: 255 190 255;
+    --gleam: 255 255 255 / 0.34; --lip: rgb(40 0 66 / 0.5); --edge: #b98bd6; --dent: 26 0 46 / 0.4;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
-    --paper: #0e0317; --veil: #1d0c2c; --raised: #1a0a28; --press: #2e1444; --line: #361b4d;
-    --ink: #f8efff; --soft: #c3a9d8; --faint: #9d82b3; --accent: #d86bff; --fill: #a100e6; --fill-to: #c414c8;
-    --bad: #ff7aa5; --good: #5fe0b8; --shade: 0 0 0; --glow: 190 30 255;
-    --gleam: 235 190 255 / 0.2; --lip: #07010c; --edge: #560080; --dent: 0 0 0 / 0.6;
+    --body: #2f0043; --paper: #07020b;
+    --veil: rgb(0 0 0 / 0.34); --raised: color-mix(in oklab, var(--body) 72%, #0a0012); --press: rgb(240 190 255 / 0.13); --line: rgb(240 190 255 / 0.22);
+    --ink: #fbf3ff; --soft: #dcc3ee; --faint: #bfa1d4; --accent: #ec9dff; --fill: #a100e6; --fill-to: #c414c8; --on-fill: #ffffff;
+    --bad: #ff9ab8; --good: #6cf0c6; --shade: 0 0 0; --glow: 205 60 255;
+    --gleam: 240 200 255 / 0.22; --lip: rgb(0 0 0 / 0.55); --edge: #5b0088; --dent: 0 0 0 / 0.6;
   }
   @media (prefers-color-scheme: dark) {
     :root[data-theme="system"], :root:not([data-theme]) {
       color-scheme: dark;
-      --paper: #0e0317; --veil: #1d0c2c; --raised: #1a0a28; --press: #2e1444; --line: #361b4d;
-      --ink: #f8efff; --soft: #c3a9d8; --faint: #9d82b3; --accent: #d86bff; --fill: #a100e6; --fill-to: #c414c8;
-      --bad: #ff7aa5; --good: #5fe0b8; --shade: 0 0 0; --glow: 190 30 255;
-    --gleam: 235 190 255 / 0.2; --lip: #07010c; --edge: #560080; --dent: 0 0 0 / 0.6;
+    --body: #2f0043; --paper: #07020b;
+    --veil: rgb(0 0 0 / 0.34); --raised: color-mix(in oklab, var(--body) 72%, #0a0012); --press: rgb(240 190 255 / 0.13); --line: rgb(240 190 255 / 0.22);
+    --ink: #fbf3ff; --soft: #dcc3ee; --faint: #bfa1d4; --accent: #ec9dff; --fill: #a100e6; --fill-to: #c414c8; --on-fill: #ffffff;
+    --bad: #ff9ab8; --good: #6cf0c6; --shade: 0 0 0; --glow: 205 60 255;
+    --gleam: 240 200 255 / 0.22; --lip: rgb(0 0 0 / 0.55); --edge: #5b0088; --dent: 0 0 0 / 0.6;
     }
   }
-  html { height: 100%; background: var(--paper); color: var(--ink); -webkit-tap-highlight-color: transparent; }
+  html { height: 100%; background: var(--body); color: var(--ink); -webkit-tap-highlight-color: transparent; }
   body { min-height: 100%; font-family: var(--font-flex), system-ui, sans-serif; font-variation-settings: "ROND" 100; font-size: 1rem; line-height: 1.5; }
   ::selection { background: rgb(var(--glow) / 0.28); }
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -81,9 +77,10 @@
 @utility solid { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), inset 0 -6px 12px -8px rgb(var(--shade) / 0.18), 0 2px 0 var(--lip), 0 12px 22px -12px rgb(var(--shade) / 0.3); }
 @utility well { box-shadow: inset 0 3px 7px rgb(var(--dent)), inset 0 -1px 0 rgb(var(--gleam)); }
 @utility lifted { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 5px 0 var(--lip), 0 34px 80px -18px rgb(var(--shade) / 0.42), 0 0 60px -20px rgb(var(--glow) / 0.35); }
-/* A standing sheet of frosted glass: the Blob shows through it. */
-@utility sheet { background: color-mix(in srgb, var(--raised) 78%, transparent); backdrop-filter: blur(18px) saturate(1.3);
-  box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 5px 6px 0 -1px var(--lip), 26px 40px 70px -24px rgb(var(--shade) / 0.32); }
+/* A drop that came loose and hangs in front: dialogs. The same thick wall, drawn with shadows. */
+@utility gel { box-shadow: inset 0 0 0 1.5px rgb(var(--shade) / 0.5), inset 0 5px 5px -1px rgb(255 255 255 / 0.5), inset 0 -7px 9px -2px rgb(var(--glow) / 0.45), inset 0 0 26px 5px color-mix(in oklab, var(--body), white 34%), 0 34px 90px -10px rgb(var(--shade) / 0.75); }
+/* Long content fades out before it reaches the skin. */
+@utility fades { mask-image: linear-gradient(transparent, #000 2.25rem, #000 calc(100% - 2.75rem), transparent); }
 @utility orb { background: radial-gradient(48% 38% at 34% 20%, rgb(255 255 255 / 0.62), transparent), radial-gradient(closest-side at 46% 40%, transparent 74%, rgb(40 0 80 / 0.34) 118%); }
 
 /* Rows roll over the top edge of the conversation like paper on a drum. */

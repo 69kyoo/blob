@@ -4,7 +4,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { SendHorizontal, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
-import { BlobCanvas, type BlobHandle } from "@/components/blob/canvas";
+import { Cell, Vessel, type VesselHandle } from "@/components/blob/vessel";
 import { AuraPicker, FormPicker, ThemePicker } from "@/components/settings/pickers";
 import { Button, Dots, Field, IconButton, Words, cx, flow, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
@@ -15,15 +15,14 @@ const person = (name: string, aura: AuraKey): Person => ({ name, look: { display
 const cast = [person("Echo", "indigo"), person("Ember", "rose"), person("Tide", "dusk")] as const;
 const echo = cast[0];
 
-/** `light`: where the Blob behind the scene rests, as fractions of the viewport from its centre. */
 const steps = [
-  { title: "Say something", body: "Write to Echo and press Enter. Echo is a practice partner, not a member.", done: "Sent, and answered.", light: { x: -0.1, y: 0.3, w: 1.5 } },
-  { title: "Answer one message", body: "Press Reply under something Echo said. Your answer keeps a piece of it.", done: "Now it's clear what you're answering.", light: { x: -0.25, y: 0, w: 1 } },
-  { title: "Fix a mistake", body: "Press Edit under a message of yours. People can see that it was edited.", done: "Fixed.", light: { x: 0.25, y: 0, w: 1 } },
-  { title: "Take it back", body: "Delete one of your messages. The words are erased for everyone, and a note stays where they were.", done: "Those words are gone.", light: { x: 0.3, y: 0.15, w: 0.8 } },
-  { title: "Bring people together", body: "Choose at least two people. They join your light, and then the group needs a name.", done: "That's a group.", light: { x: 0.1, y: -0.05, w: 1.2 } },
-  { title: "Light or dark", body: "This one is real: it changes Blob right now, and you can change it again in settings.", done: "That's your theme now.", light: { x: 0, y: 0.1, w: 1.8 } },
-  { title: "Pick your light", body: "Try them on. Nothing changes on your profile unless you keep one.", done: "It's on your profile.", light: { x: 0, y: 0, w: 1.3 } },
+  { title: "Say something", body: "Write to Echo and press Enter. Echo is a practice partner, not a member.", done: "Sent, and answered." },
+  { title: "Answer one message", body: "Press Reply under something Echo said. Your answer keeps a piece of it.", done: "Now it's clear what you're answering." },
+  { title: "Fix a mistake", body: "Press Edit under a message of yours. People can see that it was edited.", done: "Fixed." },
+  { title: "Take it back", body: "Delete one of your messages. The words are erased for everyone, and a note stays where they were.", done: "Those words are gone." },
+  { title: "Bring people together", body: "Choose at least two people. They join your light, and then the group needs a name.", done: "That's a group." },
+  { title: "Light or dark", body: "This one is real: it changes Blob right now, and you can change it again in settings.", done: "That's your theme now." },
+  { title: "Pick your light", body: "Try them on. Nothing changes on your profile unless you keep one.", done: "It's on your profile." },
 ] as const;
 
 /** Opens once after onboarding and remembers that it was finished or skipped. */
@@ -61,10 +60,7 @@ function Scene({ onClose }: { onClose: () => void }) {
   const chat = usePractice((i) => finish(i));
   const step = steps[at]!;
   const last = at === steps.length - 1;
-  const color = AURAS[aura];
-  const blob = useRef<BlobHandle>(null);
-  const { x, y, w } = step.light;
-  useEffect(() => blob.current?.go({ x: 0.5 + x, y: 0.5 + y, size: 0.72 * Math.sqrt(w), stretch: w, intensity: 0.26 }), [x, y, w]);
+  const blob = useRef<VesselHandle>(null);
   useEffect(() => { if (beat) blob.current?.pulse(0.5); }, [beat]);
 
   function finish(i: number) {
@@ -106,23 +102,24 @@ function Scene({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div ref={root} role="dialog" aria-modal="true" aria-labelledby={id}
-      className="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-paper"
+      className="fixed inset-0 z-50 flex h-dvh flex-col gap-7 overflow-hidden bg-(--body) p-3 md:gap-12 md:p-[clamp(1.75rem,4.6vmin,3rem)]"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: flow }}>
-      <BlobCanvas ref={blob} look={{ aura, form }} calm={calm} />
+      <Vessel ref={blob} look={{ aura, form }} calm={calm} layer="absolute inset-0">
 
-      <header className="relative z-10 grid gap-2 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-8">
+      <Cell name="list" from="main" className="mx-auto w-full max-w-3xl shrink-0 px-6 pb-4 pt-2 sm:px-8">
         <div className="flex items-center justify-between gap-4">
           <p id={id} className="text-sm font-medium"><span className="sr-only">Tour. </span>Practice area. Nothing here is sent.</p>
           <Button look="bare" className="min-h-11! w-auto! shrink-0" onClick={onClose}>Skip tour</Button>
         </div>
         <div role="progressbar" aria-label="Tour" aria-valuemin={1} aria-valuemax={steps.length} aria-valuenow={at + 1} aria-valuetext={`Part ${at + 1} of ${steps.length}`} className="relative mr-2 h-2 sm:mr-0">
           <span className="absolute inset-x-1 top-1/2 h-1 -translate-y-1/2 rounded-full bg-press" />
-          <motion.span className="absolute inset-y-0 left-0 rounded-full" initial={false} style={{ background: `linear-gradient(90deg, ${color.edge}, ${color.core})`, boxShadow: `0 0 18px ${color.mid}` }}
+          <motion.span className="lit glow absolute inset-y-0 left-0 rounded-full" initial={false}
             animate={{ width: `${((at + 1) / steps.length) * 100}%` }} transition={calm ? { duration: 0 } : { type: "spring", stiffness: 90, damping: 15 }} />
         </div>
-      </header>
+      </Cell>
 
-      <div ref={scroller} className="relative flex-1 overflow-y-auto overscroll-contain px-5 sm:px-8">
+      <Cell name="main" className="flex-1">
+      <div ref={scroller} className="h-full overflow-y-auto overscroll-contain px-7 sm:px-12">
         <div className="mx-auto grid min-h-full max-w-5xl content-start gap-6 py-6 lg:grid-cols-[2fr_3fr] lg:content-center lg:items-center lg:gap-16">
           <div ref={heading} tabIndex={-1} className="grid gap-2 outline-none">
             <Words as="h2" text={step.title} className="wide text-[clamp(1.75rem,7vw,3rem)]" />
@@ -140,10 +137,13 @@ function Scene({ onClose }: { onClose: () => void }) {
         </div>
       </div>
 
-      <footer className="relative z-10 mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-5 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-8">
+      </Cell>
+
+      <Cell name="foot" from="main" className="mx-auto flex w-full max-w-md shrink-0 items-center justify-between gap-3 px-5 py-4">
         <Button look="bare" className="w-auto!" disabled={at === 0} onClick={() => go(at - 1)}>Back</Button>
         <Button look={did.has(at) || last ? "lit" : "quiet"} className="w-auto! min-w-32" onClick={() => (last ? onClose() : go(at + 1))}>{last ? "Finish" : "Next"}</Button>
-      </footer>
+      </Cell>
+      </Vessel>
     </motion.div>
   );
 }
@@ -264,7 +264,7 @@ function Practice({ chat, at }: { chat: ReturnType<typeof usePractice>; at: numb
 function Small({ children, label, bad, onClick }: { children: ReactNode; label: string; bad?: boolean; onClick: () => void }) {
   return (
     <motion.button type="button" aria-label={label} onClick={onClick} initial={{ opacity: 0 }} animate={{ opacity: 1 }}
-      className={cx("min-h-11 rounded-full bg-paper/80 px-4 text-sm font-medium transition-colors hover:bg-press", bad ? "text-bad" : "text-accent")}>
+      className={cx("min-h-11 rounded-full bg-veil px-4 text-sm font-medium transition-colors hover:bg-press", bad ? "text-bad" : "text-accent")}>
       {children}
     </motion.button>
   );
