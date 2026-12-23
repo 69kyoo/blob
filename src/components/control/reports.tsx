@@ -73,7 +73,7 @@ function Item({ r, name, did, removed, self, below, ranked, act }: {
         {r.message_snapshot !== null
           ? <figure className="grid justify-items-start gap-1.5">
               <figcaption className="px-5 text-sm text-soft">The message, as it was when reported</figcaption>
-              <blockquote className="max-h-72 max-w-xl overflow-y-auto whitespace-pre-wrap rounded-3xl bg-veil px-5 py-3 [overflow-wrap:anywhere]" tabIndex={r.message_snapshot.length > 400 ? 0 : undefined}>{r.message_snapshot}</blockquote>
+              <blockquote className="max-h-72 max-w-xl overflow-y-auto well whitespace-pre-wrap rounded-3xl bg-veil px-5 py-3 [overflow-wrap:anywhere]" tabIndex={r.message_snapshot.length > 400 ? 0 : undefined}>{r.message_snapshot}</blockquote>
             </figure>
           : <p className="text-soft">About the person, not one message.</p>}
         {r.details && <p className="max-w-xl whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="text-soft">What {name(r.reporter_id)} added: </span>{r.details}</p>}

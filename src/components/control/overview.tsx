@@ -26,7 +26,9 @@ export function Overview() {
 const Held = ({ children }: { children: ReactNode }) => (
   <span className="relative isolate mx-[0.35em] inline-block px-[0.45em] text-white">
     <motion.span aria-hidden initial={{ scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ duration: 1.2, ease: flow }}
-      className="absolute -inset-x-[0.45em] -inset-y-[0.3em] -z-10" style={{ background: "radial-gradient(closest-side, #B400FF 60%, #C22BFF 72%, #E08CFF88 86%, transparent)" }} />
+      className="absolute -inset-x-[0.15em] -inset-y-[0.08em] -z-10 rounded-full" style={{
+        background: "radial-gradient(34% 26% at 30% 17%, rgb(255 255 255 / 0.75), transparent), radial-gradient(70% 90% at 42% 26%, #C22BFF, #A800EE 60%, #7A00B4)",
+        boxShadow: "inset 0 -0.09em 0.16em rgb(50 0 90 / 0.5), inset 0 0.02em 0.04em rgb(255 255 255 / 0.6), 0 0.22em 0.5em -0.08em rgb(var(--glow) / 0.65)" }} />
     {children}
   </span>
 );
@@ -116,7 +118,7 @@ function Days({ daily }: { daily: Numbers["daily"] }) {
               {i === at && <span aria-hidden className="pool absolute inset-x-[-60%] bottom-0 top-0" />}
               {d.count > 0 && (
                 <motion.span aria-hidden initial={{ scaleY: 0 }} animate={{ scaleY: 1 }} transition={{ duration: 0.9, delay: i * 0.035, ease: flow }}
-                  className={cx("relative w-[calc(100%-6px)] max-w-6 origin-bottom rounded-t-lg bg-[linear-gradient(to_bottom,var(--fill),color-mix(in_oklab,var(--fill)_55%,var(--paper)))] transition-[filter,box-shadow] duration-300", i === at && "glow brightness-115")}
+                  className={cx("relative w-[calc(100%-6px)] max-w-6 origin-bottom rounded-t-full bg-[linear-gradient(to_right,rgb(255_255_255/0.32),transparent_38%,rgb(50_0_90/0.38)),linear-gradient(to_bottom,var(--fill),color-mix(in_oklab,var(--fill)_55%,var(--paper)))] transition-[filter,box-shadow] duration-300", i === at && "glow brightness-115")}
                   style={{ height: `${Math.max(2, (d.count / most) * 96)}%` }} />
               )}
             </button>
@@ -145,7 +147,7 @@ function Meter({ name, used, limit, of, risk }: { name: string; used: number; li
   return (
     <div className="grid max-w-2xl gap-2.5">
       <p className="flex flex-wrap justify-between gap-x-6"><span>{name}</span><span className="text-soft">{size(used)} of {of}</span></p>
-      <div role="meter" aria-label={`${name} space used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={`${size(used)} of ${of}`} className="h-2.5 rounded-full bg-press">
+      <div role="meter" aria-label={`${name} space used`} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(share * 100)} aria-valuetext={`${size(used)} of ${of}`} className="well h-3 rounded-full bg-press">
         <motion.div initial={{ scaleX: 0 }} animate={{ scaleX: 1 }} transition={{ duration: 1.1, ease: flow }} className={cx("h-full min-w-2.5 origin-left rounded-full", high ? "bg-bad" : "lit glow")} style={{ width: `${share * 100}%` }} />
       </div>
       {high && <p className="flex gap-2 text-sm text-bad"><TriangleAlert aria-hidden className="mt-0.5 size-4 shrink-0" />{Math.round(share * 100)}% used. {risk}</p>}

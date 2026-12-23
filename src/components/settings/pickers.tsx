@@ -134,7 +134,7 @@ export function PicturePicker({ state, has, disabled, onDrag, onChosen, children
 
 const light = (k: AuraKey) => {
   const a = AURAS[k];
-  return `radial-gradient(closest-side, ${a.core} 40%, ${a.mid} 58%, ${a.edge}88 76%, transparent)`;
+  return `radial-gradient(24% 18% at 41% 34%, rgb(255 255 255 / 0.75), transparent), radial-gradient(closest-side, ${a.core} 40%, ${a.mid} 58%, ${a.edge}88 76%, transparent)`;
 };
 const choice = "group relative grid min-h-24 select-none content-center justify-items-center gap-1 rounded-3xl py-2 text-sm transition-colors duration-300 has-focus-visible:outline-2 has-focus-visible:outline-accent";
 

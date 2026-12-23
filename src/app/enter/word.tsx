@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useEffect, useImperativeHandle, useRef, type CSSProperties, type Ref } from "react";
 import { cx } from "@/components/ui";
 
 const LETTERS = ["b", "l", "o", "b"];
@@ -11,6 +11,22 @@ const TOTAL = REST.reduce((a, b) => a + b);
 function paint(el: HTMLElement, share: number, care: number) {
   const width = 25 + 126 * Math.min(1, Math.max(0, share));
   el.style.fontVariationSettings = `"wdth" ${width.toFixed(1)}, "wght" ${(430 + 420 * care).toFixed(0)}, "ROND" ${(100 * Math.min(1, care * 1.4)).toFixed(0)}`;
+}
+// The letters are cut from a block: copies of the outline, each a little further back, turning from violet to deep shade.
+const LAYERS = 22;
+const block = Array.from({ length: LAYERS }, (_, i) => {
+  const n = (i + 1) / LAYERS;
+  return `calc(var(--dx) * ${n.toFixed(3)}em) calc(var(--dy) * ${n.toFixed(3)}em) 0 color-mix(in oklab, var(--side) ${Math.round(100 - n * 100)}%, var(--side-far))`;
+}).concat("calc(var(--dx) * 1.3em) calc(var(--dy) * 1.5em + 0.02em) 0.09em rgb(var(--shade) / 0.35)").join(", ");
+const REST_X = 0.055, REST_Y = 0.075;
+/** Turns the block. The side that shows is the one facing away from `lean`. */
+function turn(root: HTMLElement, x: number, y: number) {
+  const dx = REST_X - x * 0.1, dy = REST_Y - y * 0.045;
+  root.style.setProperty("--dx", dx.toFixed(4));
+  root.style.setProperty("--dy", dy.toFixed(4));
+  root.style.transform = `perspective(1400px) rotateX(${(-y * 7).toFixed(2)}deg) rotateY(${(-8 + x * 13).toFixed(2)}deg)`;
+  // A side may cover the letter behind it, never the face of its neighbour.
+  [...root.children].forEach((el, i) => { (el as HTMLElement).style.zIndex = String(dx < 0 ? 4 - i : i); });
 }
 const initial = (i: number) => ({ fontVariationSettings: `"wdth" ${25 + 126 * REST[i]!}, "wght" 430, "ROND" 0` });
 
@@ -28,7 +44,7 @@ export function Word({ ref, busy, className }: { ref?: Ref<WordHandle>; busy: bo
     if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const letters = [...root.current!.children] as HTMLElement[];
     const now = LETTERS.map(() => 0), speed = LETTERS.map(() => 0), aim = LETTERS.map(() => 0);
-    let frame = 0, last = 0, turn = 0, clock = 0, x = 0, y = 0, near = false;
+    let frame = 0, last = 0, next = 0, clock = 0, leanX = 0, leanY = 0, toX = 0, toY = 0, x = 0, y = 0, near = false;
     const step = (time: number) => {
       const dt = Math.min(0.032, (time - last) / 1000 || 0.016);
       last = time;
@@ -40,7 +56,10 @@ export function Word({ ref, busy, className }: { ref?: Ref<WordHandle>; busy: bo
           aim[i] = Math.exp(-(dx * dx * 9 + dy * dy * 5));
         });
       }
-      let moving = working.current, sum = 0;
+      const ease = 1 - Math.exp(-dt * 6);
+      leanX += (toX - leanX) * ease; leanY += (toY - leanY) * ease;
+      turn(root.current!, leanX, leanY);
+      let moving = working.current || Math.abs(toX - leanX) + Math.abs(toY - leanY) > 0.002, sum = 0;
       for (let i = 0; i < 4; i++) {
         const to = working.current ? 0.5 + 0.5 * Math.sin(clock * 5.5 - i * 1.25) : aim[i]!;
         speed[i]! += ((to - now[i]!) * 90 - speed[i]! * 13) * dt;
@@ -52,9 +71,9 @@ export function Word({ ref, busy, className }: { ref?: Ref<WordHandle>; busy: bo
       frame = moving ? requestAnimationFrame(step) : 0;
     };
     wake.current = () => { if (!frame) { last = performance.now(); frame = requestAnimationFrame(step); } };
-    tap.current = () => { speed[turn]! += 7; turn = (turn + 1) % 4; wake.current(); };
-    const move = (e: PointerEvent) => { if (e.pointerType === "touch") return; x = e.clientX; y = e.clientY; near = true; wake.current(); };
-    const leave = () => { near = false; aim.fill(0); wake.current(); };
+    tap.current = () => { speed[next]! += 7; next = (next + 1) % 4; wake.current(); };
+    const move = (e: PointerEvent) => { if (e.pointerType === "touch") return; x = e.clientX; y = e.clientY; near = true; toX = (x / innerWidth) * 2 - 1; toY = (y / innerHeight) * 2 - 1; wake.current(); };
+    const leave = () => { near = false; toX = toY = 0; aim.fill(0); wake.current(); };
     const touch = (e: PointerEvent) => { if (e.pointerType === "touch") { speed[Math.max(0, letters.indexOf(e.target as HTMLElement))]! += 9; wake.current(); } };
     const el = root.current!;
     addEventListener("pointermove", move, { passive: true });
@@ -72,8 +91,8 @@ export function Word({ ref, busy, className }: { ref?: Ref<WordHandle>; busy: bo
   }, []);
 
   return (
-    <div ref={root} aria-hidden className={cx("flex select-none whitespace-pre leading-[0.8] tracking-[-0.035em]", className)}>
-      {LETTERS.map((l, i) => <span key={i} style={initial(i)}>{l}</span>)}
+    <div ref={root} aria-hidden style={{ "--dx": REST_X, "--dy": REST_Y, textShadow: block, transform: "perspective(1400px) rotateX(0deg) rotateY(-8deg)" } as CSSProperties} className={cx("flex [--side-far:#3a0066] [--side:var(--fill)] select-none whitespace-pre leading-[0.8] tracking-[-0.035em]", className)}>
+      {LETTERS.map((l, i) => <span key={i} className="relative" style={{ ...initial(i), zIndex: i }}>{l}</span>)}
     </div>
   );
 }

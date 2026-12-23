@@ -8,6 +8,7 @@ import { Avatar, RoleBadge } from "@/components/avatar";
 import { useBlob, useStation } from "@/components/blob/stage";
 import { Tour } from "@/components/tour/tour";
 import { Button, Field, IconButton, Switch, TextArea, Words, flow } from "@/components/ui";
+import { Plane } from "@/components/depth";
 import { useApp } from "@/lib/app";
 import { signedOut } from "@/lib/tabs";
 import { explain, wait } from "@/lib/errors";
@@ -88,7 +89,7 @@ export function SettingsPage() {
           <div className="flex items-center gap-6 lg:w-full lg:flex-col lg:items-start lg:gap-8">
             <motion.span className="grid shrink-0 origin-left max-lg:ml-2" animate={{ scale: dragging ? 1.1 : 1, opacity: pic.busy ? 0.6 : 1 }}>
               <span className="lg:hidden"><Avatar of={look} preview={preview} size={104} /></span>
-              <span className="hidden lg:block"><Avatar of={look} preview={preview} size={208} /></span>
+              <Plane follow={22} className="hidden lg:block"><Avatar of={look} preview={preview} size={208} /></Plane>
             </motion.span>
             <div className="min-w-0">
               <p className="text-2xl font-medium leading-tight [overflow-wrap:anywhere]">{look.display_name}</p>
@@ -237,7 +238,7 @@ function Standing() {
 function Limit({ r }: { r: Restriction }) {
   const what = r.type === "mute" ? "You can read but not write" : "Your account is suspended";
   return (
-    <li className="rounded-3xl bg-veil px-5 py-4">
+    <li className="solid rounded-3xl bg-veil px-5 py-4">
       {/* The date is written in the reader's own time zone, which the server doesn't know. */}
       <p className="font-medium" suppressHydrationWarning>{r.expires_at ? `${what} until ${full(r.expires_at)}.` : `${what}. There is no end date.`}</p>
       {r.reason && <p className="text-soft [overflow-wrap:anywhere]">Reason: {r.reason}</p>}

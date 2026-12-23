@@ -20,12 +20,15 @@
     --good: #0b7a5b;
     --shade: 80 0 140;
     --glow: 180 0 255;
+    /* Depth: the light comes from above. gleam: the top edge of a thing, lip: its side, edge: the side of a lit thing. */
+    --gleam: 255 255 255 / 0.95; --lip: #dfc8f0; --edge: #7300a8; --dent: 90 0 150 / 0.16;
   }
   :root[data-theme="dark"] {
     color-scheme: dark;
     --paper: #0e0317; --veil: #1d0c2c; --raised: #1a0a28; --press: #2e1444; --line: #361b4d;
     --ink: #f8efff; --soft: #c3a9d8; --faint: #9d82b3; --accent: #d86bff; --fill: #a100e6; --fill-to: #c414c8;
     --bad: #ff7aa5; --good: #5fe0b8; --shade: 0 0 0; --glow: 190 30 255;
+    --gleam: 235 190 255 / 0.2; --lip: #07010c; --edge: #560080; --dent: 0 0 0 / 0.6;
   }
   @media (prefers-color-scheme: dark) {
     :root[data-theme="system"], :root:not([data-theme]) {
@@ -33,6 +36,7 @@
       --paper: #0e0317; --veil: #1d0c2c; --raised: #1a0a28; --press: #2e1444; --line: #361b4d;
       --ink: #f8efff; --soft: #c3a9d8; --faint: #9d82b3; --accent: #d86bff; --fill: #a100e6; --fill-to: #c414c8;
       --bad: #ff7aa5; --good: #5fe0b8; --shade: 0 0 0; --glow: 190 30 255;
+    --gleam: 235 190 255 / 0.2; --lip: #07010c; --edge: #560080; --dent: 0 0 0 / 0.6;
     }
   }
   html { height: 100%; background: var(--paper); color: var(--ink); -webkit-tap-highlight-color: transparent; }
@@ -63,11 +67,32 @@
 
 /* Headlines are wide, like the Blob stretched to hold a word. */
 @utility wide { font-stretch: 128%; letter-spacing: -0.03em; font-weight: 560; line-height: 1.04; text-wrap: balance; }
-@utility lit { background-image: radial-gradient(120% 160% at 30% 20%, var(--fill-to), var(--fill) 62%); color: var(--on-fill); }
+@utility lit { background-image: linear-gradient(rgb(255 255 255 / 0.2), transparent 38%), radial-gradient(120% 160% at 30% 20%, var(--fill-to), var(--fill) 62%); color: var(--on-fill); }
 /* A soft pool of light behind something. No edge. */
 @utility pool { background: radial-gradient(closest-side, rgb(var(--glow) / 0.26), rgb(var(--glow) / 0.1) 58%, transparent); }
-@utility glow { box-shadow: 0 6px 28px -6px rgb(var(--glow) / 0.5); }
-@utility lifted { box-shadow: 0 24px 80px -16px rgb(var(--shade) / 0.3), 0 0 60px -20px rgb(var(--glow) / 0.35); }
+
+/* Everything has a body. Each of these is one shadow: light on the top edge, the side below, then what it casts. */
+@utility glow { box-shadow: inset 0 1px 1px rgb(255 255 255 / 0.55), inset 0 -3px 6px -2px rgb(60 0 100 / 0.45), 0 2px 0 var(--edge), 0 10px 26px -6px rgb(var(--glow) / 0.55); }
+@utility key-lit { box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.6), inset 0 -5px 10px -4px rgb(60 0 100 / 0.5), 0 5px 0 var(--edge), 0 18px 34px -8px rgb(var(--glow) / 0.6);
+  &:hover { box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.7), inset 0 -5px 10px -4px rgb(60 0 100 / 0.4), 0 6px 0 var(--edge), 0 24px 46px -8px rgb(var(--glow) / 0.8); }
+  &:active { box-shadow: inset 0 1.5px 1px rgb(255 255 255 / 0.4), inset 0 -3px 8px -4px rgb(60 0 100 / 0.5), 0 1px 0 var(--edge), 0 6px 14px -4px rgb(var(--glow) / 0.6); } }
+@utility key { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 4px 0 var(--lip), 0 14px 24px -10px rgb(var(--shade) / 0.35);
+  &:active { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 1px 0 var(--lip), 0 4px 10px -4px rgb(var(--shade) / 0.35); } }
+@utility solid { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), inset 0 -6px 12px -8px rgb(var(--shade) / 0.18), 0 2px 0 var(--lip), 0 12px 22px -12px rgb(var(--shade) / 0.3); }
+@utility well { box-shadow: inset 0 3px 7px rgb(var(--dent)), inset 0 -1px 0 rgb(var(--gleam)); }
+@utility lifted { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 5px 0 var(--lip), 0 34px 80px -18px rgb(var(--shade) / 0.42), 0 0 60px -20px rgb(var(--glow) / 0.35); }
+/* A standing sheet of frosted glass: the Blob shows through it. */
+@utility sheet { background: color-mix(in srgb, var(--raised) 78%, transparent); backdrop-filter: blur(18px) saturate(1.3);
+  box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 5px 6px 0 -1px var(--lip), 26px 40px 70px -24px rgb(var(--shade) / 0.32); }
+@utility orb { background: radial-gradient(48% 38% at 34% 20%, rgb(255 255 255 / 0.62), transparent), radial-gradient(closest-side at 46% 40%, transparent 74%, rgb(40 0 80 / 0.34) 118%); }
+
+/* Rows roll over the top edge of the conversation like paper on a drum. */
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) {
+    :root:not([data-calm]) .drum { animation: drum linear both; animation-timeline: view(block); animation-range: exit -7rem exit 60%; transform-origin: 50% 100%; }
+  }
+}
+@keyframes drum { from { transform: none; } to { transform: perspective(700px) rotateX(48deg) scale(0.94); } }
 
 :root[data-calm] *, :root[data-calm] *::before, :root[data-calm] *::after {
   animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important;

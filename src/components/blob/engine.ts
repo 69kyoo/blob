@@ -34,7 +34,7 @@ type Orbit = { angle: number; turn: number; reach: number; size: number; lag: nu
 const ORBITS: Orbit[] = Array.from({ length: SATELLITES }, (_, i) => ({
   angle: i * 2.4, turn: (i % 2 ? -1 : 1) * (0.19 + i * 0.035), reach: 0.33 + i * 0.045, size: 0.46 - i * 0.06, lag: 3.1 - i * 0.28,
 }));
-const UNIFORMS = ["uRes", "uPos", "uLean", "uInv", "uSat", "uCore", "uMid", "uEdge", "uAmbient", "uTime", "uWarp", "uSharp", "uLight", "uPulse",
+const UNIFORMS = ["uRes", "uPos", "uLean", "uInv", "uSat", "uCore", "uMid", "uEdge", "uAmbient", "uTime", "uWarp", "uUnit", "uLight", "uPulse",
   "uRipple", "uRippleTime", "uDark", "uPresence"] as const;
 const GATHER = 1.15, BLOOM = 1.7;
 const smooth = (a: number, b: number, x: number) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -79,9 +79,9 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
   if (!gl.isContextLost() && !build()) return null;
 
   const x = floats(COUNT), v = floats(COUNT), t = floats(COUNT);
-  const sat: Known<Float32Array> = new Float32Array(SATELLITES * 3), satV = floats(SATELLITES * 2), inverse = new Float32Array(4);
+  const sat: Known<Float32Array> = new Float32Array(SATELLITES * 4), satV = floats(SATELLITES * 2), inverse = new Float32Array(4);
   let station: Station | null = null, look: Look = { aura: "violet", form: "calm" };
-  let still = false, frame = 0, last = 0, active = 0, fps = 60, slow = 0, quality = 0.4;
+  let still = false, frame = 0, last = 0, active = 0, fps = 60, slow = 0, quality = 0.8;
   let time = Math.random() * 60, rippleTime = 0, entering = -1, bloomed: (() => void) | null = null;
   let width = 1, height = 1;
   t[PRESENCE] = 1;
@@ -106,7 +106,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
     const r = Math.exp(x[SIZE]) / 2, wide = r * Math.exp(x[STRETCH] / 2), tall = r / Math.exp(x[STRETCH] / 2);
     for (let i = 0; i < SATELLITES; i++) {
       const o = ORBITS[i]!, angle = o.angle + time * o.turn;
-      let far = (0.7 + 0.55 * Math.sin(time * o.reach + i * 1.9)) * x[ORBIT], size = o.size * (1 + 0.15 * Math.sin(time * 0.5 + i));
+      let far = (0.82 + 0.5 * Math.sin(time * o.reach + i * 1.9)) * x[ORBIT], size = o.size * (1 + 0.15 * Math.sin(time * 0.5 + i));
       let tx = x[X] + Math.cos(angle) * far * wide, ty = x[Y] + Math.sin(angle) * far * tall, tr = Math.sqrt(wide * tall) * size;
       if (entering >= 0 && entering < GATHER) {
         // Motes of light fall inwards on a spiral and are swallowed one after another.
@@ -115,13 +115,15 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
         tx = Math.cos(turn) * far; ty = Math.sin(turn) * far; tr = 0.0001 + (0.006 + 0.014 * fall) * smooth(0.26, 0.62, entering);
         now = true;
       }
-      const j = i * 2, k = i * 3;
+      const j = i * 2, k = i * 4;
       if (now) { sat[k] = tx; sat[k + 1] = ty; satV[j] = satV[j + 1] = 0; }
       else {
         satV[j] += ((tx - sat[k]) * o.lag * o.lag - satV[j] * 1.6 * o.lag) * dt; sat[k] += satV[j] * dt;
         satV[j + 1] += ((ty - sat[k + 1]) * o.lag * o.lag - satV[j + 1] * 1.6 * o.lag) * dt; sat[k + 1] += satV[j + 1] * dt;
       }
-      sat[k + 2] = Math.max(tr, 0.0001);
+      // In front of the body, then behind it: every drop circles through the depth of the page.
+      sat[k + 2] = entering >= 0 && entering < GATHER ? 0 : Math.sin(angle * 1.3 + i * 1.7) * Math.sqrt(wide * tall) * 0.95;
+      sat[k + 3] = Math.max(tr * 0.8, 0.0001);
     }
   }
 
@@ -180,7 +182,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
     gl!.uniform2f(at.uPos, px, py);
     gl!.uniform2f(at.uLean, lx / distance * near * reach * 0.34, ly / distance * near * reach * 0.34);
     gl!.uniformMatrix2fv(at.uInv, false, inverse);
-    gl!.uniform3fv(at.uSat, sat);
+    gl!.uniform4fv(at.uSat, sat);
     gl!.uniform3f(at.uCore, x[COLOR], x[COLOR + 1], x[COLOR + 2]);
     gl!.uniform3f(at.uMid, x[COLOR + 3], x[COLOR + 4], x[COLOR + 5]);
     gl!.uniform3f(at.uEdge, x[COLOR + 6], x[COLOR + 7], x[COLOR + 8]);
@@ -188,7 +190,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
       width / min * -0.4 + x[CX] * 0.12, height / min * -0.42 + 0.12 * Math.sin(time * 0.13) + x[CY] * 0.12);
     gl!.uniform1f(at.uTime, time);
     gl!.uniform1f(at.uWarp, x[WARP] * (entering >= 0 ? 0.6 : 1));
-    gl!.uniform1f(at.uSharp, 2.1 + Math.min(0.7, r * 0.7 + Math.abs(x[STRETCH]) * 0.25));
+    gl!.uniform1f(at.uUnit, 1 / Math.sqrt(wide * tall));
     gl!.uniform1f(at.uLight, Math.max(0, x[LIGHT]) * (1 + Math.max(0, x[PULSE]) * 0.25 * (1 - Math.min(1, x[LIGHT]))));
     gl!.uniform1f(at.uPulse, Math.max(0, x[PULSE]));
     gl!.uniform1f(at.uRipple, x[RIPPLE]);
@@ -200,7 +202,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
 
   function resize() {
     width = Math.max(1, canvas.clientWidth); height = Math.max(1, canvas.clientHeight);
-    const scale = Math.min(quality, 900 / Math.max(width, height));
+    const scale = Math.min(quality, 1100 / Math.max(width, height));
     const w = Math.max(1, Math.round(width * scale)), h = Math.max(1, Math.round(height * scale));
     if (canvas.width !== w || canvas.height !== h) { canvas.width = w; canvas.height = h; gl!.viewport(0, 0, w, h); }
     aim();
@@ -214,7 +216,7 @@ export function createEngine(canvas: HTMLCanvasElement): Engine | null {
     if (gap < (fps === 60 ? 12.5 : 29)) return;
     last = now;
     const dt = Math.min(gap / 1000, 0.1);
-    // A device that cannot keep up gets fewer pixels, which nobody sees in something this soft.
+    // A device that cannot keep up gets fewer pixels: a softer outline, the same solid.
     if (fps === 60 && gap < 200) slow = slow * 0.98 + (gap > 24 ? 0.02 : 0);
     if (slow > 0.8 && quality > 0.2) { quality = Math.max(0.2, quality * 0.7); slow = 0; resize(); }
     const steps = Math.ceil(dt / 0.012);

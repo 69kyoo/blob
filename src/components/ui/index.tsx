@@ -34,12 +34,12 @@ export function Button({ look = "lit", busy, size = "md", className, children, d
   const button = (
     <button type={type} disabled={disabled || busy} aria-busy={busy || undefined}
       className={cx(
-        "relative inline-flex w-full select-none items-center justify-center gap-2 rounded-full font-medium transition-[background-color,box-shadow,opacity,scale] duration-300 ease-flow active:scale-[0.97] disabled:opacity-50",
+        "relative inline-flex w-full select-none items-center justify-center gap-2 rounded-full font-medium transition-[background-color,box-shadow,opacity,translate] duration-200 ease-flow active:translate-y-[3px] disabled:opacity-50",
         size === "md" ? "min-h-12 px-6" : "min-h-11 px-4 text-sm",
-        look === "lit" && "lit glow hover:shadow-[0_8px_40px_-4px_rgb(var(--glow)/0.75)]",
-        look === "quiet" && "bg-press text-ink hover:shadow-[0_0_30px_-6px_rgb(var(--glow)/0.5)]",
+        look === "lit" && "lit key-lit",
+        look === "quiet" && "key bg-press text-ink",
         look === "bare" && "text-soft hover:bg-press hover:text-ink",
-        look === "bad" && "bg-bad text-paper", className)}
+        look === "bad" && "key bg-bad text-paper", className)}
       {...rest}>
       <span className={cx("inline-flex items-center gap-2", busy && "opacity-0")}>{children}</span>
       {busy && <span className="absolute inset-0 grid place-items-center"><Dots /></span>}
@@ -70,7 +70,7 @@ export function Dots({ label = "Working" }: { label?: string }) {
   );
 }
 
-const fieldLook = "w-full rounded-3xl bg-veil px-5 text-ink placeholder:text-faint outline-none transition-shadow duration-500 ease-flow focus:shadow-[0_0_0_2px_var(--accent),0_0_44px_-6px_rgb(var(--glow)/0.6)] aria-invalid:shadow-[0_0_0_2px_var(--bad)]";
+const fieldLook = "well w-full rounded-3xl bg-veil px-5 text-ink placeholder:text-faint outline-none transition-shadow duration-500 ease-flow focus:shadow-[0_0_0_2px_var(--accent),0_0_44px_-6px_rgb(var(--glow)/0.6)] aria-invalid:shadow-[0_0_0_2px_var(--bad)]";
 type Shared = { label: string; hint?: ReactNode; error?: string | null; end?: ReactNode; hideLabel?: boolean };
 function Frame({ id, label, hint, error, hideLabel, children }: Shared & { id: string; children: ReactNode }) {
   return (
@@ -109,8 +109,8 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
     <div className="flex min-h-12 items-center justify-between gap-6">
       <label htmlFor={id} className={cx("grid flex-1", disabled && "opacity-60")}><span>{label}</span>{hint && <span className="text-sm text-faint">{hint}</span>}</label>
       <button id={id} type="button" role="switch" aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
-        className={cx("flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-[background-color,box-shadow] duration-500 ease-flow disabled:opacity-50", checked ? "justify-end bg-fill glow" : "justify-start bg-line")}>
-        <motion.span layout transition={springy} className="size-6 rounded-full bg-white" />
+        className={cx("flex h-8 w-14 shrink-0 items-center rounded-full p-1 transition-[background-color,box-shadow] duration-500 ease-flow disabled:opacity-50", checked ? "justify-end bg-fill glow" : "well justify-start bg-line")}>
+        <motion.span layout transition={springy} className="size-6 rounded-full bg-white shadow-[inset_0_-3px_4px_rgb(90_0_150/0.22),0_3px_6px_rgb(40_0_70/0.4)]" />
       </button>
     </div>
   );
@@ -120,7 +120,7 @@ export function Switch({ checked, onChange, label, hint, disabled }: { checked: 
 export function Segmented<T extends string>({ value, onChange, options, label }: { value: T; onChange: (v: T) => void; options: { value: T; label: ReactNode }[]; label: string }) {
   const id = useId();
   return (
-    <div role="radiogroup" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-veil p-1">
+    <div role="radiogroup" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-veil p-1 well">
       {options.map((o) => (
         <label key={o.value} className={cx("relative grid min-h-11 flex-1 place-items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent", value === o.value ? "text-on-fill" : "text-soft hover:text-ink")}>
           <input type="radio" name={id} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
@@ -167,7 +167,8 @@ function Sheet({ onClose, title, children, wide }: { onClose: () => void; title:
       onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <motion.div ref={box} role="dialog" aria-modal="true" aria-labelledby={id} tabIndex={-1}
         className={cx("lifted relative flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-raised pb-[env(safe-area-inset-bottom)] outline-none sm:rounded-[2rem]", wide ? "sm:max-w-2xl" : "sm:max-w-md")}
-        initial={{ y: 40, opacity: 0, scale: 0.97 }} animate={{ y: 0, opacity: 1, scale: 1 }} exit={{ y: 30, opacity: 0, scale: 0.98 }} transition={{ duration: 0.45, ease: flow }}>
+        style={{ transformPerspective: 1100, transformOrigin: "50% 100%" }}
+        initial={{ y: 60, z: -260, rotateX: 24, opacity: 0 }} animate={{ y: 0, z: 0, rotateX: 0, opacity: 1 }} exit={{ y: 40, z: -160, rotateX: 14, opacity: 0, transition: { duration: 0.25, ease: flow } }} transition={{ duration: 0.6, ease: flow }}>
         <header className="flex items-center justify-between gap-4 py-4 pl-7 pr-4">
           <h2 id={id} className="text-xl font-medium">{title}</h2>
           <IconButton label="Close" onClick={onClose}><X /></IconButton>
@@ -219,8 +220,8 @@ export function Menu({ trigger, children, align = "end" }: { trigger: (p: { onCl
       {trigger({ onClick: () => { setUp(root.current!.getBoundingClientRect().bottom > innerHeight - 260); setOpen((o) => !o); }, "aria-expanded": open, "aria-haspopup": "menu" })}
       <AnimatePresence>
         {open && (
-          <motion.div role="menu" initial={{ opacity: 0, scale: 0.92 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} transition={{ duration: 0.22, ease: flow }}
-            style={{ transformOrigin: `${up ? "bottom" : "top"} ${align === "end" ? "right" : "left"}` }}
+          <motion.div role="menu" initial={{ opacity: 0, scale: 0.92, rotateX: up ? 28 : -28 }} animate={{ opacity: 1, scale: 1, rotateX: 0 }} exit={{ opacity: 0, scale: 0.95, rotateX: up ? 14 : -14 }} transition={{ duration: 0.22, ease: flow }}
+            style={{ transformPerspective: 700, transformOrigin: `${up ? "bottom" : "top"} ${align === "end" ? "right" : "left"}` }}
             className={cx("lifted absolute z-40 min-w-48 rounded-3xl bg-raised p-1.5", up ? "bottom-full mb-1" : "top-full mt-1", align === "end" ? "right-0" : "left-0")}>
             <MenuClose value={shut}>{children}</MenuClose>
           </motion.div>

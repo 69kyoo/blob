@@ -58,13 +58,13 @@ export function BlobCanvas({ ref, look, calm }: { ref: Ref<BlobHandle>; look: Lo
 /** How the light thins from centre to edge, in percent, measured from the brand reference. */
 const FADE = [[0, 100], [14, 98], [22, 92], [32, 80], [43, 62], [53, 42], [64, 24], [75, 11], [86, 4], [100, 0]] as const;
 
-/** Without WebGL: the same light as a gradient. */
+/** Without WebGL: the same light as a gradient, with a lamp mirrored in it. */
 function Plain({ station: s, look }: { station: Station; look: Look }) {
   const a = AURAS[s.aura ?? look.aura], stretch = Math.sqrt(s.stretch ?? 1);
   const style: CSSProperties = {
     left: `${s.x * 100}%`, top: `${s.y * 100}%`, opacity: s.intensity ?? 1,
     width: `${s.size * stretch * 200}vmin`, height: `${(s.size / stretch) * 200}vmin`,
-    background: `radial-gradient(closest-side, ${FADE.map(([at, light]) => `color-mix(in srgb, ${at < 40 ? a.core : a.mid} ${light}%, transparent) ${at}%`).join(", ")})`,
+    background: `radial-gradient(12% 8% at 42% 36%, rgb(255 255 255 / 0.75), transparent), radial-gradient(closest-side, ${FADE.map(([at, light]) => `color-mix(in srgb, ${at < 40 ? a.core : a.mid} ${light}%, transparent) ${at}%`).join(", ")})`,
     transition: "left 1.1s, top 1.1s, width 1.1s, height 1.1s, opacity 0.8s", transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
   };
   return <div className="absolute -translate-x-1/2 -translate-y-1/2" style={style} />;

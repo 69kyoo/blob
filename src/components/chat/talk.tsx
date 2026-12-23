@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { useStation } from "@/components/blob/stage";
+import { Plane } from "@/components/depth";
 import { Button, cx, flow, Words } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { useKeyboardInset, useMedia, useWidth } from "@/lib/chat/media";
@@ -56,12 +57,14 @@ function Shell() {
   const middle = (left + (width - left - side) / 2) / width;
   useStation(openId ? { x: middle, y: 1.02, size: 0.5, stretch: 2.6, intensity: 0.32 }
     : phone ? { x: 0.5, y: 1.02, size: 0.75, stretch: 1.6, intensity: 0.45 }
-    : { x: middle, y: 0.48, size: 0.66, stretch: 1.15, intensity: 0.6 });
+    : { x: middle, y: 0.48, size: 0.66, stretch: 1.15, intensity: 0.76 });
 
   return (
     <div className="fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--keyboard,0px))] overflow-hidden">
-      <aside aria-label="Conversation list" className={cx("h-full w-full shrink-0 transition-[opacity,visibility] duration-300 ease-flow md:w-[17.5rem] lg:w-[21.25rem]", openId && "max-md:invisible max-md:opacity-0")}>
-        <ConversationList openId={openId} phone={phone} />
+      <aside aria-label="Conversation list" className={cx("h-full w-full shrink-0 transition-[opacity,visibility,transform] duration-500 ease-flow md:w-[17.5rem] md:p-3 lg:w-[21.25rem] lg:p-4", openId && "max-md:invisible max-md:opacity-0 max-md:[transform:perspective(900px)_translateZ(-220px)_rotateY(12deg)]")}>
+        <Plane turn={phone ? 0 : 7} follow={phone ? 0 : 3} origin="0% 50%" className="h-full md:sheet md:rounded-[2.25rem]">
+          <ConversationList openId={openId} phone={phone} />
+        </Plane>
       </aside>
       <main className={cx("relative h-full min-w-0 flex-1 max-md:absolute max-md:inset-0", !openId && "max-md:pointer-events-none")}>
         <AnimatePresence initial={false}>
@@ -90,10 +93,10 @@ function Home() {
   const status = useChat((s) => s.status);
   const empty = useChat((s) => s.items.length === 0);
   return (
-    <div className="grid h-full place-content-center justify-items-center gap-4 px-10 text-center max-md:hidden">
+    <Plane follow={9} className="grid h-full place-content-center justify-items-center gap-4 px-10 text-center max-md:hidden">
       <Words as="h2" text={community?.welcome_message || "You made it in. Say something."} className="wide max-w-[16ch] text-4xl lg:text-5xl" />
-      {status === "ready" && <p className="max-w-[26ch] text-balance text-ink/80">{empty ? "Search for someone on the left to start talking." : "Pick a conversation, or find someone new."}</p>}
-    </div>
+      {status === "ready" && <p className="max-w-[26ch] text-balance text-ink">{empty ? "Search for someone on the left to start talking." : "Pick a conversation, or find someone new."}</p>}
+    </Plane>
   );
 }
 

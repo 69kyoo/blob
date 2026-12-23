@@ -26,7 +26,7 @@ const words: Record<Step, { title: string; body: string }> = {
 
 /** Where the Blob goes for each question. x and y are fractions of the anchor's height, away from its centre. size is the Blob's height, also in anchor heights. */
 const poses: Record<Step, { x: number; y: number; size: number; stretch: number; held: number }> = {
-  name: { x: 0, y: 0, size: 0.92, stretch: 2.1, held: 1 },
+  name: { x: 0, y: 0, size: 1.16, stretch: 2.1, held: 1 },
   picture: { x: 0, y: -0.02, size: 1.12, stretch: 1, held: 0.62 },
   bio: { x: -0.1, y: 0.05, size: 0.86, stretch: 1.25, held: 0.44 },
   light: { x: 0.04, y: 0, size: 1.18, stretch: 1, held: 0.5 },
@@ -190,7 +190,7 @@ export function Onboarding() {
                     {step === "review" ? (
                       <button type="button" onClick={() => go(1, true)} aria-label="Change your picture" className="group relative rounded-full">
                         <Avatar of={look} preview={pic.picture === undefined ? undefined : pic.picture?.url ?? null} size={side} />
-                        <span className="absolute bottom-0 right-0 grid size-11 place-items-center rounded-full bg-raised text-accent shadow-lg transition-transform duration-300 group-hover:scale-110"><Pencil className="size-4.5" /></span>
+                        <span className="absolute bottom-0 right-0 grid size-11 place-items-center key rounded-full bg-raised text-accent transition-transform duration-300 group-hover:scale-110"><Pencil className="size-4.5" /></span>
                       </button>
                     ) : (
                       <motion.span className="grid" initial={false} transition={{ type: "spring", stiffness: 90, damping: 16 }}
@@ -289,11 +289,11 @@ function Held({ children }: { children: ReactNode }) {
 }
 /** Keeps white words readable even where the Blob is thin or could not be drawn. Large enough to cover the corners of its parent. */
 function Backing({ core }: { core: string }) {
-  return <span aria-hidden className="absolute inset-[-42%]" style={{ background: `radial-gradient(closest-side, ${core} 78%, ${core}88 88%, transparent)` }} />;
+  return <span aria-hidden className="absolute -inset-x-[12%] -inset-y-[22%]" style={{ background: `radial-gradient(closest-side, ${core} 45%, ${core}99 72%, transparent)` }} />;
 }
 function fit(name: string, width: number) {
   const longest = Math.max(...name.split(/\s+/).map((w) => w.length), Math.ceil(name.length / 3), 4);
-  return Math.max(18, Math.min(width / (longest * 0.7), 84));
+  return Math.max(18, Math.min(width / (longest * 0.82), 84));
 }
 
 function Count({ of }: { of: number }) {

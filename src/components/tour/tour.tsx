@@ -4,6 +4,7 @@ import { createPortal } from "react-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { SendHorizontal, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { BlobCanvas, type BlobHandle } from "@/components/blob/canvas";
 import { AuraPicker, FormPicker, ThemePicker } from "@/components/settings/pickers";
 import { Button, Dots, Field, IconButton, Words, cx, flow, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
@@ -14,7 +15,7 @@ const person = (name: string, aura: AuraKey): Person => ({ name, look: { display
 const cast = [person("Echo", "indigo"), person("Ember", "rose"), person("Tide", "dusk")] as const;
 const echo = cast[0];
 
-/** `light`: where the glow behind the scene rests, as fractions of the viewport from its centre. */
+/** `light`: where the Blob behind the scene rests, as fractions of the viewport from its centre. */
 const steps = [
   { title: "Say something", body: "Write to Echo and press Enter. Echo is a practice partner, not a member.", done: "Sent, and answered.", light: { x: -0.1, y: 0.3, w: 1.5 } },
   { title: "Answer one message", body: "Press Reply under something Echo said. Your answer keeps a piece of it.", done: "Now it's clear what you're answering.", light: { x: -0.25, y: 0, w: 1 } },
@@ -61,6 +62,10 @@ function Scene({ onClose }: { onClose: () => void }) {
   const step = steps[at]!;
   const last = at === steps.length - 1;
   const color = AURAS[aura];
+  const blob = useRef<BlobHandle>(null);
+  const { x, y, w } = step.light;
+  useEffect(() => blob.current?.go({ x: 0.5 + x, y: 0.5 + y, size: 0.72 * Math.sqrt(w), stretch: w, intensity: 0.26 }), [x, y, w]);
+  useEffect(() => { if (beat) blob.current?.pulse(0.5); }, [beat]);
 
   function finish(i: number) {
     setBeat((b) => b + 1);
@@ -103,11 +108,7 @@ function Scene({ onClose }: { onClose: () => void }) {
     <motion.div ref={root} role="dialog" aria-modal="true" aria-labelledby={id}
       className="fixed inset-0 z-50 flex h-dvh flex-col overflow-hidden bg-paper"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: flow }}>
-      <motion.div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 -ml-[60vmin] -mt-[60vmin] size-[120vmin]" initial={false}
-        animate={{ x: `${step.light.x * 100}vw`, y: `${step.light.y * 100}dvh`, scaleX: step.light.w }} transition={{ type: "spring", stiffness: 40, damping: 14 }}>
-        <motion.div key={beat} className="size-full" initial={beat ? { scale: 1.22, opacity: 0.4 } : { scale: 0.3, opacity: 0 }} animate={{ scale: 1, opacity: 0.22 }} transition={{ duration: 1.4, ease: flow }}
-          style={{ background: `radial-gradient(closest-side, ${color.core}, ${color.mid} 38%, ${color.mid}40 66%, transparent)` }} />
-      </motion.div>
+      <BlobCanvas ref={blob} look={{ aura, form }} calm={calm} />
 
       <header className="relative z-10 grid gap-2 pl-[max(1.25rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-8">
         <div className="flex items-center justify-between gap-4">
@@ -222,7 +223,7 @@ function Practice({ chat, at }: { chat: ReturnType<typeof usePractice>; at: numb
                 {l.gone ? (
                   <motion.p initial={{ opacity: 0, filter: "blur(10px)" }} animate={{ opacity: 1, filter: "blur(0px)" }} transition={{ duration: 0.6 }} className="rounded-3xl bg-veil px-5 py-3 text-soft">Message deleted</motion.p>
                 ) : (
-                  <div className={cx("max-w-full rounded-3xl px-5 py-3 [overflow-wrap:anywhere]", l.mine ? "lit" : "bg-veil", mode.kind !== "new" && mode.line.id === l.id && "glow")}>
+                  <div className={cx("max-w-full rounded-3xl px-5 py-3 [overflow-wrap:anywhere]", l.mine ? "lit glow" : "solid bg-veil", mode.kind !== "new" && mode.line.id === l.id && "glow")}>
                     {l.quote && <p className="mb-1.5 line-clamp-2 rounded-2xl bg-black/20 px-3 py-1.5 text-sm">{l.quote}</p>}
                     <p>{l.text}{l.edited && <span className="ml-2 text-sm">(edited)</span>}</p>
                   </div>

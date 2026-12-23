@@ -4,8 +4,10 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { useStation } from "@/components/blob/stage";
+import { Plane } from "@/components/depth";
 import { cx, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
+import { useMedia } from "@/lib/chat/media";
 import { SECTIONS, allowed, openTo, type Section } from "./sections";
 
 export function Shell({ children }: { children: ReactNode }) {
@@ -13,6 +15,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
   const line = useRef<HTMLUListElement>(null);
+  const wide = useMedia("(min-width: 1024px)");
   useStation({ x: 0.98, y: 0.02, size: 0.75, intensity: 0.28 });
 
   const here = Object.values<Section>(SECTIONS).find((s) => s.href === path);
@@ -31,10 +34,11 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [path]);
 
   return (
-    <div className="relative mx-auto min-h-dvh w-full max-w-6xl px-5 pb-[max(6rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 lg:grid lg:grid-cols-[11rem_minmax(0,1fr)] lg:gap-16 lg:pt-12">
+    <div className="relative mx-auto min-h-dvh w-full max-w-6xl px-5 pb-[max(6rem,env(safe-area-inset-bottom))] pt-[max(1rem,env(safe-area-inset-top))] sm:px-8 lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:gap-16 lg:pt-12">
       <div className="lg:sticky lg:top-12 lg:self-start">
+        <Plane turn={wide ? 9 : 0} follow={wide ? 4 : 0} origin="0% 50%" className="lg:sheet lg:rounded-[2.25rem] lg:px-6 lg:py-5">
         <Link href="/" className="inline-flex min-h-11 items-center rounded-full text-sm text-soft transition-colors hover:text-ink">Back to messages</Link>
-        <nav aria-label="Control room" className="-mx-5 sm:-mx-8 lg:mx-0 lg:mt-8">
+        <nav aria-label="Control room" className="-mx-5 sm:-mx-8 lg:mx-0 lg:mt-4">
           <ul ref={line} className="relative flex gap-1 overflow-x-auto px-3 py-3 [scrollbar-width:none] sm:px-6 lg:-ml-5 lg:flex-col lg:overflow-visible lg:p-0">
             {openTo(access).map((s) => {
               const now = s.href === path;
@@ -50,6 +54,7 @@ export function Shell({ children }: { children: ReactNode }) {
             })}
           </ul>
         </nav>
+        </Plane>
       </div>
       <main className="min-w-0 pt-6 lg:pt-1">{children}</main>
     </div>

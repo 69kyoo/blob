@@ -56,7 +56,7 @@ export function ConversationList({ openId, phone }: { openId: string | null; pho
           <Search aria-hidden className="pointer-events-none absolute left-4.5 top-1/2 size-4.5 -translate-y-1/2 text-faint" />
           <input type="search" aria-label="Search conversations and people" placeholder="Find a chat or a person" value={term} onChange={(e) => setTerm(e.target.value)} autoComplete="off" spellCheck={false} enterKeyHint="search"
             onKeyDown={(e) => { if (e.key === "Escape" && term) { e.stopPropagation(); setTerm(""); } }}
-            className="h-12 w-full rounded-full bg-veil pl-12 pr-12 outline-none transition-shadow duration-500 ease-flow placeholder:text-faint focus:shadow-[0_0_0_2px_var(--accent),0_0_44px_-6px_rgb(var(--glow)/0.6)] [&::-webkit-search-cancel-button]:hidden" />
+            className="well h-12 w-full rounded-full bg-veil pl-12 pr-12 outline-none transition-shadow duration-500 ease-flow placeholder:text-faint focus:shadow-[0_0_0_2px_var(--accent),0_0_44px_-6px_rgb(var(--glow)/0.6)] [&::-webkit-search-cancel-button]:hidden" />
           {term && <IconButton label="Clear search" className="absolute! right-0.5 top-0.5" onClick={() => setTerm("")}><X /></IconButton>}
         </div>
       </header>

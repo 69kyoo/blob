@@ -90,7 +90,7 @@ export function Composer({ id, name, silent, mode, onMode, onSend, onEdit, onEdi
       </AnimatePresence>
       {silent ? <p role="status" className="rounded-[1.75rem] bg-veil px-6 py-4 text-center text-soft">{silent}</p> : (
         <form onSubmit={(e) => { e.preventDefault(); submit(); }}
-          className="relative flex items-end rounded-[1.75rem] bg-raised shadow-[0_4px_36px_-8px_rgb(var(--glow)/0.4)] transition-shadow duration-500 ease-flow focus-within:shadow-[0_0_0_2px_var(--accent),0_4px_60px_-6px_rgb(var(--glow)/0.7)]">
+          className="relative flex items-end lifted rounded-[1.75rem] bg-raised transition-shadow duration-500 ease-flow focus-within:shadow-[0_0_0_2px_var(--accent),0_6px_0_1px_var(--edge),0_24px_60px_-10px_rgb(var(--glow)/0.7)]">
           <textarea ref={box} rows={1} value={text} onChange={(e) => change(e.target.value)} onKeyDown={key} aria-label={editing ? "Edit message" : `Message ${name}`}
             aria-invalid={length > LIMIT || undefined} placeholder={editing ? "" : `Message ${name}`} enterKeyHint={touch ? "enter" : "send"}
             className="block max-h-[13.5rem] min-h-14 w-full resize-none overflow-y-auto bg-transparent py-4 pl-6 pr-2 leading-6 outline-none placeholder:truncate placeholder:text-faint" />

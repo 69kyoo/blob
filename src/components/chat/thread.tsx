@@ -4,6 +4,7 @@ import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { ChevronLeft, PanelRight } from "lucide-react";
 import { BadgeOf } from "@/components/avatar";
 import { useBlob } from "@/components/blob/stage";
+import { Plane } from "@/components/depth";
 import { Confirm, Dialog, Dots, flow, IconButton, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { leave } from "@/lib/chat/nav";
@@ -120,7 +121,7 @@ export function DetailsPanel({ c, open, onClose }: { c: Conversation; open: bool
       <AnimatePresence initial={false}>
         {open && (
           <motion.aside key="details" aria-label="Details" initial={{ width: 0, opacity: 0 }} animate={{ width: 340, opacity: 1 }} exit={{ width: 0, opacity: 0 }} transition={{ duration: 0.5, ease: flow }} className="h-full shrink-0 overflow-hidden">
-            <div className="h-full w-[340px] overflow-y-auto overscroll-contain px-6 pb-10 pt-8 [mask-image:linear-gradient(transparent,#000_2rem,#000_calc(100%-2rem),transparent)]"><Details key={c.id} c={c} onReport={setReport} onClose={onClose} /></div>
+            <div className="h-full w-[340px] p-4"><Plane turn={-7} origin="100% 50%" className="sheet h-full overflow-hidden rounded-[2.25rem]"><div className="h-full overflow-y-auto overscroll-contain px-5 pb-10 pt-8 [mask-image:linear-gradient(transparent,#000_2rem,#000_calc(100%-2rem),transparent)]"><Details key={c.id} c={c} onReport={setReport} onClose={onClose} /></div></Plane></div>
           </motion.aside>
         )}
       </AnimatePresence>

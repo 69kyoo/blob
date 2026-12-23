@@ -99,17 +99,17 @@ export const Bubble = memo(function Bubble({ m, mine, first, last, group, fresh,
       onClickCapture={(e) => { if (held.current && row.current?.contains(e.target as Node)) { held.current = false; e.preventDefault(); e.stopPropagation(); } }}
       onContextMenu={(e) => { if (matchMedia("(pointer: coarse)").matches && !(e.target as Element).closest("a")) e.preventDefault(); }}
       className={cx("group/row relative flex w-full touch-pan-y items-end gap-3 px-3 outline-none pointer-coarse:select-none pointer-coarse:[-webkit-touch-callout:none] sm:px-5",
-        mine ? "justify-end" : "justify-start", first ? "pt-4" : "pt-1", active && "z-10")}>
+        mine ? "justify-end" : "justify-start", first ? "pt-4" : "pt-1.5", !active && "drum", active && "z-10")}>
       {canReply && <motion.span aria-hidden style={{ opacity: hint, scale: hint }} className="pointer-events-none absolute left-3 top-1/2 text-accent pointer-fine:hidden"><CornerUpLeft className="size-5" /></motion.span>}
       {!mine && group && <span className="w-8 shrink-0 self-end pb-6">{last && <Sender id={m.sender_id} />}</span>}
       <motion.div style={{ x }} className={cx("grid min-w-0 max-w-[82%] sm:max-w-[min(76%,34rem)]", mine ? "justify-items-end" : "justify-items-start")}>
         {first && !mine && group && <Name id={m.sender_id} />}
-        <motion.div initial={fresh ? { opacity: 0, scale: 0.55, y: 26, filter: "blur(14px)" } : false} animate={{ opacity: pending?.status === "failed" ? 0.6 : 1, scale: 1, y: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
-          transition={{ duration: 0.55, ease: flow }} style={{ transformOrigin: mine ? "100% 100%" : "0% 100%" }} className="relative max-w-full">
+        <motion.div initial={fresh ? { opacity: 0, scale: 0.7, y: 34, z: -220, rotateX: -50, filter: "blur(10px)" } : false} animate={{ opacity: pending?.status === "failed" ? 0.6 : 1, scale: 1, y: 0, z: 0, rotateX: 0, filter: "blur(0px)", transitionEnd: { filter: "none" } }}
+          transition={{ duration: 0.55, ease: flow }} style={{ transformPerspective: 800, transformOrigin: mine ? "100% 100%" : "0% 100%" }} className="relative max-w-full">
           <div data-bubble title={`${full(m.created_at)}${m.edited_at ? `, edited ${full(m.edited_at)}` : ""}`}
             className={cx("max-w-full rounded-[1.6rem] px-4.5 py-2.5 transition-shadow duration-700 ease-flow [overflow-wrap:anywhere] group-focus-visible/row:outline-2 group-focus-visible/row:outline-offset-2 group-focus-visible/row:outline-accent",
               "in-data-lit:shadow-[0_0_0_3px_rgb(var(--glow)/0.35),0_0_60px_4px_rgb(var(--glow)/0.75)]",
-              deleted ? "bg-veil text-faint" : mine ? "lit" : "bg-veil",
+              deleted ? "well bg-veil text-faint" : mine ? "lit glow" : "solid bg-veil",
               mine ? [!first && "rounded-tr-lg", !last && "rounded-br-lg"].filter(Boolean).join(" ") : [!first && "rounded-tl-lg", !last && "rounded-bl-lg"].filter(Boolean).join(" "))}>
             {m.reply_to_id && !deleted && <Quote mine={mine} original={original} onJump={() => actions.jump(m.reply_to_id!)} />}
             {deleted ? "Message deleted" : <p className="whitespace-pre-wrap"><Text body={m.body} /></p>}

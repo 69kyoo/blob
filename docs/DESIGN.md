@@ -27,14 +27,19 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
 |---|---|---|
 | Auth broker | Edge Function | Service key in Next.js: one more place to leak it |
 | Delivery | Database broadcast to one private topic per member | `postgres_changes`: evaluates RLS per subscriber per row and is limited sooner |
-| Blob | One small WebGL shader at reduced resolution | SVG/CSS blur filters: costly repaints on phones |
+| Blob | One WebGL shader that adapts its resolution, no 3D library | three.js: hundreds of kilobytes for one object. SVG/CSS blur filters: costly repaints on phones |
 
 ## Visual language
 
-The references show violet light with no edge, and the same light stretched to hold a word.
+The references show violet light, and the same light stretched to hold a word. Here that light has a body.
 So in Blob **light is the container**: whatever has your attention is held by the glow.
 
 - Colour: violet `#B400FF`, magenta `#FF3DCB`, deep `#5A009E`, ink `#1E0638`, paper `#FFFFFF`, night `#0E0317`.
+- Depth: one lamp hangs above the page. The Blob is a ray-marched solid (`blob/shader.ts`) with drops that orbit in front of
+  and behind it. Panels are sheets that stand at an angle and turn a little towards the mouse (`Plane` in `depth.tsx`).
+  Everything you press is a key with a side, everything you fill in is a well (`key`, `key-lit`, `solid`, `well`, `sheet`,
+  `lifted` in `globals.css`). Messages roll over the top edge like paper on a drum. Running text never tilts.
+  With reduced motion the depth stays and the movement stops.
 - Type: one variable family with a width and roundness axis, so words can stretch like the Blob does.
 - The Blob is one persistent object that moves between places: it blooms after sign-in, sits behind the
   composer in a conversation, swells when you send, ripples when someone types.
