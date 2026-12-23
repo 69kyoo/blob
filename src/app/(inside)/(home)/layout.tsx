@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation";
+import { ProfileStage } from "@/components/profile/stage";
 import { AutoTour } from "@/components/tour/tour";
 import { Warnings } from "@/components/warnings";
 import { RealtimeProvider } from "@/lib/realtime";
@@ -10,7 +11,7 @@ export default async function HomeLayout({ children }: { children: React.ReactNo
   if (b?.access.active && !b.me.onboarded_at && b.access.permissions.includes("profile.edit")) redirect("/welcome");
   return (
     <RealtimeProvider>
-      {children}
+      <ProfileStage>{children}</ProfileStage>
       <AutoTour />
       <Warnings />
     </RealtimeProvider>

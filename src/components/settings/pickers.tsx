@@ -118,8 +118,8 @@ export function PicturePicker({ state, has, disabled, onDrag, onChosen, children
   }, [disabled]);
 
   return (
-    <div className="grid gap-3">
-      <div className="flex flex-wrap gap-2">
+    <div className="grid justify-items-center gap-3 text-center">
+      <div className="flex flex-wrap justify-center gap-2">
         <input ref={input} type="file" accept="image/png,image/jpeg,image/webp,image/gif,image/avif" className="hidden" aria-hidden tabIndex={-1}
           onChange={(e) => { latest.current.take(e.target.files?.[0]); e.target.value = ""; }} />
         <Button look="quiet" className="w-auto!" busy={state.busy} disabled={disabled} onClick={() => input.current?.click()}>
@@ -144,7 +144,7 @@ export function AuraPicker({ value, onChange, disabled }: { value: AuraKey; onCh
   const name = useId();
   const shown = (Object.keys(AURAS) as AuraKey[]).filter((k) => !AURAS[k].vip || can("vip.auras") || k === value);
   return (
-    <div role="radiogroup" aria-label="Aura colour" className="grid grid-cols-3 gap-1 sm:grid-cols-[repeat(auto-fit,minmax(3.75rem,1fr))]">
+    <div role="radiogroup" aria-label="Aura colour" className="grid grid-cols-3 gap-1 sm:grid-cols-4">
       {shown.map((k) => (
         <label key={k} className={cx(choice, value === k ? "font-medium text-ink" : "text-soft hover:text-ink", disabled && "opacity-50")}>
           <input type="radio" name={name} className="sr-only" checked={value === k} disabled={disabled} onChange={() => onChange(k)} />

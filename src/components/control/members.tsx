@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { Search } from "lucide-react";
 import { Avatar } from "@/components/avatar";
+import { ProfileButton } from "@/components/profile/stage";
 import { useBlob } from "@/components/blob/stage";
 import { Button, Dialog, Field, Switch } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -102,7 +103,7 @@ function Panel({ m, roles, given, reload, onClose }: { m: AdminMember; roles: Ro
   return (
     <div className="grid gap-10 pt-2">
       <div className="flex items-center gap-6">
-        <Avatar of={m} size={76} className="ml-2" />
+        <ProfileButton id={m.id} onOpen={onClose} name={m.display_name} className="ml-2"><Avatar of={m} size={76} /></ProfileButton>
         <div className="grid min-w-0 grid-cols-1 text-sm text-soft"><span className="truncate text-base text-ink">@{m.username}</span><span>Joined {when(m.created_at)}</span><span>{seen(m)}</span></div>
       </div>
       {!below && <p className="text-soft">{self ? "This is you. Someone with a higher role has to change your roles or restrictions." : `${m.display_name} ranks level with you or above, so you can't change anything here.`}</p>}

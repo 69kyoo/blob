@@ -4,11 +4,15 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { changePassword, signOut } from "@/app/enter/actions";
-import { Avatar, RoleBadge } from "@/components/avatar";
+import { RoleBadge } from "@/components/avatar";
 import { Cell, useBlob, useWear } from "@/components/blob/stage";
 import { Tour } from "@/components/tour/tour";
-import { Button, Field, IconButton, Switch, TextArea, Words, flow } from "@/components/ui";
-import { Plane } from "@/components/depth";
+import { Button, Field, IconButton, Segmented, Switch, TextArea, Words, flow } from "@/components/ui";
+import { Effect } from "@/components/profile/effect";
+import { Portrait } from "@/components/profile/portrait";
+import { AboutParts, LightParts, StyleParts, Surprise, WorldParts } from "@/components/profile/studio";
+import { usePlace, world } from "@/components/world/world";
+import { goodLink, sameDecor, tidy, tintOf, type Decor } from "@/lib/decor";
 import { useApp } from "@/lib/app";
 import { signedOut } from "@/lib/tabs";
 import { explain, wait } from "@/lib/errors";
@@ -29,38 +33,46 @@ function useWide() {
   return wide;
 }
 
+type PartKey = "about" | "light" | "style" | "world" | "app";
+const PARTS: { value: PartKey; label: string }[] = [{ value: "about", label: "About" }, { value: "light", label: "Light" }, { value: "style", label: "Style" }, { value: "world", label: "World" }, { value: "app", label: "App" }];
+
 export function SettingsPage() {
-  const { me, settings, saveSettings, can, toast } = useApp();
+  const { me, settings, saveSettings, can, toast, calm } = useApp();
   const blob = useBlob();
   const save = useSaveLook();
   const pic = usePicture();
   const wide = useWide();
   const mayEdit = can("profile.edit");
-  const stored = { display_name: me.display_name, bio: me.bio, aura: me.aura, aura_form: me.aura_form };
+  const stored = { display_name: me.display_name, bio: me.bio, aura: me.aura, aura_form: me.aura_form, decor: me.decor ?? {} };
   const [edit, setEdit] = useState<Partial<typeof stored>>({});
   const [saved, setSaved] = useState<Picture>(undefined); // keeps showing the local copy after it was uploaded
   const [phase, setPhase] = useState<"uploading" | "saving" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [touring, setTouring] = useState(false);
+  const [part, setPart] = useState<PartKey>("about");
 
   const now = { ...stored, ...edit };
-  const look = { ...now, display_name: now.display_name.trim() || me.username, avatar_path: me.avatar_path };
+  const look = { ...now, username: me.username, display_name: now.display_name.trim() || me.username, avatar_path: me.avatar_path, decor: tidy(now.decor) };
+  const decor = look.decor;
   const preview = pic.picture === undefined ? undefined : pic.picture?.url ?? null;
   const has = pic.picture === undefined ? !!me.avatar_path : !!pic.picture;
   const newPicture = pic.picture !== saved && !(pic.picture === null && !me.avatar_path);
-  const dirty = newPicture || now.display_name.trim() !== me.display_name || now.bio.trim() !== me.bio || now.aura !== me.aura || now.aura_form !== me.aura_form;
-  const nameless = !now.display_name.trim();
+  const dirty = newPicture || now.display_name.trim() !== me.display_name || now.bio.trim() !== me.bio || now.aura !== me.aura || now.aura_form !== me.aura_form || !sameDecor(now.decor, stored.decor);
+  const nameless = !now.display_name.trim(), badLink = !!decor.link && !goodLink(decor.link);
 
   useWear(now.aura, now.aura_form);
+  // the camera goes where the choice is, as soon as it is made
+  usePlace(decor.scene ?? "camp", part === "app" ? null : decor.sky ?? null);
 
   const change = (patch: Partial<typeof stored>) => { setEdit((e) => ({ ...e, ...patch })); setError(null); };
+  const parts = { value: now.decor, disabled: !mayEdit || !!phase, onChange: (patch: Decor) => { setEdit((e) => ({ ...e, decor: { ...(e.decor ?? stored.decor), ...patch } })); setError(null); } };
   async function submit() {
-    if (nameless || phase || pic.busy || !dirty) return;
+    if (nameless || badLink || phase || pic.busy || !dirty) return;
     const picture = pic.picture;
     setError(null);
     try {
-      await save({ display_name: now.display_name.trim(), bio: now.bio.trim(), aura: now.aura, aura_form: now.aura_form }, newPicture ? picture : undefined, setPhase);
+      await save({ display_name: now.display_name.trim(), bio: now.bio.trim(), aura: now.aura, aura_form: now.aura_form, ...(sameDecor(decor, stored.decor) ? {} : { decor }) }, newPicture ? picture : undefined, setPhase);
       setSaved(picture);
       setEdit({});
       blob.pulse(0.6);
@@ -79,68 +91,75 @@ export function SettingsPage() {
   }
   const locked = !mayEdit || !!phase;
 
+  const portrait = (size: number) => (
+    <motion.div animate={{ scale: dragging ? 1.06 : 1, opacity: pic.busy ? 0.6 : 1 }} className="w-full"><Portrait of={look} preview={preview} size={size} /></motion.div>
+  );
+  const air = decor.effect && <Effect kind={decor.effect} {...tintOf(look)} calm={calm} />;
+
   return (
-    <main className="fixed inset-0 flex p-3 md:p-[clamp(1.75rem,4.6vmin,3rem)] lg:gap-[clamp(3rem,4.6vw,4.5rem)]">
+    <main className="fixed inset-0 flex justify-center p-3 md:p-[clamp(1.75rem,6.5vmin,4.5rem)] lg:gap-[clamp(3rem,4.6vw,4.5rem)]">
       {wide && (
-        <div className="grid w-[min(27vw,24rem)] shrink-0 place-items-center">
-          <Cell name="list" round className="grid aspect-[0.86] w-full content-center justify-items-center gap-5 px-8 text-center">
-            <motion.span className="grid" animate={{ scale: dragging ? 1.1 : 1, opacity: pic.busy ? 0.6 : 1 }}><Plane follow={22}><Avatar of={look} preview={preview} size={148} /></Plane></motion.span>
-            <div className="min-w-0 max-w-full">
-              <p className="wide text-2xl [overflow-wrap:anywhere]">{look.display_name}</p>
-              <p className="mt-1 text-soft">@{me.username}</p>
-              {now.bio.trim() && <p className="mt-3 line-clamp-4 whitespace-pre-line text-sm [overflow-wrap:anywhere]">{now.bio.trim()}</p>}
-            </div>
-          </Cell>
-        </div>
+        <Cell name="list" role="complementary" aria-label="How people see you" className="h-fit max-h-full w-[22rem] shrink-0 self-center overflow-hidden">
+          {air}
+          <div className="relative max-h-[calc(100dvh-2*clamp(1.75rem,6.5vmin,4.5rem))] overflow-y-auto overflow-x-hidden px-7 py-12 [scrollbar-width:none]">{portrait(148)}</div>
+        </Cell>
       )}
-      <Cell name="main" from="list" className="h-full flex-1">
-      <div className="fades h-full overflow-y-auto overscroll-contain px-6 pb-32 pt-[max(1.75rem,env(safe-area-inset-top))] sm:px-10 lg:pt-12">
-      <div className="mx-auto max-w-xl">
-      <Link href="/" className="-ml-3 inline-flex min-h-11 items-center gap-1 rounded-full pl-2 pr-4 text-soft transition-colors hover:bg-press hover:text-ink"><ChevronLeft className="size-5" />Conversations</Link>
-      <Words as="h1" text="Settings" className="wide mt-3 text-[clamp(2.25rem,8vw,4rem)]" />
-      {!wide && (
-        <div className="mt-8 flex items-center gap-6">
-          <motion.span className="grid shrink-0" animate={{ scale: dragging ? 1.1 : 1, opacity: pic.busy ? 0.6 : 1 }}><Avatar of={look} preview={preview} size={104} /></motion.span>
-          <div className="min-w-0"><p className="text-2xl font-medium leading-tight [overflow-wrap:anywhere]">{look.display_name}</p><p className="text-soft">@{me.username}</p></div>
+      <Cell name="main" from="list" className="h-full max-w-[42rem] flex-1">
+      <div className="fades h-full overflow-y-auto overscroll-contain px-6 pb-36 pt-[max(1.5rem,env(safe-area-inset-top))] sm:px-10 lg:pt-10">
+      <div className="mx-auto max-w-lg">
+        <div className="relative flex min-h-11 items-center justify-center">
+          <Link href="/" aria-label="Back to conversations" title="Back to conversations" className="absolute left-0 grid size-11 place-items-center rounded-full text-soft transition-colors hover:bg-press hover:text-ink"><ChevronLeft className="size-5" /></Link>
+          <Words as="h1" text={part === "app" ? "Settings" : "Your profile"} className="wide text-2xl sm:text-3xl" />
         </div>
-      )}
-        <div className="mt-12 grid gap-16">
-          <form id="profile" noValidate onSubmit={(e) => { e.preventDefault(); void submit(); }}>
-            <Part title="Profile">
-              {!mayEdit && <p className="text-soft">Your role doesn't allow profile changes right now.</p>}
-              <PicturePicker state={pic} has={has} disabled={locked} onDrag={setDragging} onChosen={() => blob.pulse(0.5)}><span className="pointer-coarse:hidden">You can also drop a picture on this page, or paste it.</span></PicturePicker>
-              <Field label="Display name" value={now.display_name} maxLength={40} autoComplete="nickname" spellCheck={false} disabled={locked}
-                error={nameless ? "Enter a name so people know who is writing." : null} hint={`Your username is @${me.username}. It can't be changed.`}
-                onChange={(e) => change({ display_name: e.target.value })} />
-              <TextArea label="Bio" rows={4} value={now.bio} maxLength={280} disabled={locked} onChange={(e) => change({ bio: e.target.value })}
-                hint={<><span aria-hidden>{now.bio.length} of 280</span><span className="sr-only">Up to 280 characters</span></>} />
-              <div className="grid gap-2">
-                <p className="text-sm text-soft">Aura</p>
-                <AuraPicker value={now.aura} disabled={locked} onChange={(aura) => { change({ aura }); blob.pulse(0.3); }} />
-                <FormPicker value={now.aura_form} aura={now.aura} disabled={locked} onChange={(aura_form) => change({ aura_form })} />
+        {!wide && part !== "app" && <div className="relative mt-4 px-2 py-6">{air}{portrait(120)}</div>}
+        <div className="sticky top-0 z-20 -mx-2 mt-5 rounded-full bg-raised"><Segmented label="What to change" value={part} onChange={setPart} options={PARTS} /></div>
+
+        {part !== "app" ? (
+          <form id="profile" noValidate className="mt-8 grid gap-8" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
+            {!mayEdit && <p className="text-center text-soft">Your role doesn't allow profile changes right now.</p>}
+            {part === "about" && (
+              <div className="grid gap-5">
+                <PicturePicker state={pic} has={has} disabled={locked} onDrag={setDragging} onChosen={() => blob.pulse(0.5)}><span className="pointer-coarse:hidden">You can also drop a picture on this page, or paste it.</span></PicturePicker>
+                <Field label="Display name" value={now.display_name} maxLength={40} autoComplete="nickname" spellCheck={false} disabled={locked}
+                  error={nameless ? "Enter a name so people know who is writing." : null} hint={`Your username is @${me.username}. It can't be changed.`}
+                  onChange={(e) => change({ display_name: e.target.value })} />
+                <TextArea label="Bio" rows={3} value={now.bio} maxLength={280} disabled={locked} onChange={(e) => change({ bio: e.target.value })}
+                  hint={<><span aria-hidden>{now.bio.length} of 280</span><span className="sr-only">Up to 280 characters</span></>} />
+                <AboutParts {...parts} />
               </div>
-            </Part>
+            )}
+            {part === "light" && (
+              <>
+                <div className="grid gap-2">
+                  <p className="text-center text-sm text-soft">Aura</p>
+                  <AuraPicker value={now.aura} disabled={locked} onChange={(aura) => { change({ aura }); blob.pulse(0.3); }} />
+                  <FormPicker value={now.aura_form} aura={now.aura} disabled={locked} onChange={(aura_form) => change({ aura_form })} />
+                </div>
+                <LightParts {...parts} />
+              </>
+            )}
+            {part === "style" && <StyleParts {...parts} of={look} />}
+            {part === "world" && <WorldParts {...parts} />}
+            {part !== "about" && <div className="flex justify-center"><Surprise disabled={locked} onChange={(d) => { parts.onChange(d); blob.pulse(0.8); world.meteor(3); }} /></div>}
           </form>
-
-          <Part title="Look">
-            <div className="max-w-sm"><ThemePicker /></div>
-            <Switch label="Reduce motion" hint="Blob also follows your device's own setting." checked={settings.reduce_motion} onChange={(reduce_motion) => saveSettings({ reduce_motion })} />
-          </Part>
-
-          <Part title="Presence">
-            <Switch label="Show when I'm here" hint="Adds a green light to your picture while you have Blob open." checked={settings.share_presence} onChange={(share_presence) => saveSettings({ share_presence })} />
-          </Part>
-
-          <Password username={me.username} />
-
-          <Part title="Tour">
-            <p className="text-soft">Try messages, groups and light in a practice area. Practice messages aren't sent to anyone.</p>
-            <div><Button look="quiet" className="w-auto!" onClick={() => setTouring(true)}>Take the tour again</Button></div>
-          </Part>
-
-          <Standing />
-          <SignOut />
-        </div>
+        ) : (
+          <div className="mt-10 grid gap-14">
+            <Part title="Look">
+              <ThemePicker />
+              <Switch label="Reduce motion" hint="Blob also follows your device's own setting." checked={settings.reduce_motion} onChange={(reduce_motion) => saveSettings({ reduce_motion })} />
+            </Part>
+            <Part title="Presence">
+              <Switch label="Show when I'm here" hint="Adds a green light to your picture while you have Blob open." checked={settings.share_presence} onChange={(share_presence) => saveSettings({ share_presence })} />
+            </Part>
+            <Password username={me.username} />
+            <Part title="Tour">
+              <p className="text-soft">Try messages, groups and light in a practice area. Practice messages aren't sent to anyone.</p>
+              <div><Button look="quiet" className="w-auto!" onClick={() => setTouring(true)}>Take the tour again</Button></div>
+            </Part>
+            <Standing />
+            <SignOut />
+          </div>
+        )}
       </div>
       </div>
       <AnimatePresence>
@@ -149,10 +168,11 @@ export function SettingsPage() {
             initial={{ opacity: 0, y: 40 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 40 }} transition={{ duration: 0.45, ease: flow }}>
             <div className="gel pointer-events-auto grid w-full max-w-md gap-2 rounded-[2rem] bg-raised p-2">
               {error && <p role="alert" className="px-4 pt-2 text-sm text-bad">{error} Your changes are still here.</p>}
+              {(nameless || badLink) && part !== "about" && <p className="px-4 pt-2 text-sm text-bad">{nameless ? "Your name is empty." : "Your link isn't a web address."} Fix it under About.</p>}
               {phase && <div className="px-4 pt-2"><SavePhase phase={phase} /></div>}
               <div className="flex gap-2">
                 <Button look="bare" className="w-auto!" disabled={!!phase} onClick={undo}>Undo</Button>
-                <div className="flex-1"><Button type="submit" form="profile" className="w-full" busy={!!phase} disabled={nameless || pic.busy}>Save changes</Button></div>
+                <div className="flex-1"><Button type="submit" form="profile" className="w-full" busy={!!phase} disabled={nameless || badLink || pic.busy}>Save changes</Button></div>
               </div>
             </div>
           </motion.div>

@@ -1,8 +1,11 @@
 import type { AuraForm, AuraKey } from "./auras";
+import type { Decor } from "./decor";
 
 export type Profile = {
   id: string; username: string; display_name: string; bio: string; avatar_path: string | null;
   aura: AuraKey; aura_form: AuraForm; onboarded_at: string | null; created_at: string;
+  /** Missing until the database has the column. */
+  decor?: Decor;
 };
 export type Theme = "system" | "light" | "dark";
 export type Settings = {

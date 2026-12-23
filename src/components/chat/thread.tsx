@@ -5,6 +5,8 @@ import { ChevronLeft, PanelRight } from "lucide-react";
 import { BadgeOf } from "@/components/avatar";
 import { Cell, useBlob } from "@/components/blob/stage";
 import { Confirm, Dialog, Dots, flow, IconButton, springy } from "@/components/ui";
+import { useProfile } from "@/components/profile/stage";
+import { usePlace, world } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { leave } from "@/lib/chat/nav";
 import { shown } from "@/lib/chat/reducer";
@@ -34,6 +36,8 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
   const [report, setReport] = useState<ReportTarget | null>(null);
   const [deleting, setDeleting] = useState<Message | null>(null);
   const group = c.kind === "group";
+  const profile = useProfile();
+  usePlace(other?.decor?.scene ?? "shore", null, present); // you meet people where they like to be
 
   // the "New" marker stays where it was while the thread is open, and moves when a new batch goes unread
   const [newAfter, setNewAfter] = useState<number | null>(c.unread ? c.last_read_id : null);
@@ -75,6 +79,7 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
     store.send(c.id, body, replyTo);
     setNewAfter(null);
     blob.pulse(0.8);
+    world.meteor();
   }, [store, c.id, blob]);
   const editLast = useCallback(() => {
     const t = store.state.threads[c.id];
@@ -91,20 +96,20 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
     <section aria-label={group ? name : `Conversation with ${name}`} className="flex h-full min-h-0 flex-col">
       <header className="mx-auto flex w-full max-w-[52rem] shrink-0 items-center gap-2 px-4 pb-2 pt-[max(1rem,env(safe-area-inset-top))] sm:px-6 md:pt-6">
         {phone && <IconButton label="Back to conversations" onClick={leave}><ChevronLeft /></IconButton>}
-        <button type="button" onClick={() => onDetails(!details)} aria-label={`${name}, details`} className="flex min-w-0 flex-1 items-center gap-4 rounded-full py-1.5 pl-2 pr-4 text-left transition-colors duration-300 hover:bg-veil md:flex-initial">
+        <button type="button" disabled={!group && !otherId} aria-haspopup={group ? undefined : "dialog"} onClick={() => (group ? onDetails(!details) : profile(otherId!))} aria-label={`${name}, ${group ? "details" : "profile"}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-full py-1.5 pl-2 pr-4 text-left transition-colors duration-300 hover:bg-veil md:flex-initial">
           <motion.span layoutId={phone ? `face-${c.id}` : undefined} transition={springy} className="shrink-0"><Face c={c} size={40} /></motion.span>
           <span className="grid min-w-0 grid-cols-1">
             <span className="flex items-center gap-2"><span className="truncate text-lg font-medium leading-6 [font-stretch:112%]">{name}</span><BadgeOf id={otherId} /></span>
             <span className="truncate text-sm leading-5 text-faint">{about}</span>
           </span>
         </button>
-        <IconButton label={details ? "Hide details" : "Show details"} aria-expanded={details} active={details && wide} className="ml-auto" onClick={() => onDetails(!details)}><PanelRight /></IconButton>
+        {group && <IconButton label={details ? "Hide details" : "Show details"} aria-expanded={details} active={details && wide} className="ml-auto" onClick={() => onDetails(!details)}><PanelRight /></IconButton>}
       </header>
       <Offline />
       <Messages ref={log} id={c.id} name={name} group={group} unread={c.unread} newAfter={newAfter} silent={!!silent} present={present} actions={actions} />
       <Composer id={c.id} name={name} silent={!otherId && !group ? "This person is no longer a member." : silent} mode={mode} onMode={setMode} onSend={send} onEdit={store.edit} onEditLast={editLast} onTyping={signal} />
 
-      {!wide && <Dialog open={details} onClose={() => onDetails(false)} title="Details"><Details c={c} onReport={setReport} onClose={() => onDetails(false)} /></Dialog>}
+      {group && !wide && <Dialog open={details} onClose={() => onDetails(false)} title="Details"><Details c={c} onReport={setReport} onClose={() => onDetails(false)} /></Dialog>}
       <ReportDialog target={report} onClose={() => setReport(null)} />
       <Confirm open={!!deleting} onClose={() => setDeleting(null)} title="Delete this message?" body="Its text is erased for everyone. People will see that a message was deleted." action="Delete"
         onConfirm={() => { void store.remove(deleting!); if (mode?.message.id === deleting!.id) setMode(null); setDeleting(null); }} />

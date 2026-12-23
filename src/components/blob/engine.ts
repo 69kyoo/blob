@@ -32,7 +32,7 @@ const FORM: Record<AuraForm, { warp: number; pace: number; breath: number }> = {
   pulse: { warp: 0.17, pace: 0.85, breath: 0.12 },
 };
 const UNIFORMS = ["uRes", "uTouch", "uPx", "uTime", "uWarp", "uRim", "uFlood", "uSwell", "uNear", "uDark", "uRipple", "uCell", "uNeck", "uShape", "uDrop", "uWave",
-  "uCore", "uMid", "uEdge", "uDeep", "uPaper"] as const;
+  "uCore", "uMid", "uEdge", "uDeep"] as const;
 
 /** One chamber. Its four sides are springs of their own: the one that leads runs ahead, the others are dragged along. */
 type Chamber = { name: string; hold: Hold | null; x: Known<Float64Array>; v: Known<Float64Array>; t: Known<Float64Array>; r: number; neck: number; tie: Known<Float64Array>; full: number };
@@ -45,7 +45,7 @@ export function deep(aura: AuraKey, dark: boolean): [number, number, number] {
 }
 
 export function createEngine(canvas: HTMLCanvasElement, root: HTMLElement): Engine | null {
-  const gl = canvas.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
+  const gl = canvas.getContext("webgl", { alpha: true, antialias: false, depth: false, stencil: false, powerPreference: "low-power" });
   if (!gl) return null;
 
   let program: WebGLProgram | null = null, buffer: WebGLBuffer | null = null;
@@ -76,7 +76,7 @@ export function createEngine(canvas: HTMLCanvasElement, root: HTMLElement): Engi
 
   const chambers: Chamber[] = [];
   const cell = new Float32Array(CELLS * 4), necks = new Float32Array(CELLS * 4), shape = new Float32Array(CELLS * 4), drops = new Float32Array(DROPS * 4);
-  const color = floats(15), aimed = floats(15);
+  const color = floats(12), aimed = floats(12);
   let width = 1, height = 1, rim = 40, quality = 1, still = false, frame = 0, last = 0, active = 0, fps = 60, slow = 0;
   let time = Math.random() * 60, dark = false, look: Look = { aura: "violet", form: "calm" };
   let flood = 1, floodV = 0, floodT = 1, swell = 0, swellV = 0, ripple = 0, rippleT = 0, near = 0, nearT = 0, touchX = 0, touchY = 0, toX = 0, toY = 0;
@@ -84,9 +84,9 @@ export function createEngine(canvas: HTMLCanvasElement, root: HTMLElement): Engi
   let born = false;
 
   function paint(now: boolean) {
-    const a = AURAS[look.aura], paper = dark ? [0.027, 0.006, 0.043] : [0.985, 0.97, 1], inner = deep(look.aura, dark);
+    const a = AURAS[look.aura], inner = deep(look.aura, dark);
     // Outside, thin light needs its white taken out or it turns milky.
-    const mid = rgb(a.mid), all = [...rgb(look.aura === "eclipse" ? a.mid : a.core), ...mid, ...rgb(a.edge), ...inner, ...paper];
+    const mid = rgb(a.mid), all = [...rgb(look.aura === "eclipse" ? a.mid : a.core), ...mid, ...rgb(a.edge), ...inner];
     all.forEach((n, i) => { aimed[i] = n; if (now) color[i] = n; });
     root.style.setProperty("--body", `rgb(${inner.map((n) => Math.round(n * 255)).join(" ")})`);
   }
@@ -161,7 +161,7 @@ export function createEngine(canvas: HTMLCanvasElement, root: HTMLElement): Engi
     const soft = 1 - Math.exp(-dt * 7);
     ripple += (rippleT - ripple) * soft; near += (nearT - near) * soft * 0.6;
     touchX += (toX - touchX) * soft; touchY += (toY - touchY) * soft;
-    for (let i = 0; i < 15; i++) color[i] += (aimed[i] - color[i]) * (1 - Math.exp(-dt * 3.2));
+    for (let i = 0; i < 12; i++) color[i] += (aimed[i] - color[i]) * (1 - Math.exp(-dt * 3.2));
     if (wave.s > 0.004) { wave.r += dt * 880; wave.s *= Math.exp(-dt * 1.9); } else wave.s = 0;
   }
 
@@ -207,7 +207,7 @@ export function createEngine(canvas: HTMLCanvasElement, root: HTMLElement): Engi
     gl!.uniform1f(at.uRipple, ripple);
     gl!.uniform4fv(at.uCell, cell); gl!.uniform4fv(at.uNeck, necks); gl!.uniform4fv(at.uShape, shape); gl!.uniform4fv(at.uDrop, drops);
     gl!.uniform4f(at.uWave, wave.x, wave.y, wave.r, wave.s);
-    for (const [i, name] of (["uCore", "uMid", "uEdge", "uDeep", "uPaper"] as const).entries()) gl!.uniform3f(at[name], color[i * 3], color[i * 3 + 1], color[i * 3 + 2]);
+    for (const [i, name] of (["uCore", "uMid", "uEdge", "uDeep"] as const).entries()) gl!.uniform3f(at[name], color[i * 3], color[i * 3 + 1], color[i * 3 + 2]);
     gl!.drawArrays(gl!.TRIANGLES, 0, 3);
   }
 

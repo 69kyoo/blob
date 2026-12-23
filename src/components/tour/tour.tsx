@@ -7,6 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { Cell, Vessel, type VesselHandle } from "@/components/blob/vessel";
 import { AuraPicker, FormPicker, ThemePicker } from "@/components/settings/pickers";
 import { Button, Dots, Field, IconButton, Words, cx, flow, springy } from "@/components/ui";
+import { usePlace, world } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { AURAS, type AuraForm, type AuraKey } from "@/lib/auras";
 
@@ -61,6 +62,8 @@ function Scene({ onClose }: { onClose: () => void }) {
   const step = steps[at]!;
   const last = at === steps.length - 1;
   const blob = useRef<VesselHandle>(null);
+  usePlace("camp");
+  useEffect(() => { if (at < 5) world.meteor(); }, [at]);
   useEffect(() => { if (beat) blob.current?.pulse(0.5); }, [beat]);
 
   function finish(i: number) {
@@ -77,7 +80,8 @@ function Scene({ onClose }: { onClose: () => void }) {
     const page = document.documentElement.style;
     const overflow = page.overflow;
     page.overflow = "hidden";
-    return () => { page.overflow = overflow; before?.focus?.(); };
+    document.documentElement.dataset.tour = "";
+    return () => { page.overflow = overflow; delete document.documentElement.dataset.tour; before?.focus?.(); };
   }, []);
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
@@ -102,11 +106,11 @@ function Scene({ onClose }: { onClose: () => void }) {
 
   return (
     <motion.div ref={root} role="dialog" aria-modal="true" aria-labelledby={id}
-      className="fixed inset-0 z-50 flex h-dvh flex-col gap-7 overflow-hidden bg-(--body) p-3 md:gap-12 md:p-[clamp(1.75rem,4.6vmin,3rem)]"
+      className="fixed inset-0 z-50 flex h-dvh flex-col gap-7 items-center overflow-hidden p-3 md:gap-10 md:p-[clamp(1.75rem,4.6vmin,3rem)]"
       initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.45, ease: flow }}>
       <Vessel ref={blob} look={{ aura, form }} calm={calm} layer="absolute inset-0">
 
-      <Cell name="list" from="main" className="mx-auto w-full max-w-3xl shrink-0 px-6 pb-4 pt-2 sm:px-8">
+      <Cell name="list" from="main" className="w-full max-w-xl shrink-0 px-6 pb-4 pt-2 sm:px-8">
         <div className="flex items-center justify-between gap-4">
           <p id={id} className="text-sm font-medium"><span className="sr-only">Tour. </span>Practice area. Nothing here is sent.</p>
           <Button look="bare" className="min-h-11! w-auto! shrink-0" onClick={onClose}>Skip tour</Button>
@@ -118,12 +122,12 @@ function Scene({ onClose }: { onClose: () => void }) {
         </div>
       </Cell>
 
-      <Cell name="main" className="flex-1">
+      <Cell name="main" className="w-full max-w-3xl flex-1">
       <div ref={scroller} className="h-full overflow-y-auto overscroll-contain px-7 sm:px-12">
-        <div className="mx-auto grid min-h-full max-w-5xl content-start gap-6 py-6 lg:grid-cols-[2fr_3fr] lg:content-center lg:items-center lg:gap-16">
-          <div ref={heading} tabIndex={-1} className="grid gap-2 outline-none">
+        <div className="mx-auto grid min-h-full max-w-xl content-center gap-6 py-6">
+          <div ref={heading} tabIndex={-1} className="grid gap-2 text-center outline-none">
             <Words as="h2" text={step.title} className="wide text-[clamp(1.75rem,7vw,3rem)]" />
-            <p className="text-soft lg:text-lg">{step.body}</p>
+            <p className="text-balance text-soft">{step.body}</p>
             <p aria-live="polite" className="min-h-6 font-medium">
               {did.has(at) && <motion.span className="inline-block" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: flow }}>{step.done}</motion.span>}
             </p>
@@ -131,7 +135,7 @@ function Scene({ onClose }: { onClose: () => void }) {
           <motion.div key={at < 4 ? "chat" : at} className="min-w-0" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: flow }}>
             {at < 4 && <Practice chat={chat} at={at} />}
             {at === 4 && <Gather mine={{ display_name: me.display_name, avatar_path: me.avatar_path, aura, aura_form: form }} onDone={() => finish(4)} />}
-            {at === 5 && <div className="max-w-sm"><ThemePicker onChanged={() => finish(5)} /></div>}
+            {at === 5 && <div className="mx-auto max-w-sm"><ThemePicker onChanged={() => finish(5)} /></div>}
             {at === 6 && <Light {...{ aura, form, setAura, setForm }} onKept={() => finish(6)} />}
           </motion.div>
         </div>

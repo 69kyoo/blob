@@ -1,8 +1,8 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { motion } from "motion/react";
-import { Crown, Ellipsis, Flag, LogOut, MessageCircle, Pencil, UserMinus, UserPlus } from "lucide-react";
+import { Crown, Ellipsis, Flag, LogOut, MessageCircle, Pencil, User, UserMinus, UserPlus } from "lucide-react";
 import { Avatar, BadgeOf } from "@/components/avatar";
+import { ProfileButton, useProfile } from "@/components/profile/stage";
 import { Button, Confirm, Dialog, Dots, IconButton, Menu, MenuItem } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app";
@@ -11,39 +11,19 @@ import { useStore } from "@/lib/chat/store";
 import { usePeople } from "@/lib/people";
 import { useLive, useLiveEvent } from "@/lib/realtime";
 import type { Conversation, Member } from "@/lib/types";
-import { GroupFace, Trouble, useSilence, useTitle } from "./bits";
+import { GroupFace, Trouble, useSilence } from "./bits";
 import { GroupDialog } from "./group-form";
 import { PeoplePicker } from "./people-picker";
 import type { ReportTarget } from "./report";
 
-export function Details({ c, onReport, onClose }: { c: Conversation; onReport: (t: ReportTarget) => void; onClose: () => void }) {
-  return c.kind === "group" ? <Group c={c} onReport={onReport} onClose={onClose} /> : <Person c={c} onReport={onReport} />;
-}
-
-function Person({ c, onReport }: { c: Conversation; onReport: (t: ReportTarget) => void }) {
-  const { name, other, otherId } = useTitle(c);
-  const { online } = useLive();
-  if (!otherId) return <p className="py-10 text-center text-soft">This person is no longer a member.</p>;
-  return (
-    <div className="grid justify-items-center gap-1 pt-6 text-center">
-      <motion.div initial={{ scale: 0.7, filter: "blur(16px)" }} animate={{ scale: 1, filter: "blur(0px)" }} transition={{ duration: 0.7, ease: [0.22, 1, 0.36, 1] }} className="mb-6"><Avatar of={other} size={132} /></motion.div>
-      <h3 className="wide text-2xl [overflow-wrap:anywhere]">{name}</h3>
-      <p className="text-soft">@{other?.username}</p>
-      <BadgeOf id={otherId} />
-      {online.has(otherId) && <p className="text-sm text-good">Online</p>}
-      {other?.bio && <p className="mt-5 max-w-xs whitespace-pre-wrap [overflow-wrap:anywhere]">{other.bio}</p>}
-      {other && <p className="mt-5 text-sm text-faint">Joined {new Date(other.created_at).toLocaleDateString(undefined, { month: "long", year: "numeric" })}</p>}
-      <Button look="bare" size="sm" className="mt-6 w-auto!" onClick={() => onReport({ user: otherId, name })}><Flag aria-hidden className="size-4" />Report {name}</Button>
-    </div>
-  );
-}
-
 const RANK = { owner: 0, admin: 1, member: 2 } as const;
-function Group({ c, onReport, onClose }: { c: Conversation; onReport: (t: ReportTarget) => void; onClose: () => void }) {
+/** What a group is and who is in it. A person has a profile instead. */
+export function Details({ c, onReport, onClose }: { c: Conversation; onReport: (t: ReportTarget) => void; onClose: () => void }) {
   const { me, community, fail, toast } = useApp();
   const store = useStore();
   const { online } = useLive();
   const silent = !!useSilence();
+  const profile = useProfile();
   const [members, setMembers] = useState<Member[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [open, setOpen] = useState<"edit" | "add" | "leave" | null>(null);
@@ -85,13 +65,14 @@ function Group({ c, onReport, onClose }: { c: Conversation; onReport: (t: Report
             const removable = manages && !self && m.role !== "owner" && (m.role !== "admin" || mine === "owner");
             return (
               <li key={m.user_id} className="flex min-h-14 items-center gap-4 rounded-3xl pl-3">
-                <Avatar of={who(m.user_id)} size={36} online={online.has(m.user_id)} />
+                <ProfileButton id={m.user_id} name={label(m.user_id)} className="shrink-0"><Avatar of={who(m.user_id)} size={36} online={online.has(m.user_id)} /></ProfileButton>
                 <span className="grid min-w-0 flex-1 grid-cols-1">
                   <span className="flex items-center gap-2"><span className="truncate">{self ? "You" : who(m.user_id)?.display_name ?? "…"}</span><BadgeOf id={m.user_id} /></span>
                   <span className="truncate text-sm text-faint">{m.role === "owner" ? "Owner" : m.role === "admin" ? "Admin" : `@${who(m.user_id)?.username ?? "…"}`}</span>
                 </span>
                 {!self && (
                   <Menu trigger={(p) => <IconButton label={`Actions for ${label(m.user_id)}`} {...p}><Ellipsis /></IconButton>}>
+                    <MenuItem icon={<User />} onSelect={() => { onClose(); profile(m.user_id); }}>View profile</MenuItem>
                     <MenuItem icon={<MessageCircle />} onSelect={() => void store.startDirect(m.user_id).then((id) => { onClose(); go(pathOf(id)); }).catch(fail)}>Message</MenuItem>
                     {mine === "owner" && <MenuItem icon={<Crown />} onSelect={() => void act(api.setGroupRole(c.id, m.user_id, m.role === "admin" ? "member" : "admin"), m.role === "admin" ? `${label(m.user_id)} is no longer an admin` : `${label(m.user_id)} is now an admin`)}>{m.role === "admin" ? "Remove as admin" : "Make admin"}</MenuItem>}
                     <MenuItem icon={<Flag />} onSelect={() => onReport({ user: m.user_id, name: label(m.user_id) })}>Report</MenuItem>

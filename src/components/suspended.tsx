@@ -21,7 +21,7 @@ export function Suspended({ children }: { children: ReactNode }) {
   const s = access.restrictions.find((r) => r.type === "suspend");
   return (
     <main className="grid min-h-dvh place-items-center p-4">
-      <Cell name="main" className="grid w-full max-w-xl content-center gap-6 px-8 py-14 sm:px-14">
+      <Cell name="main" className="grid w-full max-w-xl content-center justify-items-center gap-6 px-8 text-center py-14 sm:px-14">
       <Words as="h1" text="Your account is suspended" className="wide text-4xl" />
       {s && <p className="text-lg text-soft">{s.reason}</p>}
       <p className="text-soft">{s?.expires_at ? `You can come back on ${full(s.expires_at)}.` : "There is no end date. Ask the person who invited you to speak to a moderator."}</p>

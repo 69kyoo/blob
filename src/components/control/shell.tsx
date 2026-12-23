@@ -4,6 +4,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, type ReactNode } from "react";
 import { motion } from "motion/react";
 import { Cell } from "@/components/blob/stage";
+import { usePlace } from "@/components/world/world";
 import { cx, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { useMedia } from "@/lib/chat/media";
@@ -13,6 +14,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const { access, refreshAccess } = useApp();
   const path = usePathname();
   const router = useRouter();
+  usePlace("observatory");
   const line = useRef<HTMLUListElement>(null);
   const wide = useMedia("(min-width: 1024px)");
 
@@ -53,9 +55,9 @@ export function Shell({ children }: { children: ReactNode }) {
     </>
   );
   return (
-    <div className="fixed inset-0 flex p-3 md:p-[clamp(1.75rem,4.6vmin,3rem)] lg:gap-[clamp(3rem,4.6vw,4.5rem)]">
-      {wide && <Cell name="list" className="h-fit max-h-full w-[16rem] shrink-0 self-center overflow-y-auto px-9 py-9 [scrollbar-width:none]">{places}</Cell>}
-      <Cell name="main" from="list" className="h-full flex-1">
+    <div className="fixed inset-0 flex justify-center p-3 md:p-[clamp(1.75rem,6.5vmin,4.5rem)] lg:gap-[clamp(3rem,4.6vw,4.5rem)]">
+      {wide && <Cell name="list" className="h-fit max-h-full w-[14.5rem] shrink-0 self-center overflow-y-auto px-9 py-9 [scrollbar-width:none]">{places}</Cell>}
+      <Cell name="main" from="list" className="h-full max-w-[62rem] flex-1">
         <div className="fades h-full overflow-y-auto overscroll-contain px-6 pb-20 pt-[max(1.75rem,env(safe-area-inset-top))] sm:px-10 lg:px-[clamp(2.5rem,5vw,5.5rem)] lg:pt-14">
           {!wide && places}
           <main className="mx-auto min-w-0 max-w-4xl pt-6 lg:pt-1">{children}</main>

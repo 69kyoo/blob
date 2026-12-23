@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Google_Sans_Flex } from "next/font/google";
 import { cookies } from "next/headers";
+import { World } from "@/components/world/world";
 import "./globals.css";
 
 const flex = Google_Sans_Flex({ subsets: ["latin", "latin-ext"], axes: ["ROND", "wdth"], variable: "--font-flex", display: "swap", fallback: ["system-ui", "sans-serif"] });
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
 };
 export const viewport: Viewport = {
   width: "device-width", initialScale: 1, viewportFit: "cover", interactiveWidget: "resizes-content",
-  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#fbf7ff" }, { media: "(prefers-color-scheme: dark)", color: "#07020b" }],
+  themeColor: [{ media: "(prefers-color-scheme: light)", color: "#d9c4ff" }, { media: "(prefers-color-scheme: dark)", color: "#0b0420" }],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -20,7 +21,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const theme = saved === "light" || saved === "dark" ? saved : "system";
   return (
     <html lang="en" data-theme={theme} className={flex.variable} suppressHydrationWarning>
-      <body>{children}</body>
+      <body><World />{children}</body>
     </html>
   );
 }

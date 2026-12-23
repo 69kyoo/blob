@@ -11,7 +11,7 @@ uniform float uPx, uTime, uWarp, uRim, uFlood, uSwell, uNear, uDark, uRipple;
 uniform vec4 uCell[${CELLS}], uNeck[${CELLS}], uShape[${CELLS}]; // shape: corner radius, alive, neck radius, unused
 uniform vec4 uDrop[${DROPS}];
 uniform vec4 uWave; // x, y, radius, strength
-uniform vec3 uCore, uMid, uEdge, uDeep, uPaper;
+uniform vec3 uCore, uMid, uEdge, uDeep;
 
 float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
 float melt(float a, float b, float k){ float h = max(k - abs(a - b), 0.) / k; return min(a, b) - h * h * k * .25; }
@@ -44,12 +44,15 @@ void main(){
   float d = body(p), e = max(1.5, uPx);
   float seen = 1. - smoothstep(-.8 * uPx, .8 * uPx, d);
 
-  // The room outside: the body lights it and stands a little above it.
-  vec3 c = uPaper;
+  // The world outside: the body lights it, and dims it a little where it stands in front.
+  vec3 c = vec3(0.); float cover = 0.;
   if (seen < 1.) {
     float off = max(d, 0.), below = max(body(p - vec2(0., uRim * .6)), 0.);
     float halo = exp(-off / (uRim * .32)) * mix(.16, .3, uDark) + exp(-below / (uRim * .95)) * mix(.34, .3, uDark);
-    c = mix(uPaper, mix(uMid, uCore, .4), min(halo, .8));
+    halo = min(halo, .8);
+    float shade = exp(-below / (uRim * 1.5)) * mix(.12, .3, uDark);
+    cover = halo + shade * (1. - halo);
+    c = mix(uMid, uCore, .4) * halo + uCore * .06 * shade;
   }
   vec3 room = c;
   if (seen > 0.) {
@@ -88,7 +91,9 @@ void main(){
     float spot = clamp(dot(n, normalize(lamp + vec3(0., 0., 1.))), 0., 1.);
     float shine = (pow(spot, 46.) * .95 + pow(spot, 9.) * .16) * smoothstep(.12, .42, length(lean));
     c = mix(c, vec3(1.), clamp(shine, 0., .96) * mix(1., .82, uDark));
-    c = mix(room, c, seen);
+    // The middle is a little clear: what lies behind it glows through.
+    float clear = 1. - mix(.05, .13, uDark) * smoothstep(.5, 1., depth) * (1. - step(1e4, uFlood));
+    c = mix(room, c * clear, seen); cover = mix(cover, clear, seen);
   }
-  gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) / 200., 1.);
+  gl_FragColor = vec4(c + (hash(gl_FragCoord.xy + fract(uTime) * 61.) - .5) / 200. * cover, cover);
 }`;

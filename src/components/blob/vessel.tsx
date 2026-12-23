@@ -1,6 +1,8 @@
 "use client";
 import { createContext, useContext, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { cx } from "@/components/ui";
+import { AURAS } from "@/lib/auras";
+import { world } from "@/components/world/world";
 import { createEngine, type Engine, type Hold, type Look } from "./engine";
 
 export type BlobApi = {
@@ -17,6 +19,8 @@ type Inside = BlobApi & { hold: (h: Hold) => () => void; wear: (l: Look | null) 
 const none = () => {};
 const page = "fixed inset-0 -z-10";
 const Context = createContext<Inside>({ pulse: none, ripple: none, hold: () => none, wear: none });
+/** Which layer of the page the body holds right now. Chambers of the others let go. */
+export const Front = createContext("page");
 export const useBlob = (): BlobApi => useContext(Context);
 
 /**
@@ -54,11 +58,12 @@ export function Vessel({ ref, look, calm, flooded, layer = page, children }: {
   }, []);
   const { aura, form } = worn ?? look;
   useLayoutEffect(() => { engine.current?.look({ aura, form }); }, [aura, form]);
+  useEffect(() => { if (layer === page) world.tint(AURAS[aura].core === "#2A0050" ? AURAS[aura].mid : AURAS[aura].core, AURAS[aura].mid); }, [aura, layer]);
   useLayoutEffect(() => { engine.current?.still(calm); }, [calm]);
 
   return (
     <Context value={inside}>
-      <div aria-hidden className={cx("pointer-events-none overflow-hidden", layer)}><canvas ref={canvas} className="block size-full" /></div>
+      <div aria-hidden data-page={layer === page ? "" : undefined} className={cx("pointer-events-none overflow-hidden", layer)}><canvas ref={canvas} className="block size-full" /></div>
       {children}
     </Context>
   );
@@ -75,9 +80,10 @@ export function useWear(aura: Look["aura"], form: Look["form"]) {
  * A chamber of the body. Give the same `name` to whatever takes its place and it changes shape instead of dying.
  * Mark one row inside with `data-tether` and the chambers that grow `from` here are tied to that row.
  */
-export function Cell({ name, from, round = false, off, className, children, ...rest }: { name: string; from?: string; round?: boolean; off?: boolean } & HTMLAttributes<HTMLDivElement>) {
+export function Cell({ name, from, round = false, off, layer = "page", className, children, ...rest }: { name: string; from?: string; round?: boolean; off?: boolean; layer?: string } & HTMLAttributes<HTMLDivElement>) {
   const el = useRef<HTMLDivElement>(null);
   const { hold } = useContext(Context);
-  useLayoutEffect(() => (off ? undefined : hold({ name, el: el.current!, round, from })), [hold, name, round, from, off]);
-  return <div ref={el} className={cx("relative min-h-0 min-w-0", className)} {...rest}>{children}</div>;
+  const front = useContext(Front), idle = off || front !== layer;
+  useLayoutEffect(() => (idle ? undefined : hold({ name, el: el.current!, round, from })), [hold, name, round, from, idle]);
+  return <div ref={el} data-cell="" className={cx("relative min-h-0 min-w-0", className)} {...rest}>{children}</div>;
 }

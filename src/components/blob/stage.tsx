@@ -39,7 +39,7 @@ export function BlobStage({ children }: { children: ReactNode }) {
 
   return (
     <Vessel ref={blob} look={{ aura: me.aura, form: me.aura_form }} calm={calm}>
-      <div ref={content}>{children}</div>
+      <div ref={content} data-page="">{children}</div>
     </Vessel>
   );
 }

@@ -28,6 +28,8 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
 | Auth broker | Edge Function | Service key in Next.js: one more place to leak it |
 | Delivery | Database broadcast to one private topic per member | `postgres_changes`: evaluates RLS per subscriber per row and is limited sooner |
 | Blob | One WebGL shader that adapts its resolution, no 3D library | three.js: hundreds of kilobytes for one object. SVG/CSS blur filters: costly repaints on phones |
+| World | Modelled and lit in Blender, drawn by a small renderer of our own | three.js with a GLB: a big library for one still model. A video or picture: no flying, no member's light |
+| Profile looks | One checked `decor` document per member, only fixed choices | Free CSS or HTML: unsafe and unreadable. A column per choice: a migration for every idea |
 
 ## Visual language
 
@@ -35,12 +37,20 @@ The references show violet light, and the same light stretched to hold a word. H
 So in Blob **light is the container**: whatever has your attention is held by the glow.
 
 - Colour: violet `#B400FF`, magenta `#FF3DCB`, deep `#5A009E`, ink `#1E0638`, paper `#FFFFFF`, night `#0E0317`.
+- The world: a valley of floating islands behind everything (`components/world`), one 960 KB file made by `art/world.py`. Blender bakes light by day, light by
+  night and how much of the member's own aura reaches each point, so the valley glows in the colour worn. The sky (stars, Milky Way, northern lights, moon,
+  shooting stars) is computed. Dark theme is night, light theme is day. Each screen stands somewhere else and the camera flies between them. Sending a message,
+  or a click on open sky, drops a star. It lowers its resolution when frames get slow, stands still with reduced motion, and falls back to a plain sky without WebGL2.
+- Everything stands on the middle axis. Without an open conversation the list itself is the centre.
 - The body: the whole interface lies inside the Blob. One shader (`blob/shader.ts`) draws a single thick-walled body whose chambers are the
   `<Cell>`s of the page (`blob/vessel.tsx`), measured every frame. A new chamber divides from its parent, a closed one is absorbed, and a neck ties the
-  open conversation to its row. The four sides of a chamber are separate springs, so the leading side runs ahead. With no chamber, or no WebGL, the body
+  open conversation to its row. The four sides of a chamber are separate springs, so the leading side runs ahead. Around the body the world shows. With no chamber, or no WebGL, the body
   fills the page: words are never left outside it. Running text never bends with the body. With reduced motion the shape changes without travelling.
 - Colour: `--body` is the inside, derived from the member's aura and dark enough for white text. Own messages and main buttons are drops of light,
   hollows (fields, other people's messages) are darker than the body. Light and dark change the room outside and how brightly the body burns.
 - The body is also on the sign-in page, on the owner's request to have the whole interface inside it. It swallows the page after signing in.
 - Type: one variable family with a width and roundness axis, so words can stretch like the Blob does.
 - The Blob is one persistent object: it never unmounts between pages, it only changes shape. It opens around the conversations after sign-in.
+- Profiles: opening one lets the page's chambers flow together into a single card (`components/profile/stage.tsx`). The body takes that person's aura and the camera
+  flies to the place and sky they chose. A profile can have a ring, a companion (`art/buddies.py`), its own letters, weather and a second colour. The lists are in
+  `src/lib/decor.ts` and in `private.valid_decor`, and a test keeps them equal. In lists, rings stand still.

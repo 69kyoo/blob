@@ -2,8 +2,9 @@
 import { memo, useDeferredValue, useMemo, useState, type MouseEvent } from "react";
 import Link from "next/link";
 import { motion } from "motion/react";
-import { Search, Shield, Users, X } from "lucide-react";
+import { Search, Settings, Shield, Users, X } from "lucide-react";
 import { Avatar, BadgeOf } from "@/components/avatar";
+import { ProfileButton } from "@/components/profile/stage";
 import { cx, Dots, IconButton, springy } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { go, pathOf } from "@/lib/chat/nav";
@@ -75,9 +76,9 @@ export function ConversationList({ openId, phone }: { openId: string | null; pho
                   {(!strangers || strangers.length > 0) && <h2 className="px-4 pb-1 pt-5 text-sm text-faint">People</h2>}
                   {!strangers ? <p className="px-4 py-3 text-faint"><Dots label="Searching people" /></p> : (
                     <ul>{strangers.map((p) => (
-                      <li key={p.id}>
-                        <button type="button" disabled={!!silent || !!starting} onClick={() => void start(p)} className="flex w-full items-center gap-4 rounded-[2rem] px-3 py-2.5 text-left transition-colors duration-300 hover:bg-press disabled:opacity-50">
-                          <Avatar of={p} size={44} />
+                      <li key={p.id} className="flex items-center rounded-[2rem] pl-3 transition-colors duration-300 hover:bg-press">
+                        <ProfileButton id={p.id} name={p.display_name} className="shrink-0"><Avatar of={p} size={44} /></ProfileButton>
+                        <button type="button" disabled={!!silent || !!starting} onClick={() => void start(p)} aria-label={`Message ${p.display_name}`} className="flex min-w-0 flex-1 items-center gap-4 rounded-[2rem] py-2.5 pl-4 pr-3 text-left disabled:opacity-50">
                           <span className="grid min-w-0 flex-1 grid-cols-1"><span className="flex items-center gap-2"><span className="truncate">{p.display_name}</span><BadgeOf id={p.id} /></span><span className="truncate text-sm text-faint">@{p.username}</span></span>
                           {starting === p.id && <span className="text-accent"><Dots label="Opening" /></span>}
                         </button>
@@ -93,9 +94,10 @@ export function ConversationList({ openId, phone }: { openId: string | null; pho
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex justify-center px-6 pb-[max(1.4rem,env(safe-area-inset-bottom))]">
         <div className="lifted pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-raised p-1.5">
-          <Link href="/settings" aria-label={`Settings, signed in as ${me.display_name}`} className="flex min-h-11 min-w-0 items-center gap-3 rounded-full py-1 pl-2 pr-5 transition-colors duration-300 hover:bg-press">
+          <ProfileButton id={me.id} name={`${me.display_name}, you`} className="flex min-h-11 min-w-0 items-center gap-3 py-1 pl-2 pr-4 hover:scale-100! hover:bg-press">
             <Avatar of={me} size={32} /><span className="truncate font-medium">{me.display_name}</span>
-          </Link>
+          </ProfileButton>
+          <Link href="/settings" aria-label="Settings" title="Settings" className="grid size-11 shrink-0 place-items-center rounded-full text-soft transition-colors duration-300 hover:bg-press hover:text-ink"><Settings aria-hidden className="size-5" /></Link>
           {control && <Link href="/control" aria-label="Control room" title="Control room" className="grid size-11 shrink-0 place-items-center rounded-full text-soft transition-colors duration-300 hover:bg-press hover:text-ink"><Shield aria-hidden className="size-5" /></Link>}
         </div>
       </div>

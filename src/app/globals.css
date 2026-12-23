@@ -79,6 +79,10 @@
 @utility lifted { box-shadow: inset 0 1.5px 1px rgb(var(--gleam)), 0 5px 0 var(--lip), 0 34px 80px -18px rgb(var(--shade) / 0.42), 0 0 60px -20px rgb(var(--glow) / 0.35); }
 /* A drop that came loose and hangs in front: dialogs. The same thick wall, drawn with shadows. */
 @utility gel { box-shadow: inset 0 0 0 1.5px rgb(var(--shade) / 0.5), inset 0 5px 5px -1px rgb(255 255 255 / 0.5), inset 0 -7px 9px -2px rgb(var(--glow) / 0.45), inset 0 0 26px 5px color-mix(in oklab, var(--body), white 34%), 0 34px 90px -10px rgb(var(--shade) / 0.75); }
+/* The sky before the world is drawn, and where it can't be. */
+@utility sky { background: linear-gradient(#a99bf7, #e6c3f7 55%, #ffd3e6 72%, #7a5cc0 73%, #5f45a8); }
+:root[data-theme="dark"] .sky { background: linear-gradient(#0a0420, #1d0b45 58%, #37176b 72%, #140830 73%, #0b0420); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sky { background: linear-gradient(#0a0420, #1d0b45 58%, #37176b 72%, #140830 73%, #0b0420); } }
 /* Long content fades out before it reaches the skin. */
 @utility fades { mask-image: linear-gradient(transparent, #000 2.25rem, #000 calc(100% - 2.75rem), transparent); }
 @utility orb { background: radial-gradient(48% 38% at 34% 20%, rgb(255 255 255 / 0.62), transparent), radial-gradient(closest-side at 46% 40%, transparent 74%, rgb(40 0 80 / 0.34) 118%); }
@@ -103,3 +107,34 @@
 .aura-pulse { animation: aura-pulse 3.2s ease-in-out infinite; }
 @keyframes aura-drift { 0%, 100% { transform: scale(1.02, 0.97) rotate(0deg); } 50% { transform: scale(0.97, 1.04) rotate(20deg); } }
 @keyframes aura-pulse { 0%, 100% { transform: scale(0.96); opacity: 0.85; } 50% { transform: scale(1.07); opacity: 1; } }
+
+/* The tour brings its own body, so the page and its body step away meanwhile. */
+[data-tour] [data-page] { visibility: hidden; }
+
+/* ───── Profiles: what surrounds a picture. --mid and --light are the owner's second colour. */
+.ring-halo { background: conic-gradient(from 0deg, var(--mid), #fff, var(--light), transparent 38%, var(--mid) 55%, #fff 70%, var(--light), var(--mid)); mask-image: radial-gradient(closest-side, transparent 84%, #000 86%, #000 95%, transparent 98%); filter: drop-shadow(0 0 6px var(--mid)); animation: turn 7s linear infinite; }
+.ring-orbit { border: 2.5px solid var(--light); box-shadow: 0 0 12px var(--mid), inset 0 0 12px var(--mid); transform: rotateX(74deg); animation: orbit 9s linear infinite; }
+.ring-orbit > i { position: absolute; left: 50%; top: -6%; width: 12%; height: 12%; border-radius: 99px; background: radial-gradient(circle at 35% 30%, #fff, var(--mid) 70%); box-shadow: 0 0 12px var(--mid); }
+.ring-orbit-2 { border-color: var(--mid); animation-duration: 14s; animation-direction: reverse; }
+@keyframes orbit { from { transform: rotateX(74deg) rotateZ(0deg); } to { transform: rotateX(74deg) rotateZ(360deg); } }
+.ring-svg { filter: drop-shadow(0 0 5px color-mix(in srgb, var(--mid) 75%, transparent)); }
+.ring-turn { transform-origin: 0 0; animation: turn 30s linear infinite; }
+.ring-lick { transform-box: fill-box; transform-origin: 50% 100%; animation: lick 1.3s ease-in-out infinite; }
+.ring-gleam { animation: gleam 3.4s ease-in-out infinite; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes lick { 0%, 100% { transform: scale(1, 0.72) skewX(5deg); } 35% { transform: scale(0.86, 1.22) skewX(-7deg); } 70% { transform: scale(1.08, 0.9) skewX(8deg); } }
+@keyframes gleam { 0%, 100% { opacity: 1; } 50% { opacity: 0.45; } }
+/* Small pictures keep still: a list full of turning rings would be noise. */
+[data-still], [data-still] * { animation: none !important; }
+[data-still].ring-svg, [data-still].ring-halo { filter: none; }
+
+.letters-glow { text-shadow: 0 0 0.1em rgb(255 255 255 / 0.7), 0 0 0.35em var(--mid), 0 0 0.9em var(--mid); }
+.letters-blend { background: linear-gradient(100deg, #fff, var(--light) 28%, var(--mid) 62%, #fff); background-size: 220% 100%; background-clip: text; color: transparent; filter: brightness(1.15) drop-shadow(0 1px 0 rgb(20 0 40 / 0.6)); animation: sweep 9s ease-in-out infinite alternate; }
+.letters-chrome { background: linear-gradient(#fff 12%, var(--light) 42%, var(--mid) 52%, #fff 60%, var(--light) 90%); background-clip: text; color: transparent; filter: drop-shadow(0 1px 0 rgb(255 255 255 / 0.4)) drop-shadow(0 2px 1px rgb(20 0 40 / 0.7)); }
+.letters-carved { text-shadow: 1px 1px 0 var(--mid), 2px 2px 0 color-mix(in srgb, var(--mid) 90%, #200030), 3px 3px 0 color-mix(in srgb, var(--mid) 76%, #200030), 4px 4px 0 color-mix(in srgb, var(--mid) 62%, #200030), 5px 5px 0 color-mix(in srgb, var(--mid) 48%, #200030), 7px 9px 10px rgb(20 0 40 / 0.6); }
+.letters-round { font-variation-settings: "ROND" 100, "wght" 880, "wdth" 118; letter-spacing: -0.02em; color: var(--light); text-shadow: 0 0.05em 0 color-mix(in srgb, var(--mid) 60%, #200030), 0 -0.02em 0 #fff; }
+.letters-wave { color: var(--light); text-shadow: 0 0 0.4em var(--mid); animation: wave 2.6s ease-in-out infinite; }
+@keyframes sweep { to { background-position: 100% 0; } }
+@keyframes wave { 0%, 100% { transform: translateY(0.07em) rotate(-2deg); } 50% { transform: translateY(-0.13em) rotate(2deg); } }
+.buddy { animation: bob 4.2s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg) scale(1.02, 0.98); } 50% { transform: translateY(-7%) rotate(4deg) scale(0.98, 1.03); } }

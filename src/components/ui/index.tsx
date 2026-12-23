@@ -122,7 +122,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
   return (
     <div role="radiogroup" aria-label={label} className="flex max-w-full gap-1 overflow-x-auto rounded-full bg-veil p-1 well">
       {options.map((o) => (
-        <label key={o.value} className={cx("relative grid min-h-11 flex-1 place-items-center whitespace-nowrap rounded-full px-4 text-sm font-medium transition-colors has-focus-visible:outline-2 has-focus-visible:outline-accent", value === o.value ? "text-on-fill" : "text-soft hover:text-ink")}>
+        <label key={o.value} className={cx("relative grid min-h-11 flex-1 place-items-center whitespace-nowrap rounded-full px-2.5 text-sm font-medium transition-colors sm:px-4 has-focus-visible:outline-2 has-focus-visible:outline-accent", value === o.value ? "text-on-fill" : "text-soft hover:text-ink")}>
           <input type="radio" name={id} className="sr-only" checked={value === o.value} onChange={() => onChange(o.value)} />
           {value === o.value && <motion.span layoutId={id} transition={springy} className="lit glow absolute inset-0 rounded-full" />}
           <span className="relative flex items-center gap-2">{o.label}</span>

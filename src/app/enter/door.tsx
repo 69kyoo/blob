@@ -5,6 +5,7 @@ import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { Eye, EyeOff } from "lucide-react";
 import { Cell, Vessel, type VesselHandle } from "@/components/blob/vessel";
 import { Button, Field, IconButton, flow } from "@/components/ui";
+import { usePlace } from "@/components/world/world";
 import { wait } from "@/lib/errors";
 import { signIn, signUp, type AuthResult } from "./actions";
 import { check, cleanCode, cleanName, formatCode, rewrite, strength, type Name, type Values } from "./rules";
@@ -32,6 +33,7 @@ function explain({ status, retryAfter }: AuthResult, mode: Mode): Problem {
 
 export function Door({ invite }: { invite: string }) {
   const router = useRouter();
+  usePlace("pier");
   const [mode, setMode] = useState<Mode>(invite ? "join" : "in");
   const [v, setV] = useState<Values>({ code: formatCode(cleanCode(invite)), username: "", password: "" });
   const [errors, setErrors] = useState<Partial<Record<Name | "form", string>>>({});
@@ -138,15 +140,15 @@ export function Door({ invite }: { invite: string }) {
   return (
     <MotionConfig reducedMotion="user">
       <Vessel ref={blob} look={look} calm={calm}>
-      <motion.main className="grid min-h-dvh content-center justify-items-center gap-6 px-5 py-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,27rem)] lg:items-center lg:gap-[clamp(2rem,4vw,4.5rem)] lg:px-[clamp(3rem,7vw,9rem)]" inert={leaving}
+      <motion.main className="grid min-h-dvh content-center justify-items-center gap-7 px-5 py-8" inert={leaving}
         initial={false} animate={leaving ? { opacity: 0, scale: calm ? 1 : 1.08 } : { opacity: 1, scale: 1 }} transition={{ duration: calm ? 0.2 : 0.6, ease: flow }}>
-        <Cell name="word" from="main" round className="grid aspect-[2.1] w-full max-w-[20rem] place-items-center lg:aspect-square lg:max-w-[min(100%,76dvh)]">
-          <div className="w-[74%] [container-type:inline-size]"><Word ref={word} busy={busy} className="text-[min(50cqw,15dvh)] text-white lg:text-[48cqw]" /></div>
+        <Cell name="word" from="main" round className="grid aspect-[2.3] w-[min(100%,22rem,42dvh)] place-items-center">
+          <div className="w-[74%] [container-type:inline-size]"><Word ref={word} busy={busy} className="text-[48cqw] text-white" /></div>
         </Cell>
 
-        <Cell name="main" className="w-full max-w-md px-6 py-9 sm:px-9 sm:py-11">
+        <Cell name="main" className="w-full max-w-[26rem] px-6 py-8 sm:px-9">
           <form ref={form} method="post" onSubmit={submit} noValidate aria-busy={busy}>
-            <div className="mb-6 px-5">
+            <div className="mb-5 px-5 text-center">
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={mode + ready} initial={{ opacity: 0, y: 8, filter: "blur(6px)" }} animate={{ opacity: 1, y: 0, filter: "blur(0px)" }} exit={{ opacity: 0, y: -6, filter: "blur(6px)" }} transition={{ duration: 0.22 }}>
                   <h1 className="wide text-3xl">{joining ? "Join Blob" : "Sign in"}</h1>

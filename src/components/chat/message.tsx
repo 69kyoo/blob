@@ -3,6 +3,7 @@ import { memo, useRef, useState, type FocusEvent, type PointerEvent, type ReactN
 import { motion, useMotionValue, useTransform } from "motion/react";
 import { Copy, CornerUpLeft, Ellipsis, Flag, Pencil, Trash2 } from "lucide-react";
 import { Avatar, BadgeOf } from "@/components/avatar";
+import { ProfileButton } from "@/components/profile/stage";
 import { cx, Dialog, flow, IconButton, Menu, MenuItem } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { pieces } from "@/lib/chat/links";
@@ -144,10 +145,13 @@ export const Bubble = memo(function Bubble({ m, mine, first, last, group, fresh,
   );
 });
 
-function Sender({ id }: { id: string | null }) { return <Avatar of={usePerson(id)} size={32} className="block!" />; }
+function Sender({ id }: { id: string | null }) {
+  const p = usePerson(id);
+  return <ProfileButton id={id} name={p?.display_name} className="block"><Avatar of={p} size={32} className="block!" /></ProfileButton>;
+}
 function Name({ id }: { id: string | null }) {
   const p = usePerson(id);
-  return <span className="flex items-center gap-2 px-4 pb-1 text-sm font-medium text-soft">{p?.display_name ?? (id ? "…" : "Former member")}<BadgeOf id={id} /></span>;
+  return <span className="flex items-center gap-2 px-4 pb-1 text-sm font-medium text-soft"><ProfileButton id={id} className="hover:scale-100! hover:text-ink hover:underline">{p?.display_name ?? (id ? "…" : "Former member")}</ProfileButton><BadgeOf id={id} /></span>;
 }
 function Quote({ original, mine, onJump }: { original?: Message | null; mine: boolean; onJump: () => void }) {
   const { me } = useApp();

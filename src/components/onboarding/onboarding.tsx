@@ -7,6 +7,7 @@ import { Avatar } from "@/components/avatar";
 import { Cell, useBlob, useWear } from "@/components/blob/stage";
 import { AuraPicker, FormPicker, PicturePicker, SavePhase, usePicture, useSaveLook } from "@/components/settings/pickers";
 import { Button, Field, TextArea, Words, cx, flow } from "@/components/ui";
+import { usePlace } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { AURAS, FORMS, type AuraForm, type AuraKey } from "@/lib/auras";
 import { explain } from "@/lib/errors";
@@ -41,6 +42,7 @@ export function Onboarding() {
   const { me, can, calm } = useApp();
   const router = useRouter();
   const blob = useBlob();
+  usePlace("valley");
   const save = useSaveLook();
   const pic = usePicture();
   const key = `blob-welcome-${me.id}`;
@@ -158,10 +160,10 @@ export function Onboarding() {
     );
   }
   return (
-    <main className="fixed inset-0 p-3 md:p-[clamp(1.75rem,4.6vmin,3rem)]">
+    <main className="fixed inset-0 p-3 md:p-[clamp(1.75rem,6.5vmin,4.5rem)]">
       <form ref={form} noValidate onKeyDown={keys} onSubmit={(e) => { e.preventDefault(); next(); }}
-        className="mx-auto flex h-full max-w-[84rem] flex-col gap-8 lg:grid lg:grid-cols-[1.05fr_1fr] lg:items-center lg:gap-[clamp(1.5rem,4vw,4rem)]">
-        <div ref={anchor} className={cx("relative mx-3 mt-3 grid shrink-0 place-items-center lg:m-0 lg:h-[min(66dvh,36rem)]", step === "light" ? "h-[clamp(6rem,20dvh,13rem)]" : "h-[clamp(7rem,28dvh,20rem)]")}>
+        className="mx-auto flex h-full max-w-[36rem] flex-col justify-center gap-8">
+        <div ref={anchor} className={cx("relative mx-3 mt-3 grid shrink-0 place-items-center", step === "light" ? "h-[clamp(6rem,20dvh,13rem)]" : "h-[clamp(7rem,28dvh,20rem)]")}>
           {draft && h > 0 && (
             <Cell name="self" from="main" round className={cx("max-w-full transition-transform", pose.shape, dragging && "scale-110")}>
               <AnimatePresence initial={false}>
@@ -191,12 +193,12 @@ export function Onboarding() {
           )}
         </div>
 
-        <Cell name="main" className="min-h-0 flex-1 lg:h-fit lg:max-h-full lg:flex-none">
-        <div ref={scroller} className="flex h-full max-h-[calc(100dvh-5rem)] flex-col justify-between gap-7 overflow-y-auto overscroll-contain px-7 pb-8 pt-8 sm:px-12 lg:py-12">
+        <Cell name="main" className="min-h-0 max-sm:flex-1">
+        <div ref={scroller} className="flex h-full max-h-[calc(100dvh-5rem)] flex-col justify-between gap-7 overflow-y-auto overscroll-contain px-7 pb-8 pt-8 sm:px-12">
           <Stretch at={at} calm={calm} />
           {draft && (
             <motion.div key={step} className="grid gap-5" initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: flow }}>
-              <div ref={heading} tabIndex={-1} className="grid gap-2 outline-none">
+              <div ref={heading} tabIndex={-1} className="grid gap-2 text-center outline-none">
                 <Words as="h1" text={words[step].title} className="wide text-[clamp(1.75rem,7vw,2.75rem)]" />
                 <p className="text-soft">{words[step].body}</p>
               </div>
@@ -241,7 +243,7 @@ export function Onboarding() {
               {step === "review" && error && <p role="alert" className="text-bad">{error} Your answers are still here.</p>}
               <div className="flex items-center gap-3">
                 {at > 0 && !fromReview && <Button look="bare" className="w-auto!" disabled={!!phase} onClick={() => go(at - 1)}>Back</Button>}
-                <div className="flex-1 lg:flex-none"><Button type="submit" busy={!!phase} disabled={pic.busy} className="w-full lg:min-w-48">
+                <div className="flex-1"><Button type="submit" busy={!!phase} disabled={pic.busy} className="w-full">
                   {step === "review" ? "Save and enter" : fromReview ? "Back to your profile" : "Continue"}
                 </Button></div>
               </div>

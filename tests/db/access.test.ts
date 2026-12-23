@@ -12,7 +12,7 @@ beforeAll(async () => {
 beforeEach(() => db.calm())
 
 const editable: Record<string, string[]> = {
-  profiles: ['aura', 'aura_form', 'avatar_path', 'bio', 'display_name', 'onboarded_at'],
+  profiles: ['aura', 'aura_form', 'avatar_path', 'bio', 'decor', 'display_name', 'onboarded_at'],
   user_settings: ['reduce_motion', 'share_presence', 'theme', 'tour_completed_at'],
 }
 
@@ -62,7 +62,7 @@ describe('privileges in the catalog', () => {
         or has_table_privilege('authenticated', $1, 'DELETE,TRUNCATE,TRIGGER')`, [t]), t).toBe(false)
     }
     const granted = await db.q(`select proname from pg_proc where pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', oid, 'EXECUTE') order by 1`)
-    expect(granted.map((f) => f.proname)).toEqual(['as_uuid', 'can_use_topic', 'has_permission', 'in_conversation', 'is_active', 'manages_group', 'upload_allowed'])
+    expect(granted.map((f) => f.proname)).toEqual(['as_uuid', 'can_use_topic', 'has_permission', 'in_conversation', 'is_active', 'manages_group', 'upload_allowed', 'valid_decor'])
   })
   it('lets anon execute nothing, and members no gateway function', async () => {
     const can = (role: string) => db.q(`select proname from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege($1, oid, 'EXECUTE')`, [role])
