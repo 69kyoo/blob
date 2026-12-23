@@ -1,10 +1,11 @@
 "use client";
 import { useState } from "react";
+import { Lightbox, Photo } from "@/components/chat/photo";
 import { Button, Dialog, TextArea } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app";
 import { BlobError } from "@/lib/errors";
-import type { ModerationAction, Report } from "@/lib/types";
+import type { Message, ModerationAction, Report } from "@/lib/types";
 import { CATEGORIES, Choices, Empty, Loaded, Section, useKept, useLoad, useNames, useRanks, when } from "./bits";
 import { Moderate } from "./moderate";
 
@@ -62,6 +63,9 @@ function Item({ r, name, did, removed, self, below, ranked, act }: {
 }) {
   const { can } = useApp();
   const small = "min-h-11! w-auto!";
+  const [big, setBig] = useState(false);
+  // what the photo needs of a message; its measures aren't kept in a report
+  const shot = r.image_path ? ({ id: r.message_id ?? 0, image_path: r.image_path, image_width: null, image_height: null, sender_id: r.target_id, created_at: r.created_at } as Message) : null;
   const acts = can("moderation.restrict") || (can("moderation.remove") && r.message_id !== null);
   return (
     <li>
@@ -70,10 +74,12 @@ function Item({ r, name, did, removed, self, below, ranked, act }: {
           <h2 className="wide text-2xl">{CATEGORIES[r.category]}</h2>
           <p className="mt-1 break-words text-soft">{name(r.reporter_id, true)} reported {self ? "you" : name(r.target_id)} {when(r.created_at)}</p>
         </header>
-        {r.message_snapshot !== null
+        {r.message_snapshot !== null || shot
           ? <figure className="grid justify-items-start gap-1.5">
               <figcaption className="px-5 text-sm text-soft">The message, as it was when reported</figcaption>
-              <blockquote className="max-h-72 max-w-xl overflow-y-auto well whitespace-pre-wrap rounded-3xl bg-veil px-5 py-3 [overflow-wrap:anywhere]" tabIndex={r.message_snapshot.length > 400 ? 0 : undefined}>{r.message_snapshot}</blockquote>
+              {shot && <Photo m={shot} square onOpen={() => setBig(true)} className="w-48 rounded-3xl" />}
+              {shot && <Lightbox m={big ? shot : null} onClose={() => setBig(false)} />}
+              {r.message_snapshot && <blockquote className="max-h-72 max-w-xl overflow-y-auto well whitespace-pre-wrap rounded-3xl bg-veil px-5 py-3 [overflow-wrap:anywhere]" tabIndex={r.message_snapshot.length > 400 ? 0 : undefined}>{r.message_snapshot}</blockquote>}
             </figure>
           : <p className="text-soft">About the person, not one message.</p>}
         {r.details && <p className="max-w-xl whitespace-pre-wrap [overflow-wrap:anywhere]"><span className="text-soft">What {name(r.reporter_id)} added: </span>{r.details}</p>}
@@ -100,7 +106,7 @@ function Item({ r, name, did, removed, self, below, ranked, act }: {
 
 const TITLE: Record<Kind, string> = { remove: "Remove message", moderate: "Warn or restrict", resolved: "Resolve report", dismissed: "Dismiss report" };
 const ASK: Record<Exclude<Kind, "moderate">, { body: string; label: string; button: string; done: string }> = {
-  remove: { body: "The text disappears for everyone in the conversation and can't be brought back. The copy in this report stays.", label: "Reason (optional)", button: "Remove message", done: "Removed the message" },
+  remove: { body: "The message and its photo disappear for everyone in the conversation and can't be brought back. The copy in this report stays.", label: "Reason (optional)", button: "Remove message", done: "Removed the message" },
   resolved: { body: "Use this when you've dealt with it. A closed report can't be opened again.", label: "Note (optional)", button: "Resolve", done: "Resolved the report" },
   dismissed: { body: "Use this when nothing needs to happen. A closed report can't be opened again.", label: "Note (optional)", button: "Dismiss", done: "Dismissed the report" },
 };

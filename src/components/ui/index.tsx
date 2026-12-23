@@ -195,6 +195,8 @@ export function Confirm({ open, onClose, title, body, action, onConfirm }: { ope
 
 /** A menu anchored to its trigger. Arrow keys move, Escape closes. */
 const MenuClose = createContext<() => void>(() => {});
+/** For things in a menu that aren't a MenuItem. */
+export const useMenuClose = () => useContext(MenuClose);
 export function Menu({ trigger, children, align = "end" }: { trigger: (p: { onClick: () => void; "aria-expanded": boolean; "aria-haspopup": "menu" }) => ReactNode; children: ReactNode; align?: "start" | "end" }) {
   const [open, setOpen] = useState(false);
   const [up, setUp] = useState(false);
@@ -211,11 +213,13 @@ export function Menu({ trigger, children, align = "end" }: { trigger: (p: { onCl
     <div ref={root} className="relative" onKeyDown={(e) => {
       if (!open) return;
       if (e.key === "Escape" || e.key === "Tab") { e.stopPropagation(); shut(); }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      const by = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1 }[e.key];
+      if (!by) return;
       e.preventDefault();
+      e.stopPropagation();
       const items = [...root.current!.querySelectorAll<HTMLElement>("[role=menuitem]")];
       const i = items.indexOf(document.activeElement as HTMLElement);
-      items.at((i + (e.key === "ArrowDown" ? 1 : -1)) % items.length)?.focus();
+      items.at((i + by) % items.length)?.focus();
     }}>
       {trigger({ onClick: () => { setUp(root.current!.getBoundingClientRect().bottom > innerHeight - 260); setOpen((o) => !o); }, "aria-expanded": open, "aria-haspopup": "menu" })}
       <AnimatePresence>

@@ -138,3 +138,6 @@
 @keyframes wave { 0%, 100% { transform: translateY(0.07em) rotate(-2deg); } 50% { transform: translateY(-0.13em) rotate(2deg); } }
 .buddy { animation: bob 4.2s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(-3deg) scale(1.02, 0.98); } 50% { transform: translateY(-7%) rotate(4deg) scale(0.98, 1.03); } }
+
+/* fields bring their own way to clear them */
+input[type="search"]::-webkit-search-cancel-button { display: none; }

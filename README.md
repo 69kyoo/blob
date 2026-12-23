@@ -4,6 +4,17 @@ A private messaging community you can only enter by invitation. Next.js in front
 
 How it is put together and why: [docs/DESIGN.md](docs/DESIGN.md).
 
+## What members can do
+
+- Write one to one and in groups: replies, edits, deletion, mentions with `@`, `*bold*`, `_italic_`, `~struck~` and `` `code` ``.
+- React with any emoji, send photos, pin messages, see who has read them.
+- Search every conversation, or one, and jump to the message found.
+- Keep chats at the top, mute them, block people, choose sounds and notifications per device.
+- Dress up a profile, and use everything with a keyboard, a screen reader, reduced motion, in light or dark.
+
+People with the right permissions also get a control room: members, invitations, roles, reports, an announcement for everyone and
+a log nobody can edit.
+
 ## Run it
 
 ```
@@ -56,8 +67,8 @@ npm run test:live   # real accounts on a real, fresh project; see the top of the
 | 2 million Realtime messages a month | Around 65,000 a day, counting every delivery and presence change | As above. Watch it under Usage in the dashboard |
 | 20 presence messages a second | Online dots can lag when many people arrive at once | One shared presence channel; people can opt out |
 | 500 MB database | Roughly a million short messages, indexes included | Deleting a message erases its text. The control room shows how much is used |
-| 1 GB file storage | Tens of thousands of pictures | Pictures are cropped to 320 px WebP before upload, 256 KB at most, 20 uploads a day each |
-| 5 GB uncached + 5 GB cached traffic a month | Likely the first limit a busy community meets. Shared by all projects in your organization | 40 messages a page, signed picture links reused for 12 hours |
+| 1 GB file storage | A few thousand photos, more if they are small | Photos are shrunk to 1600 px and under 1 MB before upload, 40 a day each; profile and group pictures to 320 px, 20 a day each. Deleting your message deletes its photo |
+| 5 GB uncached + 5 GB cached traffic a month | Likely the first limit a busy community meets. Shared by all projects in your organization | 40 messages a page, photos load only when they come into view, signed picture links reused for 12 hours |
 | Two active projects | Blob occupies one | |
 | No backups | A mistake in the dashboard can't be undone | Export regularly with `npx supabase db dump` |
 
@@ -71,6 +82,10 @@ npm run test:live   # real accounts on a real, fresh project; see the top of the
   else in the meantime.
 - Presence and typing are reported by the browsers themselves. A member with technical skill could fake either.
 - A suspended person's screen notices a lifted suspension within a minute, not at once.
-- Read marks reach your other open devices when they reload or reconnect, not live.
+- Sounds and notifications work while Blob is open in a tab. Nothing arrives when it is closed: that would need a push service.
+- Blocking stops direct messages and being added to groups. In groups both already share, they still see each other.
+- Read marks reach your other open devices when they reload or reconnect, not live. "Seen" shows only in conversations of up to 12 people.
+- When a moderator removes a message, its photo closes for everyone but the sender and people reviewing a report on it. The file
+  itself may stay in storage.
 - After a long disconnect, edits to messages further back than the newest 200 loaded ones show up on reload.
-- Reactions have a table and access rules, but no interface yet.
+- Photos lose their location and other metadata before upload. Other kinds of files can't be sent.

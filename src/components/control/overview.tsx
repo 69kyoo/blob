@@ -42,7 +42,7 @@ function Scene({ o, reports }: { o: Numbers; reports: Report[] | null }) {
           <Held>{o.members.toLocaleString()}</Held>{o.members === 1 ? "person is" : "people are"} in Blob.
         </p>
         <p className="max-w-2xl text-xl leading-relaxed text-soft sm:text-2xl sm:leading-relaxed">
-          <N>{o.joined_week.toLocaleString()}</N> joined in the last week. <N>{count(o.messages_day, "message")}</N> went out in the last 24 hours.
+          <N>{o.joined_week.toLocaleString()}</N> joined in the last week. <N>{count(o.writers_week, "person", "people")}</N> wrote something. <N>{count(o.messages_day, "message")}</N> went out in the last 24 hours.
           There {o.groups === 1 ? "is" : "are"} <N>{count(o.groups, "group")}</N>.
         </p>
       </section>

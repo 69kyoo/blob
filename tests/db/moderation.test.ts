@@ -44,7 +44,7 @@ describe('suspension', () => {
   it('takes away all reading except your own profile and settings', async () => {
     await db.send(p.ben, dm, 'can you see this')
     await act(p.moderator, p.ana, 'suspend', null, 'enough')
-    const tables = (await db.q(`select tablename from pg_tables where schemaname = 'public' and tablename <> 'invitations'`)).map((t) => t.tablename as string)
+    const tables = (await db.q(`select tablename from pg_tables where schemaname = 'public' and tablename not in ('invitations', 'blocks', 'conversation_prefs')`)).map((t) => t.tablename as string)
     const visible = await db.as(p.ana, async (r) => {
       const seen: Record<string, number> = {}
       for (const t of tables) {

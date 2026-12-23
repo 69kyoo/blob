@@ -9,23 +9,26 @@ import { api } from "@/lib/api";
 import { useApp } from "@/lib/app";
 import { forget } from "@/lib/people";
 import type { AdminMember, Permission, Role } from "@/lib/types";
-import { Empty, Loaded, Section, count, restrictionText, useKept, useLoad, when } from "./bits";
+import { Choices, Empty, Loaded, Section, count, restrictionText, useKept, useLoad, when } from "./bits";
 import { Lift, Moderate } from "./moderate";
 
 const SIZE = 30;
+const FILTERS = [{ value: "all", label: "Everyone" }, { value: "team", label: "Team" }, { value: "new", label: "New this week" }, { value: "restricted", label: "Restricted" }] as const;
+type Filter = (typeof FILTERS)[number]["value"];
+const NOBODY: Record<Filter, string> = { all: "Nobody here", team: "Nobody is on the team yet", new: "Nobody joined this week", restricted: "Nobody is muted or suspended" };
 type Given = { role_id: string; permission_key: Permission }[] | null;
 
 export function Members() {
   const { can } = useApp();
   const [typed, setTyped] = useState("");
-  const [{ term, page }, setView] = useState({ term: "", page: 0 });
+  const [{ term, page, filter }, setView] = useState<{ term: string; page: number; filter: Filter }>({ term: "", page: 0, filter: "all" });
   const [open, setOpen] = useState<AdminMember | null>(null);
   const seesPermissions = can("roles.manage");
   const about = useLoad(() => Promise.all([api.roles(), seesPermissions ? api.rolePermissions() : null] as const), String(seesPermissions));
-  const list = useLoad(() => api.adminMembers(term, page * SIZE, SIZE), `${page}/${term}`);
+  const list = useLoad(() => api.adminMembers(term, page * SIZE, SIZE, filter), `${filter}/${page}/${term}`);
 
   useEffect(() => {
-    const t = setTimeout(() => setView((v) => (v.term === typed.trim() ? v : { term: typed.trim(), page: 0 })), 250);
+    const t = setTimeout(() => setView((v) => (v.term === typed.trim() ? v : { ...v, term: typed.trim(), page: 0 })), 250);
     return () => clearTimeout(t);
   }, [typed]);
   // The last person on a page can leave while it is open.
@@ -37,10 +40,11 @@ export function Members() {
   const kept = useKept(current);
   return (
     <Section title="Members" lead="Everyone in Blob, newest first. Open someone to see their roles and restrictions.">
-      <div className="mb-8 max-w-md">
+      <div className="mb-5 max-w-md">
         <Field label="Search by name or username" type="search" autoComplete="off" spellCheck={false} maxLength={40} value={typed} onChange={(e) => setTyped(e.target.value)}
           end={<Search aria-hidden className="mr-3 size-5 text-faint" />} />
       </div>
+      <div className="mb-8"><Choices label="Which members" value={filter} onChange={(f) => setView((v) => ({ ...v, filter: f, page: 0 }))} options={FILTERS} /></div>
       <Loaded of={about} what="roles">{([roles, given]) => (
         <>
           <Loaded of={list} what="members" keep>{(rows) => {
@@ -53,13 +57,13 @@ export function Members() {
                 </ul>
                 {total > SIZE && (
                   <nav aria-label="Pages of members" className="mt-8 flex flex-wrap items-center gap-3">
-                    <Button look="quiet" className="w-auto!" disabled={page === 0} onClick={() => setView({ term, page: page - 1 })}>Previous</Button>
-                    <Button look="quiet" className="w-auto!" disabled={(page + 1) * SIZE >= total} onClick={() => setView({ term, page: page + 1 })}>Next</Button>
+                    <Button look="quiet" className="w-auto!" disabled={page === 0} onClick={() => setView((v) => ({ ...v, page: page - 1 }))}>Previous</Button>
+                    <Button look="quiet" className="w-auto!" disabled={(page + 1) * SIZE >= total} onClick={() => setView((v) => ({ ...v, page: page + 1 }))}>Next</Button>
                     <span className="px-2 text-sm text-soft">{(page * SIZE + 1).toLocaleString()} to {(page * SIZE + rows.length).toLocaleString()} of {total.toLocaleString()}</span>
                   </nav>
                 )}
               </>
-            ) : <Empty title={term ? `Nobody matches "${term}"` : "Nobody here"}>{term && "Try part of the name, or the username without the @."}</Empty>;
+            ) : <Empty title={term ? `Nobody matches "${term}"` : NOBODY[filter]}>{term && "Try part of the name, or the username without the @."}</Empty>;
           }}</Loaded>
           <Dialog wide open={!!open} onClose={() => setOpen(null)} title={kept?.display_name ?? "Member"}>
             {kept && <Panel key={kept.id} m={kept} roles={roles} given={given} reload={list.reload} onClose={() => setOpen(null)} />}

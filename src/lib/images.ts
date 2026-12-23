@@ -2,26 +2,54 @@
 import { ask, db } from "./db";
 import { BlobError } from "./errors";
 
-export type Bucket = "avatars" | "group-images";
+export type Bucket = "avatars" | "group-images" | "message-images";
+
+async function decode(file: File): Promise<ImageBitmap> {
+  if (!/^image\/(png|jpeg|webp|gif|avif|bmp|heic|heif)$/.test(file.type) || file.size > 25_000_000) throw new BlobError("bad_image");
+  try {
+    return await createImageBitmap(file);
+  } catch {
+    throw new BlobError("bad_image");
+  }
+}
+const encode = (canvas: HTMLCanvasElement, type: string, quality: number) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, quality));
+
+export type Photo = { blob: Blob; width: number; height: number; /** A local link for showing it before it is sent. */ url: string };
+/** A photo for a message: at most 1600px, under a megabyte, without location or other metadata. */
+export async function photo(file: File): Promise<Photo> {
+  const bitmap = await decode(file);
+  const canvas = document.createElement("canvas"), pen = canvas.getContext("2d")!;
+  try {
+    for (const [side, quality] of [[1600, 0.84], [1600, 0.7], [1200, 0.7], [900, 0.6]] as const) {
+      const k = Math.min(1, side / Math.max(bitmap.width, bitmap.height));
+      canvas.width = Math.max(1, Math.round(bitmap.width * k));
+      canvas.height = Math.max(1, Math.round(bitmap.height * k));
+      pen.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      let blob = await encode(canvas, "image/webp", quality);
+      if (blob?.type !== "image/webp") { // some browsers answer with a large PNG instead; JPEG has no transparency
+        pen.globalCompositeOperation = "destination-over";
+        pen.fillStyle = "#fff";
+        pen.fillRect(0, 0, canvas.width, canvas.height);
+        pen.globalCompositeOperation = "source-over";
+        blob = await encode(canvas, "image/jpeg", quality);
+      }
+      if (blob && blob.size <= 1_000_000) return { blob, width: canvas.width, height: canvas.height, url: URL.createObjectURL(blob) };
+    }
+  } finally { bitmap.close(); }
+  throw new BlobError("bad_image");
+}
 
 /** Crops to a square, shrinks to 320px and re-encodes. Drops location and other metadata on the way. */
 export async function shrink(file: File): Promise<Blob> {
-  if (!/^image\/(png|jpeg|webp|gif|avif)$/.test(file.type) || file.size > 15_000_000) throw new BlobError("invalid");
-  let bitmap: ImageBitmap;
-  try {
-    bitmap = await createImageBitmap(file);
-  } catch {
-    throw new BlobError("invalid");
-  }
+  const bitmap = await decode(file);
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = Math.min(320, side);
   canvas.getContext("2d")!.drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, canvas.width, canvas.height);
   bitmap.close();
-  const encode = (type: string) => new Promise<Blob | null>((done) => canvas.toBlob(done, type, 0.82));
-  let out = await encode("image/webp");
-  if (out?.type !== "image/webp") out = await encode("image/jpeg"); // some browsers answer with a large PNG instead
-  if (!out) throw new BlobError("invalid");
+  let out = await encode(canvas, "image/webp", 0.82);
+  if (out?.type !== "image/webp") out = await encode(canvas, "image/jpeg", 0.82); // some browsers answer with a large PNG instead
+  if (!out) throw new BlobError("bad_image");
   return out;
 }
 
@@ -33,6 +61,11 @@ export async function upload(bucket: Bucket, folder: string, image: Blob, replac
   if (replaces) void db().storage.from(bucket).remove([replaces]);
   return path;
 }
+
+/** Best effort: the database decides whether the file may go. */
+export const discardImage = (bucket: Bucket, path: string) => void db().storage.from(bucket).remove([path]).catch(() => {});
+/** Shows a picture that was sent from here without fetching it again. */
+export const keepUrl = (bucket: Bucket, path: string, url: string) => void links.set(`${bucket}/${path}`, { url, until: Infinity });
 
 // Signed links are asked for in one batch per tick and kept until shortly before they expire.
 const TTL = 60 * 60 * 12;

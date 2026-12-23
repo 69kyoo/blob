@@ -18,6 +18,11 @@ export function explain(error: unknown): string {
     case "vip_only": return "Prism and Eclipse are VIP auras.";
     case "already_reported": return "You've already reported this. A moderator will look at it.";
     case "system_role": return "Built-in roles can't be deleted.";
+    case "blocked": return "You can't message this person.";
+    case "too_many_reactions": return "That's as many reactions as fit here.";
+    case "too_many_pins": return "30 messages are pinned already. Unpin one first.";
+    case "bad_image": return "That file can't be used. Choose a picture of up to 25 MB.";
+    case "upload_failed": return "The photo didn't upload. You can send 40 photos a day.";
     case "invalid": return "Check the values and try again.";
     case "offline": return "You're offline. Reconnect and try again.";
     default: return "That didn't go through. Try again.";

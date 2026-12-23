@@ -5,14 +5,40 @@ import { Button, Field, Switch, TextArea, flow } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useApp } from "@/lib/app";
 import type { CommunitySettings } from "@/lib/types";
-import { Loaded, Section, useLoad } from "./bits";
+import { Loaded, Section, useLoad, when } from "./bits";
 
 export function CommunityForm() {
   const load = useLoad(api.community);
   return (
     <Section title="Settings" lead="These apply to everyone in Blob.">
-      <Loaded of={load} what="settings">{(saved) => <Form saved={saved} reload={load.reload} />}</Loaded>
+      <Loaded of={load} what="settings">{(saved) => <div className="grid gap-16"><Form saved={saved} reload={load.reload} /><Announce saved={saved} reload={load.reload} /></div>}</Loaded>
     </Section>
+  );
+}
+
+function Announce({ saved, reload }: { saved: CommunitySettings; reload: () => Promise<void> }) {
+  const { toast, fail, refreshAccess } = useApp();
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState<"post" | "clear" | null>(null);
+  const text = draft ?? saved.announcement, up = !!saved.announcement;
+  async function send(next: string) {
+    setBusy(next ? "post" : "clear");
+    try {
+      await api.announce(next);
+      await Promise.all([reload(), refreshAccess().catch(() => {})]);
+      setDraft(null);
+      toast(next ? "Everyone can see it now" : "Took down the announcement");
+    } catch (e) { fail(e); } finally { setBusy(null); }
+  }
+  return (
+    <form className="grid max-w-xl gap-5" onSubmit={(e) => { e.preventDefault(); if (text.trim() && text.trim() !== saved.announcement) void send(text.trim()); }}>
+      <div><h2 className="wide text-2xl">Announcement</h2><p className="mt-1 text-soft">{up && saved.announced_at ? `Posted ${when(saved.announced_at)}. It stays above everyone's conversations until they close it.` : "Appears above everyone's conversations until they close it."}</p></div>
+      <TextArea label="Announcement" rows={3} maxLength={280} value={text} disabled={!!busy} onChange={(e) => setDraft(e.target.value)} hint={`${text.length} of 280 characters.`} />
+      <div className="flex flex-wrap gap-3">
+        <Button type="submit" className="w-auto!" busy={busy === "post"} disabled={!!busy || !text.trim() || text.trim() === saved.announcement}>{up ? "Replace" : "Post"}</Button>
+        {up && <Button look="quiet" className="w-auto!" busy={busy === "clear"} disabled={!!busy} onClick={() => void send("")}>Take down</Button>}
+      </div>
+    </form>
   );
 }
 

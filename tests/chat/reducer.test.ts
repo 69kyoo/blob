@@ -8,18 +8,21 @@ import { BlobError } from "../../src/lib/errors";
 import type { Conversation, Message } from "../../src/lib/types";
 
 vi.mock("../../src/lib/api", () => ({ PAGE: 40, api: Object.fromEntries(
-  ["conversations", "messages", "messagesSince", "messagesById", "send", "edit", "remove", "markRead", "members"].map((k) => [k, vi.fn()])) }));
+  ["conversations", "messages", "messagesSince", "messagesById", "send", "edit", "remove", "markRead", "members", "react", "pin", "setPrefs"].map((k) => [k, vi.fn()])) }));
 vi.mock("../../src/lib/db", () => ({ ask: vi.fn(), db: () => ({ getChannels: () => [{ topic: "realtime:user:me", state: "joined" }] }) }));
+const files = vi.hoisted(() => ({ upload: vi.fn(), keepUrl: vi.fn(), discardImage: vi.fn() }));
+vi.mock("../../src/lib/images", () => files);
 const server = vi.mocked(api);
 
 const at = (n: number) => new Date(Date.UTC(2026, 0, 5, 12, 0, n)).toISOString();
 const msg = (id: number, over: Partial<Message> = {}): Message => ({
   id, conversation_id: "c", sender_id: "ana", kind: "text", body: `m${id}`, reply_to_id: null, nonce: null,
-  created_at: at(id), edited_at: null, deleted_at: null, ...over,
+  created_at: at(id), edited_at: null, deleted_at: null,
+  rev: 0, reactions: [], image_path: null, image_width: null, image_height: null, pinned_at: null, pinned_by: null, ...over,
 });
 const conv = (over: Partial<Conversation> = {}): Conversation => ({
   id: "c", kind: "direct", name: null, description: "", image_path: null, members_can_invite: false, my_role: "member",
-  last_read_id: 10, last_message_at: at(10), last_message: msg(10), unread: 0, member_ids: ["me", "ana"], ...over,
+  last_read_id: 10, last_message_at: at(10), last_message: msg(10), unread: 0, member_ids: ["me", "ana"], pinned: false, muted: false, ...over,
 });
 const run = (s: ChatState, ...actions: Action[]) => actions.reduce(reduce, s);
 const listed = (...items: Conversation[]) => run(initial("me"), { type: "listed", items });
@@ -114,6 +117,25 @@ describe("optimistic changes", () => {
     expect(run(s, { type: "settle", id: "c", message: 10, token: 2 }).threads.c!.overlays).toEqual({});
   });
   it("shows a deletion at once", () => expect(shown(msg(1), { token: 1, deleted: true })).toMatchObject({ body: "" }));
+});
+
+describe("changes counted by the database", () => {
+  it("a later count wins even when it was edited earlier", () => {
+    const s = run(open(), update(msg(10, { rev: 3, body: "new" })), update(msg(10, { rev: 2, body: "old", edited_at: at(50) })));
+    expect(s.threads.c!.messages.at(-1)).toMatchObject({ rev: 3, body: "new" });
+  });
+  it("shows my reactions and pins before they are confirmed", () => {
+    const m = msg(1, { reactions: [{ e: "👍", u: ["ana"] }, { e: "🔥", u: ["me"] }] });
+    expect(shown(m, { token: 1, react: { "👍": true, "🔥": false, "🎉": true } }, "me").reactions).toEqual([{ e: "👍", u: ["ana", "me"] }, { e: "🎉", u: ["me"] }]);
+    expect(shown(m, { token: 1, react: { "👍": false } }, "me")).toMatchObject({ reactions: m.reactions, edited_at: null });
+    expect(shown(m, { token: 1, pinned: true }, "me").pinned_at).toBeTruthy();
+  });
+  it("keeps pinned conversations on top", () => {
+    let s = run(listed(conv({ id: "d", last_message_at: at(20) }), conv()), { type: "prefs", id: "c", pinned: true, muted: true });
+    expect(s.items.map((c) => c.id)).toEqual(["c", "d"]);
+    s = run(s, { type: "prefs", id: "c", pinned: false, muted: true });
+    expect(s.items.map((c) => c.id)).toEqual(["d", "c"]);
+  });
 });
 
 describe("rows", () => {
@@ -227,5 +249,61 @@ describe("store", () => {
     expect(store.state.items[0]!.unread).toBe(0);
     store.onMessage({ op: "insert", message: msg(12) });
     expect(store.state.items[0]).toMatchObject({ unread: 0, last_read_id: 12 });
+  });
+  it("uploads a photo once, however often sending is tried", async () => {
+    files.upload.mockResolvedValue("c/me/x.webp");
+    server.send.mockRejectedValueOnce(new BlobError("offline")).mockImplementationOnce(async (_c, body, nonce) => msg(11, { sender_id: "me", body, nonce, image_path: "c/me/x.webp" }));
+    store.send("c", "", null, { blob: new Blob(["x"]), width: 4, height: 3, url: "blob:x" });
+    await calm();
+    expect(thread().pending[0]).toMatchObject({ status: "failed", photo: "blob:x" });
+    store.retry("c", thread().pending[0]!.message.nonce);
+    await calm();
+    expect(files.upload).toHaveBeenCalledOnce();
+    expect(server.send.mock.calls[1]![4]).toEqual({ path: "c/me/x.webp", width: 4, height: 3 });
+    expect(thread().pending).toEqual([]);
+  });
+  it("tries the upload again when that is what failed, and says so", async () => {
+    files.upload.mockRejectedValueOnce(new BlobError("unknown")).mockResolvedValueOnce("c/me/y.webp");
+    server.send.mockImplementation(async (_c, body, nonce) => msg(11, { sender_id: "me", body, nonce }));
+    store.send("c", "hi", null, { blob: new Blob(["x"]), width: 4, height: 3, url: "blob:x" });
+    await calm();
+    expect(server.send).not.toHaveBeenCalled();
+    expect(thread().pending[0]!.error).toMatch(/photo/);
+    store.retry("c", thread().pending[0]!.message.nonce);
+    await calm();
+    expect(server.send).toHaveBeenCalledOnce();
+  });
+  it("two reactions in a row are both shown until the last is confirmed", async () => {
+    const a = later<Message>(), b = later<Message>();
+    server.react.mockReturnValueOnce(a.promise).mockReturnValueOnce(b.promise);
+    const m = thread().messages.at(-1)!;
+    void store.react(m, "👍", true);
+    void store.react(m, "🎉", true);
+    const look = () => shown(thread().messages.at(-1)!, thread().overlays[10], "me").reactions.map((r) => r.e);
+    expect(look()).toEqual(["👍", "🎉"]);
+    a.done(msg(10, { rev: 1, reactions: [{ e: "👍", u: ["me"] }] }));
+    await calm();
+    expect(look()).toEqual(["👍", "🎉"]);
+    b.done(msg(10, { rev: 2, reactions: [{ e: "👍", u: ["me"] }, { e: "🎉", u: ["me"] }] }));
+    await calm();
+    expect(thread().overlays).toEqual({});
+    expect(look()).toEqual(["👍", "🎉"]);
+  });
+  it("goes a long way back for one message, in large steps", async () => {
+    store.onConversation({ id: "c", removed: true }); // start from an empty thread
+    server.messages.mockImplementation(async (_c, before, limit = 40) => Array.from({ length: limit }, (_, i) => msg((before ?? 5000) - 1 - i)));
+    await store.load("c");
+    expect(await store.reach("c", 3500)).toBe(true);
+    expect(server.messages.mock.calls.at(-1)![2]).toBe(200);
+    expect(new Set(thread().messages.map((m) => m.id)).size).toBe(thread().messages.length);
+  });
+  it("puts a chat back when pinning it fails", async () => {
+    store.onError = vi.fn();
+    server.setPrefs.mockRejectedValueOnce(new BlobError("offline"));
+    const p = store.setPrefs("c", { pinned: true });
+    expect(store.item("c")!.pinned).toBe(true);
+    await p;
+    expect(store.item("c")!.pinned).toBe(false);
+    expect(store.onError).toHaveBeenCalledOnce();
   });
 });

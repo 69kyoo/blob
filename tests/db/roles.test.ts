@@ -45,10 +45,12 @@ describe('who may do what', () => {
     ['delete_role', admins, () => [ctx.custom]],
     ['set_role_permission', admins, () => [ctx.custom, 'chat.send', true]],
     ['update_community_settings', admins, () => [30, 20, 'hello', true]],
+    ['set_announcement', admins, () => ['Hello everyone']],
     ['transfer_ownership', owner, () => [p.target]],
   ]
   const forEveryMember = ['add_group_members', 'create_group', 'delete_message', 'edit_message', 'leave_group', 'list_conversations', 'mark_read',
-    'my_access', 'remove_group_member', 'send_message', 'set_group_role', 'start_direct', 'submit_report', 'update_group']
+    'my_access', 'remove_group_member', 'send_message', 'set_group_role', 'start_direct', 'submit_report', 'update_group',
+    'conversation_reads', 'pin_message', 'react', 'search_messages', 'set_block', 'set_conversation_prefs']
 
   for (const [name, allowed, args] of matrix) for (const who of ROLES) {
     const ok = allowed.includes(who)

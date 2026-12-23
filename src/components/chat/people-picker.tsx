@@ -4,8 +4,10 @@ import { motion } from "motion/react";
 import { Check, X } from "lucide-react";
 import { Avatar } from "@/components/avatar";
 import { cx, Dots, Field, springy } from "@/components/ui";
+import { useBlocks } from "@/lib/blocks";
 import { useApp } from "@/lib/app";
 import { usePeople, usePeopleSearch } from "@/lib/people";
+import { Trouble } from "./bits";
 
 /** Search and tick people. `room` is how many more fit. */
 export function PeoplePicker({ chosen, onChange, exclude, room }: { chosen: string[]; onChange: (ids: string[]) => void; exclude?: string[]; room: number }) {
@@ -13,8 +15,8 @@ export function PeoplePicker({ chosen, onChange, exclude, room }: { chosen: stri
   const [term, setTerm] = useState("");
   const found = usePeopleSearch(term);
   const who = usePeople(chosen);
-  const hidden = new Set([me.id, ...(exclude ?? [])]);
-  const people = found?.filter((p) => !hidden.has(p.id));
+  const hidden = new Set([me.id, ...(exclude ?? []), ...useBlocks().ids]);
+  const people = found.people?.filter((p) => !hidden.has(p.id));
   const toggle = (id: string) => onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   const isFull = chosen.length >= room;
   return (
@@ -33,7 +35,7 @@ export function PeoplePicker({ chosen, onChange, exclude, room }: { chosen: stri
         </ul>
       )}
       <div className="h-56 overflow-y-auto overscroll-contain">
-        {!people ? <div className="grid h-full place-items-center text-faint"><Dots label="Searching" /></div>
+        {found.failed ? <Trouble className="h-full content-center" onRetry={found.retry}>The people didn't load.</Trouble> : !people ? <div className="grid h-full place-items-center text-faint"><Dots label="Searching" /></div>
           : !people.length ? <p className="grid h-full place-items-center text-sm text-faint">{term ? `No one found for “${term}”.` : "There is no one else to add yet."}</p>
           : <ul>{people.map((p) => {
             const on = chosen.includes(p.id);

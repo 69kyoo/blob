@@ -6,7 +6,7 @@ import type {
 } from "./types";
 
 const rpc = <T,>(name: string, args?: Record<string, unknown>) => ask<T>(db().rpc(name, args));
-export const PAGE = 40;
+export const PAGE = 40, PHOTOS = 30, HITS = 30;
 
 export const api = {
   // me
@@ -30,16 +30,31 @@ export const api = {
   // conversations
   conversations: () => rpc<Conversation[]>("list_conversations"),
   startDirect: (user: string) => rpc<string>("start_direct", { p_user: user }),
-  messages: (conversation: string, before?: number) => {
-    let q = db().from("messages").select("*").eq("conversation_id", conversation).order("id", { ascending: false }).limit(PAGE);
+  messages: (conversation: string, before?: number, limit = PAGE) => {
+    let q = db().from("messages").select("*").eq("conversation_id", conversation).order("id", { ascending: false }).limit(limit);
     if (before) q = q.lt("id", before);
     return ask<Message[]>(q);
   },
   messagesSince: (conversation: string, after: number) =>
     ask<Message[]>(db().from("messages").select("*").eq("conversation_id", conversation).gt("id", after).order("id").limit(200)),
   messagesById: (ids: number[]) => ask<Message[]>(db().from("messages").select("*").in("id", ids)),
-  send: (conversation: string, body: string, nonce: string, replyTo: number | null) =>
-    rpc<Message>("send_message", { p_conversation: conversation, p_body: body, p_nonce: nonce, p_reply_to: replyTo }),
+  send: (conversation: string, body: string, nonce: string, replyTo: number | null, image: { path: string; width: number; height: number } | null = null) =>
+    rpc<Message>("send_message", { p_conversation: conversation, p_body: body, p_nonce: nonce, p_reply_to: replyTo, p_image: image }),
+  react: (id: number, emoji: string, on: boolean) => rpc<Message>("react", { p_message: id, p_emoji: emoji, p_on: on }),
+  pin: (id: number, on: boolean) => rpc<Message>("pin_message", { p_message: id, p_on: on }),
+  pinned: (conversation: string) =>
+    ask<Message[]>(db().from("messages").select("*").eq("conversation_id", conversation).not("pinned_at", "is", null).order("pinned_at", { ascending: false }).limit(30)),
+  photos: (conversation: string, before?: number) => {
+    let q = db().from("messages").select("*").eq("conversation_id", conversation).not("image_path", "is", null).order("id", { ascending: false }).limit(PHOTOS);
+    if (before) q = q.lt("id", before);
+    return ask<Message[]>(q);
+  },
+  searchMessages: (term: string, conversation?: string, before?: number) =>
+    rpc<Message[]>("search_messages", { p_query: term, p_conversation: conversation ?? null, p_before: before ?? null }),
+  reads: (conversation: string) => rpc<{ user_id: string; last_read_id: number }[]>("conversation_reads", { p_conversation: conversation }),
+  setPrefs: (conversation: string, pinned: boolean, muted: boolean) =>
+    rpc<void>("set_conversation_prefs", { p_conversation: conversation, p_pinned: pinned, p_muted: muted }),
+  setBlock: (user: string, on: boolean) => rpc<void>("set_block", { p_user: user, p_on: on }),
   edit: (id: number, body: string) => rpc<Message>("edit_message", { p_message: id, p_body: body }),
   remove: (id: number) => rpc<Message>("delete_message", { p_message: id }),
   markRead: (conversation: string, message: number) => rpc<void>("mark_read", { p_conversation: conversation, p_message: message }),
@@ -49,7 +64,7 @@ export const api = {
     rpc<string>("create_group", { p_name: name, p_description: description, p_members: members }),
   updateGroup: (id: string, g: { name: string; description: string; image_path: string | null; members_can_invite: boolean }) =>
     rpc<void>("update_group", { p_conversation: id, p_name: g.name, p_description: g.description, p_image_path: g.image_path, p_members_can_invite: g.members_can_invite }),
-  members: (id: string) => ask<Member[]>(db().from("conversation_members").select("*").eq("conversation_id", id).order("joined_at")),
+  members: (id: string) => ask<Member[]>(db().from("conversation_members").select("conversation_id, user_id, role, joined_at").eq("conversation_id", id).order("joined_at")),
   addMembers: (id: string, users: string[]) => rpc<void>("add_group_members", { p_conversation: id, p_members: users }),
   removeMember: (id: string, user: string) => rpc<void>("remove_group_member", { p_conversation: id, p_user: user }),
   setGroupRole: (id: string, user: string, role: GroupRole) => rpc<void>("set_group_role", { p_conversation: id, p_user: user, p_role: role }),
@@ -61,8 +76,8 @@ export const api = {
 
   // control room
   overview: () => rpc<Overview>("admin_overview"),
-  adminMembers: (search: string, offset = 0, limit = 30) =>
-    rpc<AdminMember[]>("admin_members", { p_search: search, p_limit: limit, p_offset: offset }),
+  adminMembers: (search: string, offset = 0, limit = 30, filter = "all") =>
+    rpc<AdminMember[]>("admin_members", { p_search: search, p_limit: limit, p_offset: offset, p_filter: filter }),
   invitations: () => ask<Invitation[]>(db().from("invitations")
     .select("id, code_hint, note, max_uses, use_count, expires_at, created_by, created_at, revoked_at, invitation_redemptions(user_id, redeemed_at)")
     .order("created_at", { ascending: false }).limit(200)),
@@ -87,13 +102,16 @@ export const api = {
   liftModeration: (action: string) => rpc<void>("lift_moderation", { p_action: action }),
   moderationActions: () =>
     ask<ModerationAction[]>(db().from("moderation_actions").select("*").order("created_at", { ascending: false }).limit(100)),
-  auditLogs: (before?: number) => {
+  /** `about` is the first word of the action, like member or role. */
+  auditLogs: (before?: number, about = "") => {
     let q = db().from("audit_logs").select("*").order("id", { ascending: false }).limit(50);
     if (before) q = q.lt("id", before);
+    if (about) q = q.like("action", `${about}.%`);
     return ask<AuditLog[]>(q);
   },
   community: () => ask<CommunitySettings>(db().from("community_settings").select("*").single()),
   saveCommunity: (s: CommunitySettings) => rpc<void>("update_community_settings", {
     p_messages_per_minute: s.messages_per_minute, p_max_group_size: s.max_group_size,
     p_welcome_message: s.welcome_message, p_registration_open: s.registration_open }),
+  announce: (text: string) => rpc<void>("set_announcement", { p_text: text }),
 };

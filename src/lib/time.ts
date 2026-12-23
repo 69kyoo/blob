@@ -1,3 +1,16 @@
+import { useEffect, useState } from "react";
+
+/** Renders again when the day changes, so "Today" stays true in a window that is left open. */
+export function useToday() {
+  const [today, setToday] = useState(() => new Date().toDateString());
+  useEffect(() => {
+    const look = () => setToday(new Date().toDateString());
+    const t = setInterval(look, 60_000);
+    document.addEventListener("visibilitychange", look);
+    return () => { clearInterval(t); document.removeEventListener("visibilitychange", look); };
+  }, []);
+  return today;
+}
 const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const since = (d: Date) => Math.round((day(new Date()) - day(d)) / 864e5);
 

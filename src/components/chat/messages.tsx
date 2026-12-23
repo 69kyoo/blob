@@ -1,5 +1,5 @@
 "use client";
-import { memo, useEffect, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type Ref } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowDown } from "lucide-react";
 import { Dots, flow } from "@/components/ui";
@@ -8,13 +8,14 @@ import { emptyThread } from "@/lib/chat/reducer";
 import { rows } from "@/lib/chat/rows";
 import { useChat, useStore } from "@/lib/chat/store";
 import { usePerson } from "@/lib/people";
-import { dayName } from "@/lib/time";
+import { oneLine } from "@/lib/chat/format";
+import { seenBy } from "@/lib/chat/reads";
+import { dayName, useToday } from "@/lib/time";
 import type { Message } from "@/lib/types";
 import { systemLine, ThreadLoading, Trouble } from "./bits";
 import { Bubble, type Actions } from "./message";
 
-export type LogHandle = { jump: (id: number) => void };
-type Props = { id: string; name: string; group: boolean; unread: number; newAfter: number | null; silent: boolean; present: boolean; actions: Actions; ref: Ref<LogHandle> };
+type Props = { id: string; name: string; group: boolean; unread: number; newAfter: number | null; silent: boolean; present: boolean; actions: Actions; people: ReadonlyMap<string, string>; canPin: boolean; reads: ReadonlyMap<string, number> };
 
 export const Messages = memo(function Messages(props: Props) {
   const store = useStore();
@@ -24,11 +25,13 @@ export const Messages = memo(function Messages(props: Props) {
   return <Log {...props} />;
 });
 
-function Log({ id, name, group, unread, newAfter, silent, present, actions, ref }: Props) {
+function Log({ id, name, group, unread, newAfter, silent, present, actions, people, canPin, reads }: Props) {
   const { me, calm, toast } = useApp();
   const store = useStore();
   const t = useChat((s) => s.threads[id]) ?? emptyThread;
   const lines = useMemo(() => rows(t, me.id, newAfter), [t, me.id, newAfter]);
+  const seen = useMemo(() => seenBy(t.messages, me.id, reads), [t.messages, me.id, reads]);
+  useToday();
   const byId = useMemo(() => new Map(t.messages.map((m) => [m.id, m])), [t.messages]);
   const first = t.messages[0]?.id, newest = t.messages.at(-1);
   const [since] = useState(newest?.id ?? 0); // later ones arrive with a movement, history does not
@@ -90,9 +93,14 @@ function Log({ id, name, group, unread, newAfter, silent, present, actions, ref 
     return () => watch.disconnect();
   }, [store, id, t.hasMore, t.older, first]);
 
-  useImperativeHandle(ref, () => ({
-    jump: (target) => void store.reach(id, target).then((ok) => {
-      if (!ok) return toast("That message is too far back to jump to.");
+  // someone asked for one message: from a quote, a search, or the pinned ones
+  const target = useChat((s) => (s.target?.id === id ? s.target.message : null));
+  useEffect(() => {
+    if (target === null || !present) return;
+    store.arrived();
+    stick.current = false;
+    void store.reach(id, target).then((ok) => {
+      if (!ok) return toast("That message couldn't be reached. It may be gone or very far back.");
       requestAnimationFrame(() => {
         const el = scroller.current?.querySelector<HTMLElement>(`[data-mid="${target}"]`);
         if (!el) return;
@@ -102,8 +110,8 @@ function Log({ id, name, group, unread, newAfter, silent, present, actions, ref 
         el.setAttribute("data-lit", "");
         setTimeout(() => el.removeAttribute("data-lit"), 2200);
       });
-    }),
-  }), [store, id, calm, toast]);
+    });
+  }, [store, id, target, present, calm, toast]);
 
   const keys = (e: KeyboardEvent) => {
     if (!scroller.current?.contains(e.target as Node)) return; // the action sheet is a portal
@@ -135,7 +143,7 @@ function Log({ id, name, group, unread, newAfter, silent, present, actions, ref 
               if (r.type === "new") return <li key={r.key} data-new className="grid place-items-center pb-1 pt-6"><span className="lit glow rounded-full px-3.5 py-0.5 text-xs font-semibold">New</span></li>;
               if (r.type === "system") return <System key={r.key} m={r.m} />;
               const mine = r.m.sender_id === me.id;
-              return <Bubble key={r.key} m={r.m} mine={mine} first={r.first} last={r.last} group={group} fresh={!!r.pending || r.m.id > since} silent={silent} pending={r.pending} actions={actions}
+              return <Bubble key={r.key} m={r.m} mine={mine} first={r.first} last={r.last} group={group} fresh={!!r.pending || r.m.id > since} silent={silent} pending={r.pending} actions={actions} people={people} canPin={canPin} seen={seen?.id === r.m.id ? seen.who : undefined}
                 original={r.m.reply_to_id ? byId.get(r.m.reply_to_id) ?? t.originals[r.m.reply_to_id] : undefined} />;
             })}
           </ol>
@@ -164,5 +172,5 @@ const System = memo(function System({ m }: { m: Message }) {
 function Announcer({ m }: { m: Message | null }) {
   const { me } = useApp();
   const p = usePerson(m?.sender_id);
-  return <p aria-live="polite" className="sr-only">{m && (m.kind === "system" ? systemLine(m, me.id, p?.display_name) : `${p?.display_name ?? "New message"}: ${m.body.slice(0, 300)}`)}</p>;
+  return <p aria-live="polite" className="sr-only">{m && (m.kind === "system" ? systemLine(m, me.id, p?.display_name) : `${p?.display_name ?? "New message"}: ${oneLine(m, 300)}`)}</p>;
 }

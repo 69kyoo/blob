@@ -81,10 +81,10 @@ describe('storage', () => {
 
   it('buckets are private, small and images only', async () => {
     const b = await db.q('select id, public, file_size_limit, allowed_mime_types from storage.buckets order by id')
-    expect(b.map((x) => x.id)).toEqual(['avatars', 'group-images'])
+    expect(b.map((x) => x.id)).toEqual(['avatars', 'group-images', 'message-images'])
     for (const x of b) {
       expect(x.public).toBe(false)
-      expect(x.file_size_limit).toBe(262144)
+      expect(x.file_size_limit).toBe(x.id === 'message-images' ? 1048576 : 262144)
       expect(x.allowed_mime_types).not.toContain('image/svg+xml')
     }
     expect(await db.as(p.ana, (r) => r.q('select 1 from storage.buckets'))).toEqual([])

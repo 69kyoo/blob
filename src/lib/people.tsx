@@ -70,16 +70,19 @@ export function useBadge(id: string | null | undefined): Role | null {
   return (id && badges.get(id)) || null;
 }
 
-/** Debounced directory search. `results` is null while the first answer is on its way. */
-export function usePeopleSearch(term: string, on = true): Profile[] | null {
-  const [results, setResults] = useState<Profile[] | null>(null);
+/** Debounced directory search. `people` is null while the first answer for this term is on its way. */
+export function usePeopleSearch(term: string, on = true): { people: Profile[] | null; failed: boolean; retry: () => void } {
+  const [got, setGot] = useState<{ term: string; people: Profile[] | null } | null>(null);
+  const [turn, setTurn] = useState(0);
   useEffect(() => {
     if (!on) return;
     let live = true;
     const t = setTimeout(() => {
-      api.searchPeople(term).then((r) => { if (live) { remember(r); setResults(r); } }).catch(() => live && setResults([]));
+      api.searchPeople(term).then((r) => { if (live) { remember(r); setGot({ term, people: r }); } }).catch(() => live && setGot({ term, people: null }));
     }, term ? 220 : 0);
     return () => { live = false; clearTimeout(t); };
-  }, [term, on]);
-  return results;
+  }, [term, on, turn]);
+  const failed = !!got && got.term === term && !got.people;
+  // while typing on, the previous answer stays until the next one is there
+  return { people: got?.people ?? null, failed, retry: () => { setGot(null); setTurn((n) => n + 1); } };
 }

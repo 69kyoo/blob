@@ -4,15 +4,19 @@ import { api, PAGE } from "../api";
 import { useApp } from "../app";
 import { ask, db } from "../db";
 import { BlobError, explain } from "../errors";
+import { discardImage, keepUrl, upload, type Photo } from "../images";
 import { useLiveEvent } from "../realtime";
 import type { Conversation, Message } from "../types";
-import { initial, reduce, type Action, type ChatState } from "./reducer";
+import { initial, reduce, type Action, type ChatState, type Overlay } from "./reducer";
 
 type Live = { op: "insert" | "update"; message: Message };
+/** A photo on its way. It uploads once, however often sending is tried. */
+type Load = Photo & { path?: Promise<string> };
 type Heard = Live | { gone: string };
 const BATCH = 200; // what api.messagesSince returns at most
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 const quiet = () => {};
+const FAR = 10; // pages of BATCH to go back for one message
 
 /** Holds the conversations and does the talking to the server. One per member and tab; outlives page changes so sends finish. */
 export class ChatStore {
@@ -35,6 +39,7 @@ export class ChatStore {
   private olders = new Map<string, Promise<boolean>>();
   private lanes = new Map<string, Promise<void>>(); // one send at a time per conversation keeps their order
   private asked = new Set<string>();
+  private photos = new Map<string, Load>();
   private reads = new Map<string, number>();
   private readTimer: ReturnType<typeof setTimeout> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -137,13 +142,13 @@ export class ChatStore {
       try {
         type Raw = Pick<Conversation, "id" | "kind" | "name" | "description" | "image_path" | "members_can_invite" | "last_message_at"> & { last_message_id: number | null };
         const [found, members] = await Promise.all([ask<Raw[]>(db().from("conversations").select("*").eq("id", id)), api.members(id)]);
-        const c = found[0], mine = members.find((m) => m.user_id === this.me) as (typeof members)[number] & { last_read_id: number } | undefined;
+        const c = found[0], mine = members.find((m) => m.user_id === this.me);
         if (!c || !mine) return this.dispatch({ type: "missing", id });
         const last = c.last_message_id ? (await api.messagesById([c.last_message_id]))[0] ?? null : null;
         this.dispatch({ type: "loose", item: {
           id: c.id, kind: c.kind, name: c.name, description: c.description, image_path: c.image_path, members_can_invite: c.members_can_invite,
-          my_role: mine.role, last_read_id: mine.last_read_id, last_message_at: c.last_message_at, last_message: last, unread: 0,
-          member_ids: members.map((m) => m.user_id),
+          my_role: mine.role, last_read_id: c.last_message_id ?? 0, last_message_at: c.last_message_at, last_message: last, unread: 0,
+          member_ids: members.map((m) => m.user_id), pinned: false, muted: false,
         } });
       } catch { this.dispatch({ type: "missing", id }); }
     })();
@@ -183,7 +188,7 @@ export class ChatStore {
     }
   };
   /** True when another page arrived. */
-  loadOlder = (id: string): Promise<boolean> => {
+  loadOlder = (id: string, size = PAGE): Promise<boolean> => {
     const running = this.olders.get(id);
     if (running) return running;
     const t = this.thread(id);
@@ -192,10 +197,10 @@ export class ChatStore {
     this.dispatch({ type: "older-loading", id });
     const run = (async () => {
       try {
-        const page = await api.messages(id, before);
+        const page = await api.messages(id, before, size);
         if (this.epochs.get(id) !== epoch) return false;
         this.olders.delete(id);
-        this.dispatch({ type: "older", id, messages: page, hasMore: page.length === PAGE });
+        this.dispatch({ type: "older", id, messages: page, hasMore: page.length === size });
         this.fetchOriginals(id);
         return page.length > 0;
       } catch {
@@ -209,12 +214,15 @@ export class ChatStore {
   /** Loads back to a message, within reason. */
   async reach(id: string, message: number): Promise<boolean> {
     const has = () => this.thread(id)?.messages.some((m) => m.id === message) ?? false;
-    for (let n = 0; n < 12 && !has(); n++) {
+    for (let n = 0; n < FAR && !has(); n++) {
       const oldest = this.thread(id)?.messages[0]?.id ?? 0;
-      if (oldest < message || !(await this.loadOlder(id))) break;
+      if (oldest < message || !(await this.loadOlder(id, BATCH))) break;
     }
     return has();
   }
+  /** Opens the way to one message, wherever it was found. */
+  jumpTo(id: string, message: number) { this.dispatch({ type: "target", target: { id, message } }); }
+  arrived() { if (this.state.target) this.dispatch({ type: "target", target: null }); }
   private async catchUp(id: string) {
     const run = this.bump(this.syncs, id);
     const current = () => this.syncs.get(id) === run && this.thread(id)?.status === "ready";
@@ -263,6 +271,9 @@ export class ChatStore {
     if (on) { this.seen = id; if (this.open === id) this.markRead(id); }
     else if (this.seen === id) this.seen = null;
   }
+  /** Reads it without opening it. */
+  readAll(id: string) { this.markRead(id); }
+  isReading = (id: string) => this.seen === id && this.open === id;
   private markRead(id: string) {
     const c = this.item(id);
     const upTo = Math.max(c?.last_message?.id ?? 0, this.thread(id)?.messages.at(-1)?.id ?? 0);
@@ -284,11 +295,13 @@ export class ChatStore {
   };
 
   // ───────────── writing
-  send(id: string, body: string, replyTo: number | null) {
+  send(id: string, body: string, replyTo: number | null, photo?: Photo | null) {
     const nonce = crypto.randomUUID();
-    this.dispatch({ type: "queue", id, pending: { status: "sending", message: {
+    if (photo) this.photos.set(nonce, photo);
+    this.dispatch({ type: "queue", id, pending: { status: "sending", photo: photo?.url, message: {
       id: -++this.tick, conversation_id: id, sender_id: this.me, kind: "text", body, reply_to_id: replyTo, nonce,
-      created_at: new Date().toISOString(), edited_at: null, deleted_at: null,
+      created_at: new Date().toISOString(), edited_at: null, deleted_at: null, rev: 0, reactions: [],
+      image_path: null, image_width: photo?.width ?? null, image_height: photo?.height ?? null, pinned_at: null, pinned_by: null,
     } } });
     this.line(id, nonce);
   }
@@ -297,32 +310,73 @@ export class ChatStore {
     this.dispatch({ type: "retry", id, nonce });
     this.line(id, nonce);
   }
-  discard(id: string, nonce: string) { this.dispatch({ type: "discard", id, nonce }); }
+  discard(id: string, nonce: string) {
+    this.dispatch({ type: "discard", id, nonce });
+    const photo = this.photos.get(nonce);
+    if (!photo) return;
+    this.photos.delete(nonce);
+    URL.revokeObjectURL(photo.url);
+    photo.path?.then((p) => discardImage("message-images", p), quiet);
+  }
   private line(id: string, nonce: string) {
     this.lanes.set(id, (this.lanes.get(id) ?? Promise.resolve()).then(() => this.deliver(id, nonce)));
   }
   private async deliver(id: string, nonce: string) {
     const p = this.thread(id)?.pending.find((x) => x.message.nonce === nonce);
     if (!p || p.status !== "sending") return;
-    const sent = api.send(id, p.message.body, nonce, p.message.reply_to_id).then((message) => this.onMessage({ op: "insert", message }));
+    const photo = this.photos.get(nonce);
+    const sent = (async () => {
+      let image = null;
+      if (photo) {
+        photo.path ??= upload("message-images", `${id}/${this.me}`, photo.blob).catch((e) => {
+          photo.path = undefined;
+          throw e instanceof BlobError && e.code !== "unknown" ? e : new BlobError("upload_failed");
+        });
+        image = { path: await photo.path, width: photo.width, height: photo.height };
+        keepUrl("message-images", image.path, photo.url);
+      }
+      const message = await api.send(id, p.message.body, nonce, p.message.reply_to_id, image);
+      this.photos.delete(nonce);
+      this.onMessage({ op: "insert", message });
+    })();
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       // a stuck request must not hold up the ones behind it; if it lands later it still counts
-      await Promise.race([sent, new Promise((_, no) => { timer = setTimeout(() => no(new BlobError("offline")), 20_000); })]);
+      await Promise.race([sent, new Promise((_, no) => { timer = setTimeout(() => no(new BlobError("offline")), photo ? 90_000 : 20_000); })]);
     } catch (e) {
       sent.catch(quiet);
       this.dispatch({ type: "send-failed", id, nonce, error: explain(e) });
     } finally { clearTimeout(timer); }
   }
   edit = (m: Message, body: string) => this.change(m, { body }, () => api.edit(m.id, body));
-  remove = (m: Message) => this.change(m, { deleted: true }, () => api.remove(m.id));
-  private async change(m: Message, look: { body?: string; deleted?: true }, call: () => Promise<Message>) {
+  remove = (m: Message) => this.change(m, { deleted: true }, async () => {
+    const gone = await api.remove(m.id);
+    if (m.image_path) discardImage("message-images", m.image_path);
+    return gone;
+  });
+  react = (m: Message, emoji: string, on: boolean) =>
+    this.change(m, { react: { ...this.thread(m.conversation_id)?.overlays[m.id]?.react, [emoji]: on } }, () => api.react(m.id, emoji, on));
+  pin = (m: Message, on: boolean) => this.change(m, { pinned: on }, () => api.pin(m.id, on));
+  private async change(m: Message, look: Omit<Overlay, "token">, call: () => Promise<Message>) {
     const token = ++this.tick, id = m.conversation_id;
-    this.dispatch({ type: "overlay", id, message: m.id, overlay: { token, ...look } });
+    // changes on their way at the same time are shown together
+    this.dispatch({ type: "overlay", id, message: m.id, overlay: { ...this.thread(id)?.overlays[m.id], ...look, token } });
     try {
       this.onMessage({ op: "update", message: await call() });
     } catch (e) { this.onError(e); }
     this.dispatch({ type: "settle", id, message: m.id, token });
+  }
+
+  /** Pinned to the top or muted, for me alone. */
+  async setPrefs(id: string, patch: { pinned?: boolean; muted?: boolean }) {
+    const c = this.item(id);
+    if (!c) return;
+    const next = { pinned: c.pinned, muted: c.muted, ...patch };
+    this.dispatch({ type: "prefs", id, ...next });
+    try { await api.setPrefs(id, next.pinned, next.muted); } catch (e) {
+      this.dispatch({ type: "prefs", id, pinned: c.pinned, muted: c.muted });
+      this.onError(e);
+    }
   }
 
   // ───────────── people and groups
@@ -338,6 +392,16 @@ export class ChatStore {
     this.dropConversation(id);
   }
 }
+
+/** My conversations for places outside the chat, from the open store when there is one. */
+let asking: Promise<Conversation[]> | null = null;
+export function conversationsNow(me: string): Promise<Conversation[]> {
+  if (kept?.me === me && kept.store.state.status === "ready") return Promise.resolve(kept.store.state.items);
+  asking ??= api.conversations().finally(() => { setTimeout(() => { asking = null; }, 30_000); });
+  return asking;
+}
+/** Whether this conversation's newest message is being looked at in this window. */
+export const isInView = (id: string) => !!kept?.store.isReading(id);
 
 // Never filled on the server, where it would be shared between members.
 let kept: { me: string; store: ChatStore } | null = null;

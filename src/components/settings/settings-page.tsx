@@ -4,7 +4,7 @@ import Link from "next/link";
 import { AnimatePresence, motion } from "motion/react";
 import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { changePassword, signOut } from "@/app/enter/actions";
-import { RoleBadge } from "@/components/avatar";
+import { Avatar, RoleBadge } from "@/components/avatar";
 import { Cell, useBlob, useWear } from "@/components/blob/stage";
 import { Tour } from "@/components/tour/tour";
 import { Button, Field, IconButton, Segmented, Switch, TextArea, Words, flow } from "@/components/ui";
@@ -13,7 +13,10 @@ import { Portrait } from "@/components/profile/portrait";
 import { AboutParts, LightParts, StyleParts, Surprise, WorldParts } from "@/components/profile/studio";
 import { usePlace, world } from "@/components/world/world";
 import { goodLink, sameDecor, tidy, tintOf, type Decor } from "@/lib/decor";
+import { canPopUp, plop, setAlerts, useAlerts } from "@/lib/alerts";
 import { useApp } from "@/lib/app";
+import { useBlocks } from "@/lib/blocks";
+import { usePeople } from "@/lib/people";
 import { signedOut } from "@/lib/tabs";
 import { explain, wait } from "@/lib/errors";
 import { useBadge } from "@/lib/people";
@@ -148,9 +151,13 @@ export function SettingsPage() {
               <ThemePicker />
               <Switch label="Reduce motion" hint="Blob also follows your device's own setting." checked={settings.reduce_motion} onChange={(reduce_motion) => saveSettings({ reduce_motion })} />
             </Part>
-            <Part title="Presence">
+            <Alerting />
+            <Part title="Privacy">
               <Switch label="Show when I'm here" hint="Adds a green light to your picture while you have Blob open." checked={settings.share_presence} onChange={(share_presence) => saveSettings({ share_presence })} />
+              <Switch label="Show when I've read" hint="The other person sees “Seen” under their last message. Turned off, you don't see it either. It works in chats of up to 12 people." checked={settings.share_reads} onChange={(share_reads) => saveSettings({ share_reads })} />
             </Part>
+            <Blocked />
+            <Shortcuts />
             <Password username={me.username} />
             <Part title="Tour">
               <p className="text-soft">Try messages, groups and light in a practice area. Practice messages aren't sent to anyone.</p>
@@ -190,6 +197,64 @@ function Part({ title, children }: { title: string; children: ReactNode }) {
       <h2 className="wide text-2xl">{title}</h2>
       {children}
     </section>
+  );
+}
+
+function Alerting() {
+  const { toast } = useApp();
+  const { sound, popups } = useAlerts();
+  const [state, setState] = useState<NotificationPermission | "none" | null>(null); // unknown until this runs in a browser
+  useEffect(() => setState(canPopUp() ? Notification.permission : "none"), []);
+  const on = popups && state === "granted";
+  async function turn(want: boolean) {
+    if (!want) return setAlerts({ popups: false });
+    const answer = await Notification.requestPermission().catch(() => "denied" as const);
+    setState(answer);
+    setAlerts({ popups: answer === "granted" });
+    if (answer !== "granted") toast("Your browser didn't allow notifications.", "bad");
+  }
+  return (
+    <Part title="Alerts">
+      <Switch label="Sound" hint="A soft drop when a message arrives. Muted chats stay quiet unless you're mentioned." checked={sound} onChange={(v) => { setAlerts({ sound: v }); if (v) plop(); }} />
+      <Switch label="Notifications" checked={on} disabled={state === null || state === "none" || state === "denied"} onChange={(v) => void turn(v)}
+        hint={state === "none" ? "This browser can't show them." : state === "denied" ? "Your browser blocks them for Blob. Allow them in the site settings next to the address, then reload." : "Shown while you're in another window. Blob has to stay open in a tab for them to arrive."} />
+      <p className="text-sm text-faint">Both are for this device only.</p>
+    </Part>
+  );
+}
+
+function Blocked() {
+  const { ids, set } = useBlocks();
+  const who = usePeople(ids);
+  const [busy, setBusy] = useState<string | null>(null);
+  return (
+    <Part title="Blocked people">
+      {!ids.length ? <p className="text-soft">You haven't blocked anyone. You can do it from someone's profile.</p> : (
+        <ul className="grid gap-1">{ids.map((id) => {
+          const p = who(id), name = p?.display_name ?? "…";
+          return (
+            <li key={id} className="flex min-h-14 items-center gap-4 pl-2">
+              <Avatar of={p} size={36} />
+              <span className="grid min-w-0 flex-1 grid-cols-1"><span className="truncate">{name}</span><span className="truncate text-sm text-faint">@{p?.username ?? "…"}</span></span>
+              <Button look="quiet" size="sm" className="w-auto!" busy={busy === id} disabled={!!busy} aria-label={`Unblock ${name}`} onClick={async () => { setBusy(id); await set(id, name, false); setBusy(null); }}>Unblock</Button>
+            </li>
+          );
+        })}</ul>
+      )}
+    </Part>
+  );
+}
+
+const KEYS: [string, string][] = [["Ctrl K", "Search everything"], ["Alt ↑ or ↓", "Go to the next chat"], ["↑ in an empty box", "Edit your last message"], ["Ctrl B, Ctrl I", "Bold, italic"], ["Shift Enter", "New line"], ["Esc", "Cancel a reply or an edit"]];
+/** Only where there is a keyboard to speak of. */
+function Shortcuts() {
+  return (
+    <div className="pointer-coarse:hidden">
+      <Part title="Keys">
+        <dl className="grid gap-2.5">{KEYS.map(([k, what]) => <div key={k} className="flex items-center justify-between gap-4"><dt className="order-2 shrink-0 text-right"><kbd className="solid rounded-xl bg-veil px-2.5 py-1 font-sans text-sm">{k}</kbd></dt><dd className="text-soft">{what}</dd></div>)}</dl>
+        <p className="text-sm text-soft">In a message, *stars* make words bold, _underscores_ italic, ~tildes~ strike them out and `backticks` keep code as it is.</p>
+      </Part>
+    </div>
   );
 }
 

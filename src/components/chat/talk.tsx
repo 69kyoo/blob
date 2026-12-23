@@ -8,7 +8,7 @@ import { Button, cx, flow, Words } from "@/components/ui";
 import { usePlace } from "@/components/world/world";
 import { useApp } from "@/lib/app";
 import { useKeyboardInset, useMedia } from "@/lib/chat/media";
-import { leave, replace } from "@/lib/chat/nav";
+import { go, leave, pathOf, replace } from "@/lib/chat/nav";
 import { ChatProvider, useChat, useStore } from "@/lib/chat/store";
 import { useLiveEvent } from "@/lib/realtime";
 import { ThreadLoading, Trouble } from "./bits";
@@ -38,6 +38,19 @@ function Shell() {
 
   useEffect(() => { store.setOpen(openId); return () => store.setOpen(null); }, [store, openId]);
   useEffect(() => { if (!matchMedia("(min-width: 1280px)").matches) setDetails(false); }, [openId]);
+
+  // Alt with the arrows walks through the conversations
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (!e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== "ArrowDown" && e.key !== "ArrowUp") || document.querySelector("[aria-modal=true]")) return;
+      const all = store.state.items, at = all.findIndex((x) => x.id === openId);
+      const to = all[at < 0 ? 0 : at + (e.key === "ArrowDown" ? 1 : -1)];
+      e.preventDefault();
+      if (to) go(pathOf(to.id));
+    };
+    addEventListener("keydown", key);
+    return () => removeEventListener("keydown", key);
+  }, [store, openId]);
 
   // back in the list: keep the keyboard's place
   const last = useRef<string | null>(null);
@@ -104,7 +117,7 @@ function Home() {
 
 /** Total unread in the tab's title. */
 function useTitleCount() {
-  const total = useChat((s) => s.items.reduce((n, c) => n + c.unread, 0));
+  const total = useChat((s) => s.items.reduce((n, c) => n + (c.muted ? 0 : c.unread), 0));
   useEffect(() => {
     const plain = "Blob", text = total ? `(${total > 99 ? "99+" : total}) ${plain}` : plain;
     const set = () => { if (document.title !== text) document.title = text; };

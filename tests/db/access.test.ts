@@ -13,7 +13,7 @@ beforeEach(() => db.calm())
 
 const editable: Record<string, string[]> = {
   profiles: ['aura', 'aura_form', 'avatar_path', 'bio', 'decor', 'display_name', 'onboarded_at'],
-  user_settings: ['reduce_motion', 'share_presence', 'theme', 'tour_completed_at'],
+  user_settings: ['reduce_motion', 'share_presence', 'share_reads', 'theme', 'tour_completed_at'],
 }
 
 describe('the hosted defaults really were a threat', () => {
@@ -62,7 +62,7 @@ describe('privileges in the catalog', () => {
         or has_table_privilege('authenticated', $1, 'DELETE,TRUNCATE,TRIGGER')`, [t]), t).toBe(false)
     }
     const granted = await db.q(`select proname from pg_proc where pronamespace = 'private'::regnamespace and has_function_privilege('authenticated', oid, 'EXECUTE') order by 1`)
-    expect(granted.map((f) => f.proname)).toEqual(['as_uuid', 'can_use_topic', 'has_permission', 'in_conversation', 'is_active', 'manages_group', 'upload_allowed', 'valid_decor'])
+    expect(granted.map((f) => f.proname)).toEqual(['as_uuid', 'can_add_photo', 'can_drop_photo', 'can_see_photo', 'can_use_topic', 'has_permission', 'in_conversation', 'is_active', 'manages_group', 'upload_allowed', 'valid_decor'])
   })
   it('lets anon execute nothing, and members no gateway function', async () => {
     const can = (role: string) => db.q(`select proname from pg_proc where pronamespace in ('public'::regnamespace, 'private'::regnamespace) and has_function_privilege($1, oid, 'EXECUTE')`, [role])
@@ -111,10 +111,15 @@ describe('direct writes, attempted', () => {
 })
 
 describe('what a plain member may read', () => {
+  it('keeps blocks, preferences and how far others have read out of the API', async () => {
+    for (const sql of ['select 1 from blocks', 'select 1 from conversation_prefs', 'select last_read_id from conversation_members', 'select * from conversation_members']) {
+      await refused(db.as(p.owner, (r) => r.q(sql)), DENIED)
+    }
+  })
   it('is the directory and their own things', async () => {
     const seen = await db.as(p.ana, async (r) => {
       const out: string[] = []
-      for (const t of tables.filter((t) => t !== 'invitations')) if ((await r.q(`select 1 from public.${t}`)).length) out.push(t)
+      for (const t of tables.filter((t) => !['invitations', 'blocks', 'conversation_prefs'].includes(t))) if ((await r.q(`select 1 from public.${t}`)).length) out.push(t)
       return out
     })
     expect(seen).toEqual(['community_settings', 'profiles', 'roles', 'user_roles', 'user_settings'])

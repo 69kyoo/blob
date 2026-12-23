@@ -10,6 +10,8 @@ import type { Message } from "./types";
 type Events = {
   message: { op: "insert" | "update"; message: Message };
   conversation: { id: string; removed?: boolean };
+  /** Someone who shares it has read up to here. */
+  read: { id: string; user: string; upTo: number };
   access: Record<string, never>;
   /** The connection opened or came back: whatever happened in between has to be fetched. */
   resync: undefined;
@@ -53,6 +55,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
       channel
         .on("broadcast", { event: "message" }, ({ payload }) => emit("message", payload as Events["message"]))
         .on("broadcast", { event: "conversation" }, ({ payload }) => emit("conversation", payload as Events["conversation"]))
+        .on("broadcast", { event: "read" }, ({ payload }) => emit("read", payload as Events["read"]))
         .on("broadcast", { event: "access" }, () => { void refreshAccess().catch(() => {}); emit("access", {}); });
     }, (status) => {
       clearTimeout(grace);

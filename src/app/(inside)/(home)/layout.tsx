@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { ProfileStage } from "@/components/profile/stage";
 import { AutoTour } from "@/components/tour/tour";
 import { Warnings } from "@/components/warnings";
+import { AlertsHere } from "@/lib/alerts";
 import { RealtimeProvider } from "@/lib/realtime";
 import { getBootstrap } from "@/lib/server/bootstrap";
 
@@ -14,6 +15,7 @@ export default async function HomeLayout({ children }: { children: React.ReactNo
       <ProfileStage>{children}</ProfileStage>
       <AutoTour />
       <Warnings />
+      <AlertsHere />
     </RealtimeProvider>
   );
 }

@@ -1,11 +1,11 @@
-import type { Conversation, Message } from "../types";
+import type { Conversation, Message, Reaction } from "../types";
 
 // Pure state of every conversation. The store does the talking to the server; this file decides what wins.
 
 /** Sent from here, not yet confirmed. `message.id` is negative until the server gives a real one. */
-export type Pending = { message: Message & { nonce: string }; status: "sending" | "failed"; error?: string };
+export type Pending = { message: Message & { nonce: string }; status: "sending" | "failed"; error?: string; /** Local link of the photo it carries. */ photo?: string };
 /** A change shown before the server confirms it. Dropping it is the rollback. */
-export type Overlay = { token: number; body?: string; deleted?: true };
+export type Overlay = { token: number; body?: string; deleted?: true; pinned?: boolean; /** My reactions being added or taken back. */ react?: Record<string, boolean> };
 export type Thread = {
   /** idle: nothing loaded, live messages are not kept because they would leave a gap. */
   status: "idle" | "loading" | "ready" | "error";
@@ -27,6 +27,8 @@ export type ChatState = {
   items: Item[];
   threads: Record<string, Thread>;
   missing: Record<string, true>;
+  /** A message to scroll to once its conversation is on screen. */
+  target: { id: string; message: number } | null;
 };
 
 export type Action =
@@ -37,6 +39,8 @@ export type Action =
   | { type: "missing"; id: string }
   | { type: "look-again"; id: string }
   | { type: "gone"; id: string }
+  | { type: "target"; target: ChatState["target"] }
+  | { type: "prefs"; id: string; pinned: boolean; muted: boolean }
   | { type: "message"; op: "insert" | "update"; message: Message; reading?: boolean; replay?: boolean }
   | { type: "read"; id: string; upTo: number }
   | { type: "loading"; id: string }
@@ -56,15 +60,16 @@ export type Action =
   | { type: "overlay"; id: string; message: number; overlay: Overlay }
   | { type: "settle"; id: string; message: number; token: number };
 
-export const initial = (me: string): ChatState => ({ me, status: "loading", items: [], threads: {}, missing: {} });
+export const initial = (me: string): ChatState => ({ me, status: "loading", items: [], threads: {}, missing: {}, target: null });
 export const emptyThread: Thread = {
   status: "idle", messages: [], pending: [], overlays: {}, hasMore: false, older: "idle", originals: {}, late: [],
 };
 
-/** The later version of one message. Deletion is final; otherwise the last edit wins. Ties keep `a`. */
+/** The later version of one message. Deletion is final; otherwise the higher count of changes wins, then the last edit. Ties keep `a`. */
 export function newer(a: Message, b: Message): Message {
   if (a.deleted_at) return a;
   if (b.deleted_at) return b;
+  if ((a.rev ?? 0) !== (b.rev ?? 0)) return (b.rev ?? 0) > (a.rev ?? 0) ? b : a;
   const at = (m: Message) => (m.edited_at ? Date.parse(m.edited_at) : 0);
   return at(b) > at(a) ? b : a;
 }
@@ -84,7 +89,7 @@ export function merge(into: Message[], rows: Message[], insert = true): Message[
 }
 
 const lastId = (c: Conversation) => c.last_message?.id ?? 0;
-const byRecency = (a: Item, b: Item) => Date.parse(b.last_message_at) - Date.parse(a.last_message_at) || lastId(b) - lastId(a);
+const byRecency = (a: Item, b: Item) => Number(!!b.pinned) - Number(!!a.pinned) || Date.parse(b.last_message_at) - Date.parse(a.last_message_at) || lastId(b) - lastId(a);
 
 function patchItem(s: ChatState, id: string, fn: (c: Item) => Item): ChatState {
   const i = s.items.findIndex((c) => c.id === id);
@@ -93,7 +98,7 @@ function patchItem(s: ChatState, id: string, fn: (c: Item) => Item): ChatState {
   if (now === s.items[i]) return s;
   const items = [...s.items];
   items[i] = now;
-  return { ...s, items: now.last_message_at === s.items[i]!.last_message_at ? items : items.sort(byRecency) };
+  return { ...s, items: now.last_message_at === s.items[i]!.last_message_at && now.pinned === s.items[i]!.pinned ? items : items.sort(byRecency) };
 }
 function patchThread(s: ChatState, id: string, fn: (t: Thread) => Thread): ChatState {
   const was = s.threads[id] ?? emptyThread;
@@ -167,6 +172,8 @@ export function reduce(s: ChatState, a: Action): ChatState {
       const { [a.id]: _, ...threads } = s.threads;
       return { ...s, items: s.items.filter((c) => c.id !== a.id), threads };
     }
+    case "target": return { ...s, target: a.target };
+    case "prefs": return patchItem(s, a.id, (c) => (c.pinned === a.pinned && c.muted === a.muted ? c : { ...c, pinned: a.pinned, muted: a.muted }));
     case "message": return onMessage(s, a);
     case "read": return patchItem(s, a.id, (c) => a.upTo <= c.last_read_id && !c.unread ? c
       : { ...c, last_read_id: Math.max(c.last_read_id, a.upTo), unread: a.upTo >= lastId(c) ? 0 : c.unread });
@@ -222,9 +229,20 @@ export function reduce(s: ChatState, a: Action): ChatState {
   }
 }
 
-/** A message as it should look now, with an unconfirmed edit or deletion applied. */
-export function shown(m: Message, o: Overlay | undefined): Message {
+/** A message as it should look now, with unconfirmed changes applied. */
+export function shown(m: Message, o: Overlay | undefined, me = ""): Message {
   if (!o || m.deleted_at) return m;
-  if (o.deleted) return { ...m, body: "", deleted_at: m.created_at };
-  return { ...m, body: o.body ?? m.body, edited_at: m.edited_at ?? m.created_at };
+  if (o.deleted) return { ...m, body: "", deleted_at: m.created_at, image_path: null, reactions: [] };
+  const now = { ...m };
+  if (o.body !== undefined) { now.body = o.body; now.edited_at = m.edited_at ?? m.created_at; }
+  if (o.pinned !== undefined) now.pinned_at = o.pinned ? m.pinned_at ?? m.created_at : null;
+  for (const [e, on] of Object.entries(o.react ?? {})) now.reactions = reacted(now.reactions, e, me, on);
+  return now;
+}
+/** The reactions after one person added or took back an emoji. */
+export function reacted(all: Reaction[], emoji: string, me: string, on: boolean): Reaction[] {
+  const has = all.find((r) => r.e === emoji);
+  if (!!has?.u.includes(me) === on) return all;
+  if (on) return has ? all.map((r) => (r === has ? { e: emoji, u: [...r.u, me] } : r)) : [...all, { e: emoji, u: [me] }];
+  return all.map((r) => (r === has ? { e: emoji, u: r.u.filter((x) => x !== me) } : r)).filter((r) => r.u.length);
 }

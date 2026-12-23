@@ -15,7 +15,7 @@ export const keyOf = (m: Message, me: string) => (m.sender_id === me && m.nonce)
 /** Day markers, the "New" marker and runs of one sender within five minutes. */
 export function rows(t: Pick<Thread, "messages" | "pending" | "overlays" | "hasMore">, me: string, newAfter: number | null): Row[] {
   const all: { m: Message; pending?: Pending }[] = [
-    ...t.messages.map((m) => ({ m: shown(m, t.overlays[m.id]) })), ...t.pending.map((p) => ({ m: p.message, pending: p })),
+    ...t.messages.map((m) => ({ m: shown(m, t.overlays[m.id], me) })), ...t.pending.map((p) => ({ m: p.message, pending: p })),
   ];
   const out: Row[] = [];
   let prev: Message | null = null, marked = newAfter === null, run: Extract<Row, { type: "text" }> | null = null;

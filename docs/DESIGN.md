@@ -19,7 +19,10 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
   other insert, so Supabase's own public sign-up endpoint cannot create a member.
 - The browser reads tables through RLS. Every write that needs a rule (messages, groups, roles,
   invitations, moderation) goes through a `SECURITY DEFINER` function that re-checks who is calling.
-- Moderators cannot browse private conversations. A report carries a copy of the one reported message.
+- Moderators cannot browse private conversations. A report carries a copy of the one reported message, and access to its photo.
+- Photos sit in a private bucket. Only people who can read the message can open them, and only its sender can attach an upload to it.
+- A block works both ways and is checked in the database. The blocked person is never told.
+- "Seen" is mutual: whoever turns it off doesn't see it from others either.
 
 ## Approaches considered
 
@@ -30,6 +33,13 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
 | Blob | One WebGL shader that adapts its resolution, no 3D library | three.js: hundreds of kilobytes for one object. SVG/CSS blur filters: costly repaints on phones |
 | World | Modelled and lit in Blender, drawn by a small renderer of our own | three.js with a GLB: a big library for one still model. A video or picture: no flying, no member's light |
 | Profile looks | One checked `decor` document per member, only fixed choices | Free CSS or HTML: unsafe and unreadable. A column per choice: a migration for every idea |
+
+## How messages stay correct
+
+- Every message carries a `rev` that grows with each change. Whatever order answers and live events arrive in, the highest `rev` wins.
+- What you do shows at once as an overlay on the message, and the server's answer replaces it. Several changes can be on their way together.
+- Jumping to an old message loads backwards to it. If it is too far back, the thread says so.
+- With several tabs open, one speaks: sounds and notifications are given by the tab that gets there first.
 
 ## Visual language
 
