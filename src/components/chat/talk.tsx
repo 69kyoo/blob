@@ -3,13 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { Button, cx, Words } from "@/components/ui";
+import { Button, cx } from "@/components/ui";
 import { useApp } from "@/lib/app";
 import { useKeyboardInset, useMedia } from "@/lib/chat/media";
 import { go, leave, pathOf, replace } from "@/lib/chat/nav";
 import { ChatProvider, useChat, useStore } from "@/lib/chat/store";
 import { useLiveEvent } from "@/lib/realtime";
 import { ThreadLoading, Trouble } from "./bits";
+import { Home } from "./home";
 import { ConversationList } from "./list";
 import { DetailsPanel, Thread } from "./thread";
 
@@ -72,9 +73,9 @@ function Shell() {
 
   if (casino && allowed) return <Casino />;
   return (
-    <div className="fixed inset-x-0 top-0 h-[calc(100dvh-var(--keyboard,0px))] md:p-4">
-      <div data-sheet="" className="sheet relative mx-auto flex h-full max-w-[88rem]">
-      <div role="complementary" aria-label="Conversation list" className={cx("min-h-0 shrink-0 bg-side max-md:size-full md:w-[18.5rem] md:border-r md:border-line lg:w-[21rem]", openId && "max-md:invisible")}>
+    <div className="fixed inset-x-0 top-0 h-[calc(100dvh-var(--keyboard,0px))]">
+      <div data-sheet="" className="relative flex h-full overflow-hidden bg-raised">
+      <div role="complementary" aria-label="Conversation list" className={cx("min-h-0 shrink-0 bg-side max-md:size-full md:w-[18.5rem] lg:w-[22rem]", openId && "max-md:invisible")}>
         <ConversationList openId={openId} phone={phone} />
       </div>
       <main className={cx("relative min-w-0 flex-1 bg-raised max-md:absolute max-md:inset-0", home && "max-md:hidden")}>
@@ -95,19 +96,6 @@ function Shell() {
       </main>
       {wide && c?.kind === "group" && <DetailsPanel c={c} open={details} onClose={() => setDetails(false)} />}
       </div>
-    </div>
-  );
-}
-
-/** Nothing open. Phones show only the list. */
-function Home() {
-  const { community } = useApp();
-  const status = useChat((s) => s.status);
-  const empty = useChat((s) => s.items.length === 0);
-  return (
-    <div className="grid h-full place-content-center justify-items-center gap-2 px-8 text-center">
-      <Words as="h2" text={community?.welcome_message || "You made it in. Say something."} className="wide line-clamp-3 max-w-md text-2xl" />
-      {status === "ready" && <p className="text-balance text-soft">{empty ? "Search for someone to start talking." : "Pick a conversation, or find someone new."}</p>}
     </div>
   );
 }

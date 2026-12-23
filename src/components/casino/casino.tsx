@@ -6,6 +6,7 @@ import { Gift, Handshake, Menu as Lines, SmilePlus, Users, Volume2, VolumeX } fr
 import { Trouble } from "@/components/chat/bits";
 import { Button, cx, Dialog, Dots, flow, IconButton, Menu, MenuItem, Slider, Switch } from "@/components/ui";
 import { world } from "@/components/world/world";
+import { figureOf } from "@/lib/figures";
 import { useApp } from "@/lib/app";
 import { back } from "@/lib/chat/nav";
 import { useMedia } from "@/lib/chat/media";
@@ -37,7 +38,7 @@ export default function Casino() {
   const first = useRef({ me, calm, fail }), skip = useRef<() => void>(() => {});
   useEffect(() => {
     const { me, calm } = first.current, less = calm || !world.there;
-    const g = new Game({ id: me.id, name: me.display_name, aura: me.aura }), later: ReturnType<typeof setTimeout>[] = [];
+    const g = new Game({ id: me.id, name: me.display_name, aura: me.aura, figure: figureOf(me) }), later: ReturnType<typeof setTimeout>[] = [];
     g.fail = (e) => first.current.fail(e); g.still(calm);
     const off = world.host(g.scene), away = world.visit("casino");
     const landed = () => { setStage("floor"); sound.arrive(); music.land(); later.forEach(clearTimeout); };
@@ -94,9 +95,9 @@ function Inside({ stage, onHome }: { stage: Stage; onHome: () => void }) {
   const show = (t: Tab, who: string | null = null) => { setWithWhom(who); setTab(t); };
 
   const who = usePeople(here), known = here.map((id) => who(id)).filter((p) => !!p);
-  const key = known.map((p) => p.id + p.display_name + p.aura).join();
+  const key = known.map((p) => p.id + p.display_name + p.aura + figureOf(p)).join();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => g.meet([{ id: me.id, name: me.display_name, aura: me.aura }, ...known.map((p) => ({ id: p.id, name: p.display_name, aura: p.aura }))]), [g, key, me.aura, me.display_name]);
+  useEffect(() => g.meet([{ id: me.id, name: me.display_name, aura: me.aura, figure: figureOf(me) }, ...known.map((p) => ({ id: p.id, name: p.display_name, aura: p.aura, figure: figureOf(p) }))]), [g, key, me.aura, me.display_name, me.decor?.figure]);
   useLiveEvent("casino", ({ trade }) => {
     g.traded(trade); const mine = trade.from === me.id;
     if (trade.status === "open" && !mine) toast("You've been offered a trade"); else if (mine && trade.status === "accepted") toast("Your trade was accepted"); else if (mine && trade.status === "declined") toast("Your trade was declined");

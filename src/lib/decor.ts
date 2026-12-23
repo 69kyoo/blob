@@ -1,4 +1,5 @@
 import { AURAS, type AuraKey } from "./auras";
+import type { FigureKey } from "./figures";
 import type { Place, Sky } from "@/components/world/places";
 
 // Everything a member can do with their profile. The database checks the same lists: private.valid_decor.
@@ -17,6 +18,7 @@ export type Ring = keyof typeof RINGS; export type Letters = keyof typeof LETTER
 export type Decor = {
   status?: string; pronouns?: string; place?: string; link?: string;
   scene?: Place; sky?: Sky; ring?: Ring; letters?: Letters; effect?: Effect; buddy?: Buddy; tint?: Tint;
+  /** Who they play as. */ figure?: FigureKey;
 };
 export const LIMITS = { status: 60, pronouns: 24, place: 40, link: 120 } as const;
 

@@ -16,7 +16,10 @@ import { conversationsNow } from "@/lib/chat/store";
 import { tintOf } from "@/lib/decor";
 import { forget, usePerson } from "@/lib/people";
 import { useLive } from "@/lib/realtime";
-import type { Conversation } from "@/lib/types";
+import type { Conversation, Profile } from "@/lib/types";
+import { Figure } from "@/components/figures/figure";
+import { figureOf } from "@/lib/figures";
+import { toneOf } from "@/lib/tone";
 import { Effect } from "./effect";
 import { Portrait } from "./portrait";
 
@@ -29,6 +32,19 @@ export function ProfileButton({ id, name, className, onOpen, children }: { id: s
   const open = useProfile();
   if (!id) return children;
   return <button type="button" aria-haspopup="dialog" aria-label={name ? `${name}, profile` : "Open profile"} onClick={(e) => { e.stopPropagation(); onOpen?.(); open(id); }} className={cx("rounded-full", className)}>{children}</button>;
+}
+
+/** Their figure on their colour. Drag it round, or use the arrow keys. */
+function Turning({ p }: { p: Profile }) {
+  const [turn, setTurn] = useState(0.3), from = useRef<{ x: number; turn: number } | null>(null);
+  return (
+    <div role="slider" tabIndex={0} aria-label={`${p.display_name}'s figure, turned`} aria-valuemin={-180} aria-valuemax={180} aria-valuenow={Math.round((((turn / Math.PI) * 180 + 180) % 360 + 360) % 360 - 180)} style={toneOf(p.aura)} className="toned relative h-64 overflow-hidden cursor-grab touch-pan-y select-none outline-offset-[-6px] focus-visible:outline-white active:cursor-grabbing md:h-auto md:min-h-[34rem]"
+      onPointerDown={(e) => { from.current = { x: e.clientX, turn }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={(e) => { if (from.current) setTurn(from.current.turn + (e.clientX - from.current.x) / 90); }} onPointerUp={() => { from.current = null; }} onPointerCancel={() => { from.current = null; }}
+      onKeyDown={(e) => { const by = { ArrowLeft: -0.4, ArrowRight: 0.4 }[e.key]; if (by) { e.preventDefault(); setTurn((t) => t + by); } }}>
+      <span aria-hidden className="blob absolute inset-x-[7%] bottom-[-8%] top-[24%] [--blob:color-mix(in_oklab,var(--edge)_34%,var(--tone))]" />
+      <Figure figure={figureOf(p)} aura={p.aura} doing="show" turn={turn} watch={false} mood={{ k: "wave", at: p.id }} className="absolute inset-x-0 bottom-2 h-[94%] w-full" />
+    </div>
+  );
 }
 
 /** While a profile is open the page steps back and shows the place its owner chose. */
@@ -78,7 +94,7 @@ function Open({ id, onClose }: { id: string; onClose: () => void }) {
       if (latest.current.covered) return;
       if (e.key === "Escape") { e.stopPropagation(); latest.current.onClose(); }
       if (e.key !== "Tab") return;
-      const all = [...root.current!.querySelectorAll<HTMLElement>("button:not(:disabled), a[href]")], first = all[0], end = all.at(-1), on = document.activeElement;
+      const all = [...root.current!.querySelectorAll<HTMLElement>("button:not(:disabled), a[href], [tabindex='0']")], first = all[0], end = all.at(-1), on = document.activeElement;
       if (e.shiftKey ? on === first || on === root.current : on === end) { e.preventDefault(); (e.shiftKey ? end : first)?.focus(); }
     };
     document.addEventListener("keydown", key, true);
@@ -96,7 +112,8 @@ function Open({ id, onClose }: { id: string; onClose: () => void }) {
   return (
     <div ref={root} role="dialog" aria-modal="true" aria-labelledby={title} tabIndex={-1} className="fixed inset-0 z-40 overflow-y-auto overscroll-contain outline-none">
       <div className="grid min-h-full place-items-center p-6 md:p-12" onPointerDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-        <div data-sheet="" className="lifted relative w-full max-w-[26rem] overflow-hidden rounded-2xl bg-raised">
+        <div data-sheet="" className="lifted relative w-full max-w-[26rem] overflow-hidden rounded-[1.75rem] bg-raised md:grid md:max-w-[50rem] md:grid-cols-[21rem_minmax(0,1fr)]">
+          {p && <Turning p={p} />}
           {p && d?.effect && <Effect kind={d.effect} {...colours} calm={calm} />}
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.3 }} className="relative px-6 pb-7 pt-10 sm:px-10">
             <IconButton label="Close profile" className="absolute! right-3 top-3 z-20" onClick={onClose}><X /></IconButton>

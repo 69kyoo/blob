@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } fro
 import { AnimatePresence, motion, useIsPresent } from "motion/react";
 import { Ban, Bell, BellOff, ChevronLeft, Ellipsis, Flag, Images, PanelRight, Pin, PinOff, Search, User } from "lucide-react";
 import { BadgeOf } from "@/components/avatar";
-import { Button, Confirm, Dialog, Dots, flow, IconButton, Menu, MenuItem, springy } from "@/components/ui";
+import { Button, Confirm, cx, Dialog, Dots, flow, IconButton, Menu, MenuItem, springy } from "@/components/ui";
 import { useProfile } from "@/components/profile/stage";
 import { useApp } from "@/lib/app";
 import { BLOCK, useBlocks } from "@/lib/blocks";
@@ -13,11 +13,14 @@ import { useReads } from "@/lib/chat/reads";
 import { shown } from "@/lib/chat/reducer";
 import { useStore } from "@/lib/chat/store";
 import { useTyping } from "@/lib/chat/typing";
+import { useMedia } from "@/lib/chat/media";
 import { usePeople } from "@/lib/people";
+import { toneOf } from "@/lib/tone";
 import type { Photo } from "@/lib/images";
 import { useLive } from "@/lib/realtime";
 import type { Conversation, Message, Profile } from "@/lib/types";
 import { Face, list, Offline, useSilence, useTitle } from "./bits";
+import { Company } from "./company";
 import { Composer, type ComposerHandle, type Mode } from "./composer";
 import { Details } from "./details";
 import type { Actions } from "./message";
@@ -58,6 +61,7 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
     lastUnread.current = c.unread;
   }, [c.unread, c.last_read_id]);
 
+  const tall = useMedia("(min-width: 1180px) and (min-height: 560px)");
   const { typers, signal } = useTyping(c.id, c.member_ids, present);
   const who = usePeople(typers);
 
@@ -109,18 +113,20 @@ export function Thread({ c, phone, wide, details, onDetails }: { c: Conversation
     onDrop: (e: DragEvent) => { if (!e.dataTransfer.types.includes("Files")) return; e.preventDefault(); setDragging(false); const f = e.dataTransfer.files[0]; if (f) composer.current?.add(f); },
   };
   return (
-    <section aria-label={group ? name : `Conversation with ${name}`} className="@container relative flex h-full min-h-0 flex-col" {...dropping}>
+    <section aria-label={group ? name : `Conversation with ${name}`} style={toneOf(other?.aura ?? (group ? me.aura : undefined))} className={cx("room @container relative flex h-full min-h-0 flex-col overflow-hidden bg-raised", tall && "[--aside:19rem]")} {...dropping}>
+      {tall && <div className="absolute bottom-0 right-0 z-1 h-[min(74%,38rem)] w-[20.5rem]"><Company c={c} typers={typers} /></div>}
       <AnimatePresence>{dragging && <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="pointer-events-none absolute inset-3 z-30 grid place-items-center rounded-xl bg-raised/95 outline-2 outline-dashed outline-accent"><p className="wide text-xl">Drop the photo here</p></motion.div>}</AnimatePresence>
-      <header className="flex w-full shrink-0 items-center gap-1 border-b border-line px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] sm:px-4">
+      <header className="relative z-2 flex w-full shrink-0 items-center gap-1 px-2 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))] max-md:border-b max-md:border-line sm:px-4 md:pt-5">
         {phone && <IconButton label="Back to conversations" onClick={leave}><ChevronLeft /></IconButton>}
         <button type="button" disabled={!group && !otherId} aria-haspopup={group ? undefined : "dialog"} onClick={() => (group ? onDetails(!details) : profile(otherId!))} aria-label={`${name}, ${group ? "details" : "profile"}`} className="flex min-w-0 flex-1 items-center gap-3 rounded-lg py-1.5 pl-2 pr-4 text-left transition-colors enabled:hover:bg-veil md:flex-initial">
-          <motion.span layoutId={phone ? `face-${c.id}` : undefined} transition={springy} className="shrink-0"><Face c={c} size={36} /></motion.span>
+          <motion.span layoutId={phone ? `face-${c.id}` : undefined} transition={springy} className="shrink-0"><Face c={c} size={phone ? 40 : 52} /></motion.span>
           <span className="grid min-w-0 grid-cols-1">
-            <span className="flex items-center gap-2"><span className="truncate font-semibold leading-5">{name}</span><BadgeOf id={otherId} /></span>
+            <span className="flex items-center gap-2"><span className="loud truncate pb-0.5 text-2xl leading-7! md:text-[2.6rem] md:leading-11!">{name}</span><BadgeOf id={otherId} /></span>
             <span className="truncate text-sm leading-4.5 text-faint">{about}</span>
           </span>
         </button>
         <div className="ml-auto flex shrink-0">
+        {!tall && <span className="relative -my-2 mr-1 block h-14 w-14 overflow-hidden md:-my-5 md:h-22 md:w-22"><Company c={c} typers={typers} small /></span>}
         <Menu trigger={(p) => <IconButton label="More about this conversation" {...p}><Ellipsis /></IconButton>}>
           <MenuItem icon={<Search />} onSelect={() => setPanel("search")}>Search messages</MenuItem>
           <MenuItem icon={<Images />} onSelect={() => setPanel("photos")}>Photos</MenuItem>

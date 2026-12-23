@@ -158,7 +158,7 @@ export function Composer({ id, name, silent, silentAction, mode, members, onMode
   }, [picking]);
 
   return (
-    <div className="mx-auto w-full max-w-[44rem] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
+    <div className="mr-[var(--aside,0px)]"><div className="mx-auto w-full max-w-[46rem] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5 sm:pb-[max(1.25rem,env(safe-area-inset-bottom))]">
       <AnimatePresence initial={false}>
         {mode && !silent && (
           <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.3, ease: flow }} className="overflow-hidden">
@@ -190,7 +190,7 @@ export function Composer({ id, name, silent, silentAction, mode, members, onMode
             )}
           </AnimatePresence>
           <form onSubmit={(e) => { e.preventDefault(); submit(); }}
-            className="well relative rounded-2xl bg-raised transition-shadow duration-200 focus-within:shadow-[inset_0_0_0_1px_var(--accent)]">
+            className="said relative rounded-[1.6rem] transition-shadow duration-200 focus-within:shadow-[inset_0_0_0_2px_var(--accent)]">
             {photo && !editing && (
               <div className="flex items-end gap-1 px-4 pt-4">
                 {photo === "busy" ? <span className="grid size-24 place-items-center rounded-xl bg-veil text-accent"><Dots label="Preparing the photo" /></span>
@@ -199,7 +199,7 @@ export function Composer({ id, name, silent, silentAction, mode, members, onMode
               </div>
             )}
             <div className="flex items-end">
-              <div className="flex shrink-0 p-1">
+              <div className="flex shrink-0 p-1 pl-2">
                 <IconButton label="Emoji" active={picking} aria-expanded={picking} onClick={() => setPicking((p) => !p)}><Smile /></IconButton>
                 {!editing && <IconButton label="Add a photo" className="" disabled={photo === "busy"} onClick={() => file.current?.click()}><ImagePlus /></IconButton>}
                 <input ref={file} type="file" accept="image/*" hidden aria-hidden tabIndex={-1} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) void add(f); }} />
@@ -210,13 +210,13 @@ export function Composer({ id, name, silent, silentAction, mode, members, onMode
                 className="block max-h-[13.5rem] min-h-13 w-full resize-none overflow-y-auto bg-transparent py-3.5 pl-1 pr-2 leading-6 outline-none placeholder:truncate placeholder:text-faint" />
               {length > LIMIT - 400 && <span role="status" className={cx("shrink-0 self-end pb-4.5 pr-2 text-sm tabular-nums", length > LIMIT ? "text-bad" : "text-faint")}>{LIMIT - length}<span className="sr-only"> characters left</span></span>}
               <button type="submit" disabled={!ready} aria-label={editing ? "Save edit" : "Send"} onPointerDown={(e) => { if (e.pointerType !== "mouse") e.preventDefault(); /* keeps the keyboard up */ }}
-                className={cx("m-2 grid size-9 shrink-0 place-items-center rounded-lg transition-colors duration-200 pointer-coarse:m-1 pointer-coarse:size-11", ready ? "lit" : "bg-press text-faint")}>
+                className={cx("m-2 grid size-9 shrink-0 place-items-center rounded-full transition-colors duration-200 pointer-coarse:m-1 pointer-coarse:size-11", ready ? "lit" : "bg-press text-faint")}>
                 {editing ? <Check aria-hidden className="size-5" /> : <ArrowUp aria-hidden className="size-5" />}
               </button>
             </div>
           </form>
         </div>
       )}
-    </div>
+    </div></div>
   );
 }

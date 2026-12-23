@@ -5,6 +5,9 @@ import { Dices } from "lucide-react";
 import { Button, Field, cx, springy } from "@/components/ui";
 import { PLACES, SKIES, type Place, type Sky } from "@/components/world/places";
 import { BUDDIES, EFFECTS, LETTERS, LIMITS, RINGS, TINTS, goodLink, tidy, tintOf, type Decor } from "@/lib/decor";
+import { Figure } from "@/components/figures/figure";
+import { ABOUT_FIGURE, FIGURES } from "@/lib/figures";
+import { toneOf } from "@/lib/tone";
 import { Name, type Shown } from "./portrait";
 import { Ring } from "./ring";
 
@@ -60,6 +63,25 @@ export function LightParts({ value, onChange, disabled }: Omit<Props, "of">) {
   );
 }
 
+/** Who they are in the chat and in the casino. */
+export function FigureParts({ value, onChange, of, disabled, picked }: Props & { /** Whom they get without choosing. */ picked: keyof typeof FIGURES }) {
+  const name = useId(), now = value.figure ?? picked;
+  return (
+    <fieldset className="min-w-0" disabled={disabled}>
+      <legend className="mb-3 w-full text-sm font-medium text-soft">Your character, in the chat and in the casino. It wears your colour.</legend>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" style={toneOf(of.aura)}>
+        {keysOf(FIGURES).map((k) => (
+          <label key={k} className={cx("group/figure relative block h-64 cursor-pointer select-none overflow-hidden rounded-2xl transition-colors duration-300 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-default has-disabled:opacity-50", now === k ? "toned" : "bg-veil hover:bg-press")}>
+            <input type="radio" name={name} className="sr-only" checked={now === k} onChange={() => onChange({ figure: k })} />
+            <Figure figure={k} aura={of.aura} doing={now === k ? "show" : "stand"} turn={now === k ? 0.35 : 0.1} mood={now === k ? { k: "cheer", at: k } : null} className="absolute inset-x-0 top-2 h-[76%] w-full" />
+            <span className="absolute inset-x-0 bottom-0 grid px-3 pb-3"><span className="loud text-xl">{FIGURES[k]}</span><span className={cx("text-sm", now === k ? "text-white/85" : "text-faint")}>{ABOUT_FIGURE[k]}</span></span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 export function StyleParts({ value, onChange, of, disabled }: Props) {
   const { mid, light } = tintOf({ aura: of.aura, decor: value });
   const word = of.display_name.trim().split(/\s+/)[0]!.slice(0, 9);
@@ -106,7 +128,7 @@ const any = <T extends object>(o: T) => { const k = keysOf(o); return k[Math.flo
 /** Keeps the words and rolls everything else. */
 export function Surprise({ onChange, disabled }: { onChange: (patch: Decor) => void; disabled?: boolean }) {
   return (
-    <Button look="quiet" size="sm" className="w-auto!" disabled={disabled} onClick={() => onChange({ tint: any(TINTS), ring: any(RINGS), buddy: any(BUDDIES), letters: any(LETTERS), scene: any(PLACES), sky: any(SKIES), effect: any(EFFECTS) })}>
+    <Button look="quiet" size="sm" className="w-auto!" disabled={disabled} onClick={() => onChange({ tint: any(TINTS), ring: any(RINGS), buddy: any(BUDDIES), letters: any(LETTERS), scene: any(PLACES), sky: any(SKIES), effect: any(EFFECTS), figure: any(FIGURES) })}>
       <Dices aria-hidden className="size-4.5" />Surprise me
     </Button>
   );

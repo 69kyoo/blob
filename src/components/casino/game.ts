@@ -8,6 +8,7 @@ import type { HatKey, TrailKey } from "@/lib/casino/things";
 import type { Bets, Cave, Duel, Floor, Item, Look as Worn, Purse, Rocket, RouletteRound, Spin, Table, Trade, Ware } from "@/lib/casino/types";
 import { BlobError } from "@/lib/errors";
 import type { AuraKey } from "@/lib/auras";
+import { figureOf, type FigureKey } from "@/lib/figures";
 import { world } from "../world/world";
 import { WEAPON_KEYS, type WeaponKey } from "./arms";
 import type { Blow } from "./arms";
@@ -42,7 +43,7 @@ export type State = {
 };
 /** What the game menu shows. */
 export type Page = "games" | "weapons" | "settings" | "help";
-type Person = { id: string; name: string; aura: AuraKey };
+type Person = { id: string; name: string; aura: AuraKey; figure: FigureKey };
 const sum = (b: Bets) => Object.values(b).reduce((n, x) => n + x, 0);
 /** How far a win shakes the world: 0 a normal win, 1 a fine one, 2 the valley hears it, 3 a supernova. */
 export function power(won: number, staked: number, what = ""): 0 | 1 | 2 | 3 {
@@ -67,7 +68,7 @@ export class Game {
   private asked = { roulette: 0, table: "" }; private frames = 0; private count = 0; private looksDue = new Set<string>(); private confirmed: Bets = {}; private present = new Set<string>(); private laterSteps = new Map<string, Step>();
 
   constructor(readonly me: Person) {
-    this.scene = createScene(me.id, { name: me.name, aura: me.aura, hat: null, trail: null }, {
+    this.scene = createScene(me.id, { name: me.name, aura: me.aura, figure: me.figure, hat: null, trail: null }, {
       near: (near) => this.set({ near }),
       heading: () => this.tell(),
       arrived: (k) => { if (k === "home") this.onHome(); else this.sit(k); },
@@ -154,16 +155,16 @@ export class Game {
 
   // ───── people
   /** Names and colours, as soon as they are known. */
-  meet(list: Person[]) { for (const p of list) { const was = this.known.get(p.id); if (was && was.name === p.name && was.aura === p.aura) continue; this.known.set(p.id, p); this.show(p.id); } }
+  meet(list: Person[]) { for (const p of list) { const was = this.known.get(p.id); if (was && was.name === p.name && was.aura === p.aura && was.figure === p.figure) continue; this.known.set(p.id, p); this.show(p.id); } }
   private show(id: string) {
     if (id !== this.me.id && !this.present.has(id) && !this.laterSteps.has(id)) return;
     const p = this.known.get(id), w = this.worn.get(id); if (!w) this.looksDue.add(id);
-    this.scene.person(id, { name: p?.name ?? "", aura: p?.aura ?? "violet", hat: id === this.me.id ? this.hat() : w?.hat ?? null, trail: id === this.me.id ? this.trail() : w?.trail ?? null }, this.laterSteps.get(id)); this.laterSteps.delete(id);
+    this.scene.person(id, { name: p?.name ?? "", aura: p?.aura ?? "violet", figure: p?.figure ?? figureOf({ id }), hat: id === this.me.id ? this.hat() : w?.hat ?? null, trail: id === this.me.id ? this.trail() : w?.trail ?? null }, this.laterSteps.get(id)); this.laterSteps.delete(id);
   }
   private fetchLooks() { const ids = [...this.looksDue].filter((id) => id !== this.me.id).slice(0, 60); this.looksDue.clear(); if (ids.length) casino.looks(ids).then((all) => all.forEach((w) => { this.worn.set(w.id, w); this.show(w.id); })).catch(() => {}); }
   private hat = () => (this.state.items.find((i) => i.id === this.state.purse?.hat)?.key as HatKey | undefined) ?? null;
   private trail = () => (this.state.items.find((i) => i.id === this.state.purse?.trail)?.key as TrailKey | undefined) ?? null;
-  dress() { this.scene.person(this.me.id, { name: this.me.name, aura: this.me.aura, hat: this.hat(), trail: this.trail() }); }
+  dress() { this.scene.person(this.me.id, { name: this.me.name, aura: this.me.aura, figure: this.me.figure, hat: this.hat(), trail: this.trail() }); }
   /**
    * Movement travels only when it changes, and rarer the more people there are: every message goes to everyone here,
    * and the plan allows a hundred a second for the whole community.

@@ -10,9 +10,10 @@ How it is put together and why: [docs/DESIGN.md](docs/DESIGN.md).
 - React with any emoji, send photos, pin messages, see who has read them.
 - Search every conversation, or one, and jump to the message found.
 - Keep chats at the top, mute them, block people, choose sounds and notifications per device.
+- Choose one of six 3D characters. It stands in the chat for you, reacts to messages, and plays for you in the casino.
 - Dress up a profile, and use everything with a keyboard, a screen reader, reduced motion, in light or dark.
 
-- Fly up to the casino on the island above the valley and play together in 3D: slots, a comet everyone rides at once, a lucky wheel, a star drop, a crystal cave, roulette, blackjack, dice against each other.
+- Fly up to the casino on the island above the valley and play together in 3D: slots, a comet everyone rides at once, a lucky wheel, a star drop, a crystal cave, roulette, blackjack, dice against each other. An angel of golden wheels and six wings watches from the sky.
   Run, jump, wave, dress up in the hat shop, trade coins, hats and trails, and knock each other over for fun with four play weapons.
 
 People with the right permissions also get a control room: members, invitations, roles, reports, an announcement for everyone and

@@ -6,10 +6,11 @@ import { ChevronLeft, Eye, EyeOff } from "lucide-react";
 import { changePassword, signOut } from "@/app/enter/actions";
 import { Avatar, RoleBadge } from "@/components/avatar";
 import { Tour } from "@/components/tour/tour";
-import { Button, Field, IconButton, Segmented, Slider, Switch, TextArea, Words, flow } from "@/components/ui";
+import { Button, Field, IconButton, Segmented, Slider, Switch, TextArea, Words, cx, flow } from "@/components/ui";
 import { Effect } from "@/components/profile/effect";
 import { Portrait } from "@/components/profile/portrait";
-import { AboutParts, LightParts, StyleParts, Surprise, WorldParts } from "@/components/profile/studio";
+import { Figure } from "@/components/figures/figure";
+import { AboutParts, FigureParts, LightParts, StyleParts, Surprise, WorldParts } from "@/components/profile/studio";
 import { usePlace, useTint } from "@/components/world/world";
 import { goodLink, sameDecor, tidy, tintOf, type Decor } from "@/lib/decor";
 import { setVolume, useVolume } from "@/lib/volume";
@@ -18,6 +19,8 @@ import { useApp } from "@/lib/app";
 import { useBlocks } from "@/lib/blocks";
 import { usePeople } from "@/lib/people";
 import { signedOut } from "@/lib/tabs";
+import { figureOf } from "@/lib/figures";
+import { toneOf } from "@/lib/tone";
 import { explain, wait } from "@/lib/errors";
 import { useBadge } from "@/lib/people";
 import { full } from "@/lib/time";
@@ -36,8 +39,8 @@ function useWide() {
   return wide;
 }
 
-type PartKey = "about" | "light" | "style" | "world" | "app";
-const PARTS: { value: PartKey; label: string }[] = [{ value: "about", label: "About" }, { value: "light", label: "Light" }, { value: "style", label: "Style" }, { value: "world", label: "World" }, { value: "app", label: "App" }];
+type PartKey = "about" | "figure" | "light" | "style" | "world" | "app";
+const PARTS: { value: PartKey; label: string }[] = [{ value: "about", label: "About" }, { value: "figure", label: "Figure" }, { value: "light", label: "Light" }, { value: "style", label: "Style" }, { value: "world", label: "World" }, { value: "app", label: "App" }];
 
 export function SettingsPage() {
   const { me, settings, saveSettings, can, toast, calm } = useApp();
@@ -98,15 +101,18 @@ export function SettingsPage() {
   const air = decor.effect && <Effect kind={decor.effect} {...tintOf(look)} calm={calm} />;
 
   return (
-    <main className="fixed inset-0 md:p-4">
-      <div data-sheet="" className="sheet relative mx-auto flex h-full max-w-[64rem]">
+    <main className="fixed inset-0">
+      <div data-sheet="" className="relative flex h-full overflow-hidden">
       {wide && (
-        <aside aria-label="How people see you" className="relative grid h-full w-[22rem] shrink-0 content-center overflow-hidden border-r border-line bg-side">
-          {air}
-          <div className="relative max-h-[calc(100dvh-2rem)] overflow-y-auto overflow-x-hidden px-7 py-12 [scrollbar-width:none]">{portrait(128)}</div>
+        <aside aria-label="How people see you" className="relative flex h-full w-[25rem] shrink-0 flex-col overflow-hidden bg-side">
+          <div style={toneOf(now.aura)} className="toned relative min-h-0 flex-1 overflow-hidden transition-colors duration-500">
+            <span aria-hidden className="blob absolute inset-x-[10%] bottom-[-10%] top-[22%] [--blob:color-mix(in_oklab,var(--edge)_34%,var(--tone))]" />
+            <Figure figure={figureOf({ id: me.id, decor })} aura={now.aura} doing="show" turn={0.3} className="absolute inset-x-0 bottom-2 h-[94%] w-full" />
+          </div>
+          <div className="relative max-h-[62%] shrink-0 overflow-y-auto overflow-x-hidden px-7 pb-8 pt-7 [scrollbar-width:none]">{air}{portrait(96)}</div>
         </aside>
       )}
-      <div className="relative h-full min-w-0 flex-1 bg-raised">
+      <div className={cx("relative h-full min-w-0 flex-1 bg-raised", part === "world" && "max-w-[44rem]")}>
       <div className="h-full overflow-y-auto overscroll-contain px-5 pb-36 pt-[max(1rem,env(safe-area-inset-top))] sm:px-10 lg:pt-6">
       <div className="mx-auto max-w-lg">
         <div className="relative flex min-h-11 items-center justify-center">
@@ -140,6 +146,7 @@ export function SettingsPage() {
                 <LightParts {...parts} />
               </>
             )}
+            {part === "figure" && <FigureParts {...parts} of={look} picked={figureOf({ id: me.id })} />}
             {part === "style" && <StyleParts {...parts} of={look} />}
             {part === "world" && <WorldParts {...parts} />}
             {part !== "about" && <div className="flex justify-center"><Surprise disabled={locked} onChange={parts.onChange} /></div>}

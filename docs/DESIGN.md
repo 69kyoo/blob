@@ -68,8 +68,12 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
   reduced motion, leaves the colours and removes warps, blur and shakes.
 - **The purse on screen waits** for the reels, the ball and the cards. The newest balance is kept as it arrives and shown when the animation ends.
 - **Movement** goes from browser to browser over one private channel and is cosmetic. Tables and results are broadcast by the database, on a channel browsers can't write to.
-- **The figures** are drawn from a skeleton in code (`figure.ts` poses and clips, `body.ts` movement and drawing). A run is two held poses; for a moment between them the limbs
+- **The figures** are six characters made by `art/cast.py` in Blender, one file of 290 to 410 KB each in `public/cast`, loaded only when someone wears it. `cast.ts` colours them with
+  the member's own aura and sews on scarves, capes and tails that move. Until a file arrives, a simple block figure stands in. Who hasn't chosen gets one from their id (`lib/figures.ts`).
+- They move on a skeleton in code (`figure.ts` poses and clips, `body.ts` movement and drawing). A run is two held poses; for a moment between them the limbs
   are gone and torn streaks stand in their place.
+- **The angel** in the sky (`angel.ts`, modelled by `art/angel.py`, 944 KB, loaded with the casino) looks at the own player on every screen, or at whoever wins big. Its wheels lean so far that
+  they never hide the eye. It takes no part in any game. With reduced motion only its eye moves.
 - **Play fights** (`arms.ts` rules, `fight.ts`, `fight-shaders.ts`) also go from browser to browser. The one who strikes says so; the one who is struck decides what it did to them and
   reports their own life. Messages are checked and limited in rate. They never touch the database or any coins.
 - **The theme** (`music.ts`) is written as notes and played by oscillators: no file, no licence. It builds during the flight and drops at the landing.
@@ -78,10 +82,12 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
 
 ## Visual language
 
-**Quiet outside, loud inside.** The forum is a plain, calm page. The world and the casino are where the light lives.
+**People are the colour.** The list is plain paper. Whoever you open fills the room with their colour, and stands in it.
 
-- The forum (`app/globals.css`) is paper, one side column and one raised sheet. Hairlines and spacing separate things; there are no glows, no glass and no gradients
-  behind words. One violet is used for the main button, your own messages and what is selected.
+- With nothing open, everyone you talk with stands in a panel of their own colour (`chat/home.tsx`). Who wrote says it in a speech bubble; who is away sits. On a phone this is a strip above the list.
+- In a conversation (`chat/company.tsx`) the other person types when they type, listens while you write and reacts to what a message says (`lib/chat/feel.ts`). They add nothing a screen reader needs, so they are hidden from it.
+- `.toned` is a flat deep colour for white letters; `.room` retints every token inside it. Both start from `--core` and `--edge` (`lib/tone.ts`). There are no glows and no glass behind words.
+- All figures in the forum share one hidden WebGL canvas (`figures/stand.ts`) and are copied into plain ones. Only visible ones are drawn. With reduced motion they stand still; without WebGL2 they are left out.
 - Light: paper `#F1F0F3`, side `#F9F8FA`, raised white, fill `#5C2A8C`. Dark: paper `#121114`, side `#161519`, raised `#1A191D`, fill `#5D3A8C`.
 - Talk, settings and the control room share the same frame (`data-sheet`), so moving between them feels like one place.
 - Pictures are flat in lists. A member's aura and ring only show from 72 px up, where someone is looking at a person and not at a list.
@@ -89,6 +95,6 @@ browser ──(forms)──▶ Next.js server ──(shared secret)──▶ Edg
   member's own aura reaches each point. The sky is computed. Dark theme is night, light theme is day. A veil of paper lies over it and lifts only for a visit: a profile, the
   World tab in settings, the casino. Under the veil it does not draw, and the page loads without waiting for it. It lowers its resolution when frames get slow, stands still
   with reduced motion, and falls back to a plain sky without WebGL2.
-- Type: one variable family with a width and roundness axis. Only the wordmark stretches.
+- Type: one variable family with a width and roundness axis. Names, greetings and the wordmark stretch wide; everything you read stays normal.
 - Profiles: opening one lifts the veil and the camera flies to the place and sky that person chose. A profile can have a ring, a companion (`art/buddies.py`), its own
   letters, weather and a second colour. The lists are in `src/lib/decor.ts` and in `private.valid_decor`, and a test keeps them equal.

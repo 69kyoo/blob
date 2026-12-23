@@ -13,6 +13,8 @@ import { createFight, RING, type Sounds } from "./fight";
 import { BONES, dash as dashing, follow, point, pose as posed, REST as RESTING, skeleton, type Mood, type Pose } from "./figure";
 import { airborne, clear, DISCS, EDGE, fall, FLIP, move, PACE, PEAK, press, told, turn as nearer, under, WALL, WALLS, wallAt, type High } from "./moves";
 import { force, mood, settle, tremble, type Recoil } from "./mood";
+import { createAngel } from "./angel";
+import { company, type Company } from "./cast";
 import { BIT_FRAG, BIT_VERT, STAIN_FRAG, STAIN_VERT, STUFF, THING_FRAG, THING_VERT } from "./shaders";
 import { makeShapes, place, times, type Mat, type ShapeKey } from "./shapes";
 
@@ -288,6 +290,15 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     } else if (n.t > n.wait + (n.tier === 3 ? 7 : 3.4)) nova = null;
   }
 
+  // ───── the angel in the sky
+  const angel = createAngel(); let shed = 0;
+  function watch(dt: number) {
+    const n = nova, b = (n && people.get(n.id)) || self, joy = !n ? 0 : !n.blown ? clamp(n.t / n.wait, 0, 1) * (n.tier === 3 ? 1 : 0.55) : n.t - n.wait < (n.tier === 3 ? 1.6 : 0.8) ? (n.tier === 3 ? 1 : 0.5) : 0.25;
+    angel.step(dt, { at: [b.x, b.y + 1.1, b.z], joy, open: !!n?.blown, still }); if (still) return;
+    for (shed += dt * (16 + angel.joy() * 70); shed > 1; shed--) { const [x, y, z] = angel.middle(), a = Math.random() * TAU, r = 3 + Math.random() * 10, big = Math.random() < 0.25; spark({ x: x + Math.cos(a) * r, y: y + (Math.random() - 0.5) * 15, z: z + Math.sin(a) * r * 0.55, vx: (Math.random() - 0.5) * 0.6, vy: 0.3 + Math.random() * 0.5, vz: (Math.random() - 0.5) * 0.6, for: 3 + Math.random() * 2, size: big ? 0.7 : 0.3, c: big ? GOLD : lin("#fff0c4") }); }
+    if (Math.random() < dt * 0.5) { const [x, y, z] = angel.middle(), s = Math.random() < 0.5 ? -1 : 1; spark({ x: x + s * (4 + Math.random() * 6), y: y + Math.random() * 5, z: z + 2, vx: s * 0.4, vy: -0.2, vz: 1.6 + Math.random(), for: 7, size: 0.42, c: lin("#fff8ec"), kind: 2, fall: 0.12, spin: 1.4 }); } // now and then a feather comes down
+  }
+
   // ───── the newer games
   function starAt(s: Star): V3 {
     const at = (r: number) => { let n = 0; for (let i = 0; i < r; i++) n += s.way[i]!; return (n - r / 2) * PEG.wide; }, y = (r: number) => (r > 11 ? PEG.cups + 0.02 : PEG.top - r * PEG.tall + 0.075);
@@ -479,7 +490,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     walk(dt); live(dealer, dt);
     fight.step(dt); for (const b of people.values()) { live(b, dt); pose(b, dt); if (b.gone > 0.5) { fight.leave(b); people.delete(b.id); } }
     pose(dealer, dt); for (const b of fight.dolls) pose(b, dt);
-    turnWheel(dt); turnReels(dt); deal(dt); roll(dt); newer(dt); glory(dt); film(dt); scene.lens = still || tame ? 0 : lens; focus(dt);
+    turnWheel(dt); turnReels(dt); deal(dt); roll(dt); newer(dt); glory(dt); watch(dt); film(dt); scene.lens = still || tame ? 0 : lens; focus(dt);
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i]!; b.t += dt; if (b.t > b.for) { bits.splice(i, 1); continue; }
       b.vy -= b.fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; b.turn += b.spin * dt;
@@ -500,7 +511,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
 
   // ───── drawing
   function build(g: WebGL2RenderingContext, program: (vs: string, fs: string) => Program) {
-    gl = g; thing = program(THING_VERT, THING_FRAG); stain = program(STAIN_VERT, STAIN_FRAG); bit = program(BIT_VERT, BIT_FRAG); fight.build(g, program);
+    gl = g; thing = program(THING_VERT, THING_FRAG); stain = program(STAIN_VERT, STAIN_FRAG); bit = program(BIT_VERT, BIT_FRAG); fight.build(g, program); cast = company(g, thing, () => vao, put);
     g.bindVertexArray((vao = g.createVertexArray())); g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, shapes.data, g.STATIC_DRAW);
     for (const [i, n, at] of [[0, 3, 0], [1, 3, 12], [2, 2, 24]] as const) { g.enableVertexAttribArray(i); g.vertexAttribPointer(i, n, g.FLOAT, false, 32, at); }
     g.bindBuffer(g.ELEMENT_ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ELEMENT_ARRAY_BUFFER, shapes.index, g.STATIC_DRAW);
@@ -517,8 +528,10 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
   const NONE = [0, 0, 0, 0] as const;
   /** Set while the shadows are drawn upside down, as the black floor shows them. */
   let mirrored = false;
+  let cast: Company | null = null;
+  function put(m: Mat): Mat { m = m.slice(); if (mirrored) for (const i of [1, 5, 9, 13]) m[i]! *= -1; m[12]! += ISLAND[0]; m[13]! += ISLAND[1]; m[14]! += ISLAND[2]; return m; }
   function show(key: ShapeKey, m: Mat, { kind = 0, c = WHITE, a = 0, made = NONE, mid, edge, art: t, cut }: Stuff) {
-    const g = gl!, r = shapes.ranges[key]; m = m.slice(); if (mirrored) for (const i of [1, 5, 9, 13]) m[i]! *= -1; m[12]! += ISLAND[0]; m[13]! += ISLAND[1]; m[14]! += ISLAND[2];
+    const g = gl!, r = shapes.ranges[key]; m = put(m);
     g.uniformMatrix4fv(thing.at("uModel"), false, m); g.uniform4f(thing.at("uColor"), c[0], c[1], c[2], a); g.uniform4f(thing.at("uMade"), kind, made[0]!, made[1]!, made[2]!);
     if (mid) g.uniform3fv(thing.at("uMid"), mid); if (edge) g.uniform3fv(thing.at("uEdge"), edge); if (cut) g.uniform4fv(thing.at("uCut"), cut as number[]); if (t) g.bindTexture(g.TEXTURE_2D, t);
     g.drawElements(g.TRIANGLES, r.count, g.UNSIGNED_SHORT, r.from * 2);
@@ -553,9 +566,9 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     const a = nearer(Math.atan2(look[0] - eye[0], look[2] - eye[2])), d = Math.hypot(look[0] - eye[0], look[2] - eye[2]), down = Math.atan2(eye[1] - look[1], d), sway = airborne(b) || still ? 0 : clamp(v / 6, 0, 1), bob = Math.sin(b.phase * TAU * 2) * 0.014 * sway, side = Math.sin(b.phase * TAU) * 0.018 * sway;
     const cam = place(eye[0], eye[1], eye[2], a, 1, 1, 1, down), at = b.strike ? [0, -0.16, 0.3] as const : [side, -0.13 + bob - clamp(b.vy * 0.008, -0.08, 0.08), 0.33] as const, bare = skeleton(place(0, 0, 0), hands, WEAPONS[b.arms].grip), top = point(bare.chest, 0, BONES.chest, 0);
     const frame = skeleton(times(cam, place(at[0] - top[0], at[1] - top[1], at[2] - top[2])), hands, WEAPONS[b.strike?.w ?? b.arms].grip);
-    drawBody({ ...b, frame, ready: out ? 1 : 0, born: 1, gone: 0 }, { show, time, still, wear, hat: null, armed: out, own: true });
+    drawBody({ ...b, frame, ready: out ? 1 : 0, born: 1, gone: 0 }, { show, time, still, wear, hat: null, armed: out, own: true, cast });
   }
-  const body = (b: Body) => (b === self && inside ? sleeves(b) : inside && Math.hypot(b.x - eye[0], b.y + 1 - eye[1], b.z - eye[2]) < 0.95 ? undefined : drawBody(b, { show, time, still, wear, hat: b === self && tried.hat !== undefined ? tried.hat : b.look.hat, armed: !b.peace }));
+  const body = (b: Body) => (b === self && inside ? sleeves(b) : inside && Math.hypot(b.x - eye[0], b.y + 1 - eye[1], b.z - eye[2]) < 0.95 ? undefined : drawBody(b, { show, time, still, wear, hat: b === self && tried.hat !== undefined ? tried.hat : b.look.hat, armed: !b.peace, cast }));
   /** A stack of chips worth about `coins`. */
   function chips(x: number, y: number, z: number, coins: number, hue: number) { const n = clamp(Math.ceil(Math.log2(coins / 5 + 1) * 1.3), 1, 11); for (let i = 0; i < n; i++) { const j = ((i * 37) % 7 - 3) * 0.003; show("tube", place(x + j, y + i * 0.042, z - j, i, 0.115, 0.036, 0.115), plain(i % 3 === 2 ? CHIP[5]! : CHIP[(hue + (i >> 2)) % 5]!, 0.7)); } }
   const hueOf = (id: string) => [...id].reduce((n, c) => n + c.charCodeAt(0), 0);
@@ -641,6 +654,7 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
       at(m, "ring", 0, 1.32, 0.4, [0.17, 0.16, 0.17], gold, 0, Math.PI / 2); at(m, "bead", 0, 1.32, 0.38, [0.16, 0.16, 0.09], glowing(PAINT.ice, 1)); for (let i = 0; i < 3; i++) at(m, "horn", Math.cos((i / 3) * TAU + 0.5) * 0.3, 0.75, Math.sin((i / 3) * TAU + 0.5) * 0.3, [0.9, -0.8, 1.2], plain(PAINT.purple, 1.2), -(i / 3) * TAU - 0.5);
       if (flying) { const f = 1 + Math.sin(time * 53) * 0.16; at(m, "cone", 0, 0.42, 0, [0.3, 1.5 * f, 0.3], glowing(lin("#ff9a3d"), 2), 0, Math.PI); at(m, "cone", 0, 0.42, 0, [0.17, 0.95 * f, 0.17], glowing(lin("#fff3c8"), 3), 0, Math.PI); }
     }
+    if (angel.here() && cast?.ready("angel")) angel.draw(cast.piece, (m, c, a) => show("tube", m, glowing(c, a)));
     // the rings and the pillar of a great win
     for (const w of waves) { if (w.t < 0) continue; const k = w.t / w.for, r = 0.6 + w.r * (1 - (1 - k) ** 2.2); show("band", place(w.x, w.y, w.z, 0, r, (1 - k) * 5 + 0.3, r, w.tilt), glowing(w.c, 0.5 + 2.6 * (1 - k))); }
     if (nova?.blown && nova.tier === 3) { const u = nova.t - nova.wait, r = Math.max(0, 1.1 * Math.min(1, u * 9) * (1 - u / 2.6)) * (1 + Math.sin(time * 40) * 0.05); if (r > 0.01) { show("tube", place(nova.at[0], -0.2, nova.at[2], 0, r, 90, r), glowing(lin("#ffd9ff"), 2.6)); show("tube", place(nova.at[0], -0.2, nova.at[2], time * 3, r * 1.6, 1.4 * Math.max(0, 1 - u), r * 1.6), glowing(GOLD, 2.4)); } }
@@ -652,6 +666,9 @@ export function createScene(me: string, mine: Look, on: Listeners): Scene {
     const g = gl; g.enable(g.BLEND); g.blendFunc(g.ONE, g.ONE_MINUS_SRC_ALPHA); g.depthMask(false);
     common(stain); g.bindVertexArray(vao); g.enable(g.POLYGON_OFFSET_FILL); g.polygonOffset(-2, -2);
     const lay = (x: number, y: number, z: number, r: number, c: RGB, a: number, made: [number, number, number, number]) => { const m = place(x + ISLAND[0], y + ISLAND[1], z + ISLAND[2], 0, r, 1, r); g.uniformMatrix4fv(stain.at("uModel"), false, m); g.uniform4f(stain.at("uColor"), c[0], c[1], c[2], a); g.uniform4f(stain.at("uMade"), ...made); const q = shapes.ranges.disc; g.drawElements(g.TRIANGLES, q.count, g.UNSIGNED_SHORT, q.from * 2); };
+    if (angel.here()) for (const [r, a] of [[30, 0.2], [13, 0.5]] as const) { // the glow behind the angel
+      const [x, y, z] = angel.middle(), h = angel.facing(), q = shapes.ranges.disc, k = a * (1 + angel.joy() * 1.6); g.uniformMatrix4fv(stain.at("uModel"), false, place(x - Math.sin(h) * 6 + ISLAND[0], y + ISLAND[1], z - Math.cos(h) * 6 + ISLAND[2], h, r, 1, r, Math.PI / 2)); g.uniform4f(stain.at("uColor"), 1, 0.62, 0.24, k); g.uniform4f(stain.at("uMade"), 0, 0, 0, 0); g.drawElements(g.TRIANGLES, q.count, g.UNSIGNED_SHORT, q.from * 2);
+    }
     for (const b of [...people.values(), ...fight.dolls, dealer]) {
       if (b.id === "dealer" || b.gone > 0.4) continue;
       const lift = b.seat && !b.hop ? seatOf(b.seat.key, b.seat.i).y : 0, up = Math.max(0, b.y - (lift || (b.seat || b.hop ? 0 : under(b.x, b.z, b.y)))), s = 1 / (1 + up * 0.35), c = lin((AURAS[b.look.aura] ?? AURAS.violet).mid);

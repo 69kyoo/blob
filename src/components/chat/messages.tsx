@@ -128,10 +128,10 @@ function Log({ id, name, group, unread, newAfter, silent, present, actions, peop
   const down = () => { stick.current = true; scroller.current!.scrollTo({ top: scroller.current!.scrollHeight, behavior: calm ? "auto" : "smooth" }); };
 
   return (
-    <div className="relative min-h-0 flex-1">
+    <div className="relative mr-[var(--aside,0px)] min-h-0 flex-1">
       <div ref={scroller} onScroll={scrolled} onKeyDown={keys} role="log" aria-live="off" aria-label={`Messages with ${name}. Arrow keys move between messages.`} tabIndex={0}
         className="relative h-full overflow-y-auto overflow-x-hidden overscroll-contain outline-none [overflow-anchor:none] focus-visible:shadow-[inset_0_0_0_2px_var(--accent)]">
-        <div ref={content} className="mx-auto flex min-h-full w-full max-w-[44rem] flex-col justify-end pb-5 pt-10">
+        <div ref={content} className="mx-auto flex min-h-full w-full max-w-[46rem] flex-col justify-end pb-5 pt-10">
           <div ref={top} aria-hidden />
           {t.hasMore && <div className="grid min-h-12 place-items-center text-faint">
             {t.older === "error" ? <button type="button" className="min-h-10 rounded-lg px-4 text-sm text-accent hover:bg-press" onClick={() => void store.loadOlder(id)}>Older messages didn't load. Try again</button> : t.older === "loading" && <Dots label="Loading older messages" />}

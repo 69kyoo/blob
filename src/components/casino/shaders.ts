@@ -1,7 +1,7 @@
 import { head, shared } from "../world/shaders";
 
 /** What a thing is made of. */
-export const STUFF = { plain: 0, jelly: 1, gold: 2, picture: 3, reels: 4, swirl: 5, light: 6, card: 7, torn: 8 } as const;
+export const STUFF = { plain: 0, jelly: 1, gold: 2, picture: 3, reels: 4, swirl: 5, light: 6, card: 7, torn: 8, cast: 9 } as const;
 
 export const THING_VERT = head + `
 layout(location=0) in vec3 aPos; layout(location=1) in vec3 aNor; layout(location=2) in vec2 aUv;
@@ -20,11 +20,12 @@ void main(){
 }`;
 export const THING_FRAG = head + shared + `
 in vec3 vAt, vNor, vLocal; in vec2 vUv; out vec4 o;
-uniform vec3 uEye; uniform vec4 uColor, uMade; uniform vec3 uMid, uEdge, uReel, uReelFast; uniform vec4 uCut, uShade; uniform vec3 uLamp; uniform sampler2D uArt;
+uniform vec3 uEye; uniform vec4 uColor, uMade; uniform vec3 uMid, uEdge, uReel, uReelFast; uniform vec4 uCut, uShade; uniform vec3 uLamp; uniform sampler2D uArt; uniform vec4 uPal[12];
+float glows = 0.;
 // While a great move is on, people are shadows with a line of light round them. uShade: its colour, and how far it has come.
 vec4 shade(vec3 c, vec3 n, vec3 v){
   if (uShade.a <= 0.) return vec4(tone(c), 1.);
-  vec3 to = normalize(uLamp - vAt); float rim = pow(1. - max(dot(n, v), 0.), 2.6), lamp = max(dot(n, to), 0.), near = 1. / (1. + dot(uLamp - vAt, uLamp - vAt) * .05), glow = uMade.x > 5.5 && uMade.x < 6.5 ? .8 : 0.;
+  vec3 to = normalize(uLamp - vAt); float rim = pow(1. - max(dot(n, v), 0.), 2.6), lamp = max(dot(n, to), 0.), near = 1. / (1. + dot(uLamp - vAt, uLamp - vAt) * .05), glow = uMade.x > 5.5 && uMade.x < 6.5 ? .8 : glows;
   vec3 s = uShade.rgb * (rim * (.35 + lamp * 2.6) + pow(lamp, 3.) * .34 * near) + c * glow;
   return vec4(tone(s) * uShade.a, uShade.a);
 }
@@ -37,7 +38,19 @@ vec3 lit(vec3 c, vec3 n, vec3 v, float gloss){
 void main(){
   vec3 v = normalize(uEye - vAt), n = normalize(vNor); if (dot(n, v) < 0. && uMade.x > 1.5) n = -n;
   float kind = uMade.x; vec3 c = uColor.rgb;
-  if (kind < .5) c = lit(c, n, v, uMade.y);
+  if (kind > 8.5) { // a modelled figure: vUv holds the material and how much light reaches this point
+    int s = int(vUv.x + .5); vec4 p = uPal[s]; float open = vUv.y / 255., shut = mix(.30, 1., open * open);
+    if (uMade.y > .5 && uMade.y < 1.5) c = uEdge * .9 + uEdge * pow(1. - max(dot(n, v), 0.), 2.) * .6;
+    else if (s == 7 || uMade.y > 1.5) { vec3 r = reflect(-v, n); float band = .5 + .5 * sin(r.y * 7. + r.x * 2.4 + 1.); c = p.rgb * mix(vec3(.30,.22,.36), vec3(1.5,1.34,1.16), smoothstep(-.35, .85, r.y) * .74 + band * .26) + pow(max(dot(r, normalize(vec3(.25,.9,.42))), 0.), 40.) * vec3(1.,.95,.86); c *= mix(.45, 1., shut); }
+    else if (s == 8 || s == 9) { c = p.rgb * p.a + pow(1. - max(dot(n, v), 0.), 2.) * p.rgb; glows = .8; }
+    else {
+      c = lit(p.rgb, n, v, p.a) * shut; float edge = pow(1. - max(dot(n, v), 0.), 2.2);
+      if (s == 5) c += p.rgb * vec3(.40,.10,.09) * (1. - open * .5) + p.rgb * vec3(.5,.16,.14) * edge * .5; // light gets into skin
+      else if (s == 6) { float h = dot(n, normalize(v + vec3(.2,.9,.3))); c += p.rgb * smoothstep(.09, .0, abs(h - .74)) * .30; } // a band across hair
+      else if (s == 0 || s == 1 || s == 3) c += p.rgb * edge * .28; // and catches in the nap of cloth
+    }
+  }
+  else if (kind < .5) c = lit(c, n, v, uMade.y);
   else if (kind < 1.5) {
     float f = 1. - max(dot(n, v), 0.);
     float vein = pow(.5 + .5 * sin(vLocal.x * 4. + 2. * sin(vLocal.y * 3. + uTime * .5) + vLocal.z * 3. + uMade.y), 5.);

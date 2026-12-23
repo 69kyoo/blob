@@ -123,8 +123,8 @@ export const Bubble = memo(function Bubble({ m, mine, first, last, group, fresh,
           <div data-bubble title={`${full(m.created_at)}${m.edited_at ? `, edited ${full(m.edited_at)}` : ""}`}
             className={cx("max-w-full transition-shadow duration-300 [overflow-wrap:anywhere] group-focus-visible/row:outline-2 group-focus-visible/row:outline-offset-2 group-focus-visible/row:outline-accent",
               "in-data-lit:shadow-[0_0_0_2px_var(--raised),0_0_0_4px_var(--accent)]",
-              large ? "rounded-xl px-1 text-[2.75rem] leading-[1.15]" : "rounded-[1.1rem] px-3.5 py-2",
-              large ? "" : deleted ? "text-faint shadow-[inset_0_0_0_1px_var(--line)]" : mine ? "lit" : "bg-veil",
+              large ? "rounded-xl px-1 text-[2.75rem] leading-[1.15]" : "rounded-[1.35rem] px-4 py-2.5 text-[1.0625rem] leading-6.5",
+              large ? "" : deleted ? "text-faint shadow-[inset_0_0_0_1px_var(--line)]" : mine ? "lit" : "said",
               mine ? [!first && "rounded-tr-md", !last && "rounded-br-md"].filter(Boolean).join(" ") : [!first && "rounded-tl-md", !last && "rounded-bl-md"].filter(Boolean).join(" "))}>
             {m.reply_to_id && !deleted && <Quote mine={mine} original={original} onJump={() => actions.jump(m.reply_to_id!)} />}
             {picture && <Photo m={m} local={pending?.photo} onOpen={pending ? undefined : () => actions.view(m)} className={cx("-mx-2 max-w-[calc(100%+1rem)]! rounded-xl", m.body ? "mb-2" : "-mb-0.5", !m.reply_to_id && "-mt-0.5")} />}
